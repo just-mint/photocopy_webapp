@@ -29,10 +29,21 @@ export function getDb(): { db: AppDatabase; adapter: DbAdapterKind } {
 
   const databaseUrl = process.env.DATABASE_URL?.trim();
   if (databaseUrl) {
-    const pool = new Pool({ connectionString: databaseUrl });
+    const pool = new Pool({
+      connectionString: databaseUrl,
+      max: 5,
+      idleTimeoutMillis: 20_000,
+      connectionTimeoutMillis: 10_000,
+    });
     const db = drizzlePg(pool, { schema });
     globalForDb.__photocopyDbHandle = { db, adapter: "postgres" };
     return { db, adapter: "postgres" };
+  }
+
+  if (process.env.VERCEL === "1") {
+    throw new Error(
+      "DATABASE_URL is required on Vercel (embedded PGlite filesystem is not persistent on serverless).",
+    );
   }
 
   const dataDir = path.join(process.cwd(), ".data", "pglite");

@@ -10,8 +10,9 @@ import { runCleanup } from "@/server/cleanup";
 import { getFileStorage } from "@/storage";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
-export async function POST(request: NextRequest) {
+async function handleCleanup(request: NextRequest) {
   const cronSecret = process.env.CRON_SECRET?.trim();
   const authHeader = request.headers.get("authorization") ?? "";
   const bearerToken = authHeader.startsWith("Bearer ")
@@ -46,4 +47,12 @@ export async function POST(request: NextRequest) {
   const { storage } = getFileStorage();
   const result = await runCleanup({ db, storage });
   return NextResponse.json(result);
+}
+
+export async function GET(request: NextRequest) {
+  return handleCleanup(request);
+}
+
+export async function POST(request: NextRequest) {
+  return handleCleanup(request);
 }

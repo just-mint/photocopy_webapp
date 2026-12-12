@@ -10,6 +10,9 @@ import { getReadyDb } from "@/db";
 import { createOrder } from "@/server/orders";
 import { getFileStorage } from "@/storage";
 
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
 export async function POST(request: NextRequest) {
   let body: unknown;
   try {

@@ -7,6 +7,7 @@ import { buildZipBuffer } from "@/server/zip";
 import { getFileStorage } from "@/storage";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 const uuidSchema = z.string().uuid();
 

@@ -49,7 +49,16 @@ export async function POST(request: NextRequest) {
   }
 
   const businessDate = getBusinessDateVietnam();
-  const { storage } = getFileStorage();
+  const { storage, adapter } = getFileStorage();
+  if (process.env.VERCEL === "1" && adapter !== "r2") {
+    return NextResponse.json(
+      {
+        error:
+          "Máy chủ chưa cấu hình kho lưu trữ Cloudflare R2 (R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME).",
+      },
+      { status: 503 },
+    );
+  }
 
   const targets = [];
   for (const file of parsed.data.files) {
