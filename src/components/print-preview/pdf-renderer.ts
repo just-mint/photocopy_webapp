@@ -7,7 +7,7 @@ type PdfJsModule = typeof import("pdfjs-dist");
 
 let pdfJsPromise: Promise<PdfJsModule> | null = null;
 
-async function loadPdfJs(): Promise<PdfJsModule> {
+export async function loadPdfJs(): Promise<PdfJsModule> {
   if (!pdfJsPromise) {
     pdfJsPromise = import("pdfjs-dist").then((mod) => {
       mod.GlobalWorkerOptions.workerSrc = WORKER_SRC;

@@ -21,6 +21,12 @@ describe("File classification & phone normalization", () => {
       allowed: true,
       jobKind: "office",
     });
+    expect(classifyFile("Bai_Giang_Chuong_1.PPTX")).toMatchObject({
+      allowed: true,
+      jobKind: "office",
+      contentType:
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    });
     expect(classifyFile("bang_tinh.xlsx")).toMatchObject({
       allowed: true,
       jobKind: "office",

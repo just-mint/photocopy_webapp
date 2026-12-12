@@ -1,11 +1,15 @@
 "use client";
 
 import {
+  AlertTriangle,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
   FileText,
   ImagePlus,
   Images,
+  Lightbulb,
+  Loader2,
   SlidersHorizontal,
   Trash2,
   Upload,
@@ -30,6 +34,11 @@ import {
   classifyFile,
   normalizeVietnamPhone,
 } from "@/domain/files";
+import { inspectOfficeBuffer } from "@/domain/office-metadata";
+import {
+  evaluatePreflight,
+  type DocumentPreflightReport,
+} from "@/domain/preflight";
 import {
   COVER_LABELS,
   FINISHING_LABELS,
@@ -53,7 +62,7 @@ import type {
   SidesMode,
 } from "@/domain/types";
 import { PrintBookletPreview } from "./print-preview/PrintBookletPreview";
-import { countPdfPagesWithPdfJs } from "./print-preview/pdf-renderer";
+import { scanPdfPreflightInBrowser } from "./print-preview/pdf-preflight";
 import type { PrintPreviewSpec } from "./print-preview/types";
 
 interface DraftJob {
@@ -74,6 +83,9 @@ interface DraftJob {
   customerNote: string;
   showAdvanced: boolean;
   pdfLoadError?: boolean;
+  preflightStatus: "idle" | "scanning" | "ready" | "unavailable";
+  preflightReport: DocumentPreflightReport | null;
+  dismissedSuggestionIds: string[];
 }
 
 interface OrderUploadFormProps {
@@ -109,6 +121,9 @@ function makeDefaultJob(
     finishing: "none",
     customerNote: "",
     showAdvanced: false,
+    preflightStatus: "idle",
+    preflightReport: null,
+    dismissedSuggestionIds: [],
   };
 }
 
@@ -187,6 +202,7 @@ export function OrderUploadForm({
   const formRef = useRef<HTMLFormElement>(null);
   const generalInputRef = useRef<HTMLInputElement>(null);
   const imageBundleInputRef = useRef<HTMLInputElement>(null);
+  const preflightAbortMapRef = useRef<Map<string, AbortController>>(new Map());
 
   const [jobs, setJobs] = useState<DraftJob[]>([]);
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
@@ -199,11 +215,17 @@ export function OrderUploadForm({
   const [submitting, setSubmitting] = useState(false);
   const [uploadProgressPct, setUploadProgressPct] = useState<number>(0);
 
-  async function detectPdfPageCount(file: File): Promise<number | null> {
-    const pdfJsCount = await countPdfPagesWithPdfJs(file);
-    if (pdfJsCount !== null) {
-      return pdfJsCount;
-    }
+  useEffect(() => {
+    const abortMap = preflightAbortMapRef.current;
+    return () => {
+      for (const controller of abortMap.values()) {
+        controller.abort();
+      }
+      abortMap.clear();
+    };
+  }, []);
+
+  async function detectPdfFallbackPageCount(file: File): Promise<number | null> {
     // Fallback only for smaller files to avoid freezing main thread on huge PDFs
     if (file.size >= 15 * 1024 * 1024) {
       return null;
@@ -272,23 +294,121 @@ export function OrderUploadForm({
     for (const entry of docEntries) {
       if (entry.jobKind === "pdf") {
         const draft = makeDefaultJob("pdf", [entry.file], null, "counting");
+        draft.preflightStatus = "scanning";
         addedJobs.push(draft);
-        void detectPdfPageCount(entry.file).then((count) => {
-          setJobs((prev) =>
-            prev.map((j) =>
-              j.localId === draft.localId
-                ? {
-                    ...j,
-                    detectedPages: count,
-                    pageCountStatus: count ? "ready" : "unknown",
-                    pdfLoadError: count === null,
-                  }
-                : j,
-            ),
-          );
-        });
+
+        const controller = new AbortController();
+        preflightAbortMapRef.current.set(draft.localId, controller);
+        let knownCount: number | null = null;
+
+        void scanPdfPreflightInBrowser(entry.file, {
+          signal: controller.signal,
+          onPageCount: (count) => {
+            knownCount = count;
+            setJobs((prev) =>
+              prev.map((j) =>
+                j.localId === draft.localId
+                  ? {
+                      ...j,
+                      detectedPages: count,
+                      pageCountStatus: "ready",
+                      pdfLoadError: false,
+                    }
+                  : j,
+              ),
+            );
+          },
+        })
+          .then((report) => {
+            preflightAbortMapRef.current.delete(draft.localId);
+            setJobs((prev) =>
+              prev.map((j) =>
+                j.localId === draft.localId
+                  ? {
+                      ...j,
+                      detectedPages: report.totalPages,
+                      pageCountStatus: "ready",
+                      pdfLoadError: false,
+                      preflightStatus: "ready",
+                      preflightReport: report,
+                    }
+                  : j,
+              ),
+            );
+          })
+          .catch(async (err) => {
+            preflightAbortMapRef.current.delete(draft.localId);
+            if (
+              controller.signal.aborted ||
+              (err instanceof DOMException && err.name === "AbortError")
+            ) {
+              return;
+            }
+            const fallbackCount =
+              knownCount ?? (await detectPdfFallbackPageCount(entry.file));
+            setJobs((prev) =>
+              prev.map((j) =>
+                j.localId === draft.localId
+                  ? {
+                      ...j,
+                      detectedPages: fallbackCount,
+                      pageCountStatus: fallbackCount ? "ready" : "unknown",
+                      pdfLoadError: fallbackCount === null,
+                      preflightStatus: "unavailable",
+                    }
+                  : j,
+              ),
+            );
+          });
       } else {
-        addedJobs.push(makeDefaultJob("office", [entry.file], null, "unknown"));
+        const draft = makeDefaultJob("office", [entry.file], null, "counting");
+        draft.preflightStatus = "scanning";
+        addedJobs.push(draft);
+
+        void entry.file
+          .arrayBuffer()
+          .then((buf) =>
+            inspectOfficeBuffer(new Uint8Array(buf), entry.file.name),
+          )
+          .then((res) => {
+            setJobs((prev) =>
+              prev.map((j) =>
+                j.localId === draft.localId
+                  ? {
+                      ...j,
+                      detectedPages: res.pageCount,
+                      pageCountStatus:
+                        res.pageCount !== null ? "ready" : "unknown",
+                      preflightStatus:
+                        res.pageCount !== null || res.isSlideDeck
+                          ? "ready"
+                          : "idle",
+                      preflightReport: {
+                        kind: "office",
+                        ext: res.ext,
+                        pageCount: res.pageCount,
+                        isSlideDeck: res.isSlideDeck,
+                        orientation: res.orientation,
+                        unitLabel: res.unitLabel,
+                      },
+                    }
+                  : j,
+              ),
+            );
+          })
+          .catch(() => {
+            setJobs((prev) =>
+              prev.map((j) =>
+                j.localId === draft.localId
+                  ? {
+                      ...j,
+                      pageCountStatus: "unknown",
+                      preflightStatus: "unavailable",
+                    }
+                  : j,
+              ),
+            );
+          });
       }
     }
 
@@ -339,6 +459,11 @@ export function OrderUploadForm({
   }
 
   function removeJob(localId: string) {
+    const controller = preflightAbortMapRef.current.get(localId);
+    if (controller) {
+      controller.abort();
+      preflightAbortMapRef.current.delete(localId);
+    }
     setJobs((prev) => {
       const next = prev.filter((job) => job.localId !== localId);
       if (activeJobId === localId) {
@@ -419,6 +544,37 @@ export function OrderUploadForm({
       return null;
     }
   }, [jobs, jobValidations, pricingRules, roundingUnitVnd, depositThresholdVnd]);
+
+  const jobPreflights = useMemo(() => {
+    return jobs.map((job, idx) => {
+      if (job.preflightStatus !== "ready" || !job.preflightReport) {
+        return null;
+      }
+      const evaluation = evaluatePreflight(
+        job.preflightReport,
+        {
+          jobKind: job.jobKind,
+          detectedPages:
+            jobValidations[idx]?.effectivePages ?? job.detectedPages,
+          pageRange: jobValidations[idx]?.rangeError ? "all" : job.pageRange,
+          copies: job.copies,
+          colorMode: job.colorMode,
+          sides: job.sides,
+          paperSize: job.paperSize,
+          coverType: job.coverType,
+          pagesPerSide: job.pagesPerSide,
+          finishing: job.finishing,
+          customerNote: job.customerNote,
+        },
+        pricingRules,
+      );
+      const dismissed = new Set(job.dismissedSuggestionIds);
+      return {
+        summaryText: evaluation.summaryText,
+        suggestions: evaluation.suggestions.filter((s) => !dismissed.has(s.id)),
+      };
+    });
+  }, [jobs, jobValidations, pricingRules]);
 
   const activeJobIndex = useMemo(() => {
     if (jobs.length === 0) return -1;
@@ -691,8 +847,8 @@ export function OrderUploadForm({
                 Kéo thả tệp vào đây hoặc bấm chọn từ máy
               </p>
               <p className="mt-1 text-xs text-[#63534B]">
-                Hỗ trợ PDF, Word (.docx), Excel (.xlsx) và ảnh (JPG, PNG, WEBP,
-                HEIC)
+                Hỗ trợ PDF, Word (.docx), PowerPoint (.pptx), Excel (.xlsx) và
+                ảnh (JPG, PNG, WEBP, HEIC)
               </p>
 
               <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
@@ -778,7 +934,12 @@ export function OrderUploadForm({
                               </span>
                             ) : job.detectedPages !== null ? (
                               <span className="rounded-md border border-[#BFDBFE] bg-[#EFF6FF] px-2 py-0.5 font-mono text-xs font-medium text-[#1E40AF] tabular-nums">
-                                {job.detectedPages} trang
+                                {job.detectedPages}{" "}
+                                {job.files[0]?.name
+                                  .toLowerCase()
+                                  .endsWith(".pptx")
+                                  ? "slide"
+                                  : "trang"}
                               </span>
                             ) : (
                               <span className="rounded-md border border-[#FDE68A] bg-[#FFFBEB] px-2 py-0.5 text-xs text-[#B45309]">
@@ -812,6 +973,80 @@ export function OrderUploadForm({
                           </button>
                         </div>
                       </div>
+
+                      {/* Pre-flight Check Strip (non-blocking) */}
+                      {job.preflightStatus === "scanning" ? (
+                        <div className="mt-3 flex items-center gap-2 border border-[#241917]/25 bg-[#F6EFE2] px-3 py-1.5 text-xs text-[#63534B]">
+                          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#2B5B84]" />
+                          <span>
+                            Đang kiểm tra nhanh trang trắng, lề đóng gáy & màu
+                            sắc...
+                          </span>
+                        </div>
+                      ) : jobPreflights[idx] ? (
+                        <div className="mt-3 space-y-2 border border-[#241917]/30 bg-[#F6EFE2] p-2.5 text-xs">
+                          <div className="flex items-center gap-1.5 font-medium text-[#241917]">
+                            {jobPreflights[idx].suggestions.length === 0 ? (
+                              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#15803D]" />
+                            ) : (
+                              <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#B45309]" />
+                            )}
+                            <span>
+                              Kiểm tra tệp: {jobPreflights[idx].summaryText}
+                            </span>
+                          </div>
+
+                          {jobPreflights[idx].suggestions.map((suggestion) => (
+                            <div
+                              key={suggestion.id}
+                              className={`flex flex-col gap-2 border px-2.5 py-2 sm:flex-row sm:items-center sm:justify-between ${
+                                suggestion.severity === "warning"
+                                  ? "border-[#F59E0B] bg-[#FFFBEB] text-[#92400E]"
+                                  : "border-[#93C5FD] bg-[#EFF6FF] text-[#1E3A8A]"
+                              }`}
+                            >
+                              <div className="flex items-start gap-1.5">
+                                {suggestion.severity === "warning" ? (
+                                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                                ) : (
+                                  <Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                                )}
+                                <span>{suggestion.message}</span>
+                              </div>
+                              <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                                {suggestion.actions.map((action) => (
+                                  <button
+                                    key={action.label}
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      updateJob(job.localId, action.patch);
+                                    }}
+                                    className="border border-[#241917] bg-[#FFFDF8] px-2 py-1 text-[11px] font-bold text-[#241917] shadow-[1px_1px_0px_#241917] transition-colors hover:bg-[#E89B81]/30"
+                                  >
+                                    {action.label}
+                                  </button>
+                                ))}
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    updateJob(job.localId, {
+                                      dismissedSuggestionIds: [
+                                        ...job.dismissedSuggestionIds,
+                                        suggestion.id,
+                                      ],
+                                    });
+                                  }}
+                                  className="px-1.5 py-1 text-[11px] font-medium underline-offset-2 opacity-75 hover:underline hover:opacity-100"
+                                >
+                                  Ẩn
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : null}
 
                       {/* Image bundle reorder list */}
                       {job.jobKind === "image_bundle" ? (

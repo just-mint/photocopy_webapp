@@ -12,6 +12,7 @@ import {
   classifyFile,
   normalizeVietnamPhone,
 } from "@/domain/files";
+import { inspectOfficeBuffer } from "@/domain/office-metadata";
 import {
   formatPickupCode,
   getBusinessDateVietnam,
@@ -228,7 +229,9 @@ export async function createOrder(
         });
       } else {
         if (job.storageKeys.length !== 1) {
-          throw new Error("Mỗi mục in Word/Excel chỉ chứa 1 tệp.");
+          throw new Error(
+            "Mỗi mục in Word/PowerPoint/Excel chỉ chứa 1 tệp.",
+          );
         }
         const key = job.storageKeys[0];
         const exists = await deps.storage.exists(key);
@@ -237,7 +240,20 @@ export async function createOrder(
             `Không tìm thấy tệp "${job.originalFilenames[0]}" trong kho lưu trữ.`,
           );
         }
-        const expectedPages = job.detectedPages ?? null;
+        let inspectedPages: number | null = null;
+        if (job.totalSizeBytes <= 50 * 1024 * 1024) {
+          try {
+            const officeBytes = await deps.storage.getObject(key);
+            const inspected = await inspectOfficeBuffer(
+              officeBytes,
+              job.originalFilenames[0],
+            );
+            inspectedPages = inspected.pageCount;
+          } catch {
+            inspectedPages = null;
+          }
+        }
+        const expectedPages = inspectedPages ?? job.detectedPages ?? null;
         preparedJobs.push({
           inputJob: job,
           r2PrintPdfKey: null,

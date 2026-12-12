@@ -5,7 +5,7 @@ export const MAX_FILES_PER_IMAGE_JOB = 30;
 export const MAX_FILE_SIZE_BYTES = 100 * 1024 * 1024; // 100 MB
 
 export const ACCEPTED_FILE_INPUT =
-  ".pdf,.docx,.xlsx,.jpg,.jpeg,.png,.webp,.heic";
+  ".pdf,.docx,.pptx,.xlsx,.jpg,.jpeg,.png,.webp,.heic";
 
 export const ALLOWED_EXTENSIONS: Record<
   string,
@@ -16,6 +16,11 @@ export const ALLOWED_EXTENSIONS: Record<
     jobKind: "office",
     contentType:
       "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  },
+  ".pptx": {
+    jobKind: "office",
+    contentType:
+      "application/vnd.openxmlformats-officedocument.presentationml.presentation",
   },
   ".xlsx": {
     jobKind: "office",
@@ -56,7 +61,7 @@ export function classifyFile(filename: string): ClassifyFileResult {
   if (!entry) {
     return {
       allowed: false,
-      error: `Định dạng "${ext}" chưa được hỗ trợ. Chỉ nhận PDF, DOCX, XLSX, JPG, PNG, WEBP, HEIC.`,
+      error: `Định dạng "${ext}" chưa được hỗ trợ. Chỉ nhận PDF, DOCX, PPTX, XLSX, JPG, PNG, WEBP, HEIC.`,
     };
   }
 

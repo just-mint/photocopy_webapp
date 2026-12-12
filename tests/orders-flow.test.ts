@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { deflateRawSync } from "node:zlib";
 import { eq } from "drizzle-orm";
 import { PDFDocument } from "pdf-lib";
 import sharp from "sharp";
@@ -35,6 +36,49 @@ async function makePngBytes(): Promise<Uint8Array> {
     .png()
     .toBuffer();
   return new Uint8Array(buf);
+}
+
+function makeMiniPptxBytes(slideCount: number): Uint8Array {
+  const sldIds = Array.from(
+    { length: slideCount },
+    (_, i) => `<p:sldId id="${256 + i}" r:id="rId${i + 1}"/>`,
+  ).join("");
+  const nameBytes = Buffer.from("ppt/presentation.xml", "utf8");
+  const rawBytes = Buffer.from(
+    `<p:presentation><p:sldIdLst>${sldIds}</p:sldIdLst><p:sldSz cx="12192000" cy="6858000"/></p:presentation>`,
+    "utf8",
+  );
+  const payload = deflateRawSync(rawBytes);
+
+  const local = Buffer.alloc(30 + nameBytes.length);
+  local.writeUInt32LE(0x04034b50, 0);
+  local.writeUInt16LE(20, 4);
+  local.writeUInt16LE(8, 8);
+  local.writeUInt32LE(payload.length, 18);
+  local.writeUInt32LE(rawBytes.length, 22);
+  local.writeUInt16LE(nameBytes.length, 26);
+  nameBytes.copy(local, 30);
+
+  const cd = Buffer.alloc(46 + nameBytes.length);
+  cd.writeUInt32LE(0x02014b50, 0);
+  cd.writeUInt16LE(20, 4);
+  cd.writeUInt16LE(20, 6);
+  cd.writeUInt16LE(8, 10);
+  cd.writeUInt32LE(payload.length, 20);
+  cd.writeUInt32LE(rawBytes.length, 24);
+  cd.writeUInt16LE(nameBytes.length, 28);
+  cd.writeUInt32LE(0, 42);
+  nameBytes.copy(cd, 46);
+
+  const offset = local.length + payload.length;
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(1, 8);
+  eocd.writeUInt16LE(1, 10);
+  eocd.writeUInt32LE(cd.length, 12);
+  eocd.writeUInt32LE(offset, 16);
+
+  return new Uint8Array(Buffer.concat([local, payload, cd, eocd]));
 }
 
 describe("Order creation, bundling & cancellation lifecycle", () => {
@@ -172,6 +216,57 @@ describe("Order creation, bundling & cancellation lifecycle", () => {
         reason: "already_started",
         status: "printing",
       });
+    } finally {
+      await client.close();
+    }
+  });
+
+  it("authoritatively detects .pptx slide count on server and computes sheet estimate", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "photocopy-pptx-"));
+    tempDirs.push(dir);
+    const storage = new LocalFileStorage(dir);
+    const { db, client } = await createInMemoryTestDb();
+
+    try {
+      const pptxBytes = makeMiniPptxBytes(10);
+      const pptxKey = "uploads/2026-12-12/slides.pptx";
+      await storage.putObject(
+        pptxKey,
+        pptxBytes,
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      );
+
+      const created = await createOrder(
+        { db, storage },
+        {
+          customerName: "An",
+          customerPhone: "0912345678",
+          orderChannel: "direct",
+          jobs: [
+            {
+              jobKind: "office",
+              storageKeys: [pptxKey],
+              originalFilenames: ["slides.pptx"],
+              totalSizeBytes: pptxBytes.byteLength,
+              detectedPages: 99, // spoofed count; server should inspect OOXML -> 10
+              copies: 1,
+              colorMode: "bw",
+              sides: "duplex",
+              paperSize: "A4",
+              coverType: "none",
+              pageRange: "all",
+              pagesPerSide: 2,
+              finishing: "none",
+            },
+          ],
+        },
+      );
+
+      expect(created.printJobs).toHaveLength(1);
+      expect(created.printJobs[0].detectedPages).toBe(10);
+      // 10 slides at 2-up = 5 sides -> 2 duplex + 1 simplex -> 2*600 + 500 = 1700 -> rounded 2000đ
+      expect(created.order.estimatedPriceVnd).toBe(2000);
+      expect(created.order.isPriceEstimate).toBe(true);
     } finally {
       await client.close();
     }
