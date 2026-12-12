@@ -1,0 +1,52 @@
+# Lộ trình phát triển kỹ thuật — Photocopy 115
+
+Tài liệu này ghi lại lộ trình 3 giai đoạn đã thống nhất để nâng cao chiều sâu công nghệ & trải nghiệm cho hệ thống đặt in **Photocopy 115**.
+
+---
+
+## Nguyên tắc kiến trúc xuyên suốt
+
+- **Chi phí vận hành `0đ`**: Toàn bộ tính năng mới tương thích với **Vercel Hobby + Neon Postgres + Cloudflare R2**, không phát sinh chi phí cố định hay yêu cầu API trả phí bắt buộc.
+- **Bảo toàn giao diện hiện tại**: Giữ nguyên cảnh **Pixel toà nhà Photocopy 115** và khung **3D Booklet** hiện tại; tập trung nâng cấp logic thông minh, tốc độ và tự động hoá.
+- **Không cản trở luồng đặt in**: Mọi phân tích trước khi in chỉ hiển thị gợi ý sửa nhanh **1-chạm**, tuyệt đối không chặn khách gửi đơn.
+
+---
+
+## Phase 1 — Kiểm tra lỗi file thông minh (Pre-flight Check) & Đếm trang Office tức thì
+
+> Mục tiêu: Phân tích kỹ thuật `0đ` 100% trên trình duyệt kết hợp xác thực server, giúp khách tránh in nhầm trang trắng/mất lề/tốn tiền màu oan và hỗ trợ PowerPoint `.pptx`.
+
+1. **Bộ quét Pre-flight PDF bằng `pdfjs` Web Worker (`src/components/print-preview/pdf-preflight.ts`, `src/domain/preflight.ts`)**
+   - **Phát hiện trang trắng thừa**: Quét mật độ mực từng trang → gợi ý nút **1-chạm** tự loại trang trắng khỏi khoảng trang (`pageRange`).
+   - **Cảnh báo sát lề đóng gáy (`< 12mm`)**: Khi khách chọn *Bấm kim*, *Đóng cuốn băng keo* hoặc *Đóng lò xo* ở chế độ 1 trang/mặt, tự kiểm tra vùng mép gáy (phân biệt mặt trước/mặt sau khi in 2 mặt) để cảnh báo sớm nguy cơ che chữ.
+   - **Nhận diện Slide ngang & trang Ngang/Dọc lẫn lộn**: Gợi ý gộp `2 trang/mặt` cho file slide/ngang (kèm số tiền tiết kiệm dự kiến) hoặc nhắc quầy lưu ý xoay trang nếu có trang ngang xen kẽ.
+   - **Tối ưu chi phí in màu**: Khi khách chọn *In màu*, báo rõ tỷ lệ trang thực sự có màu để gợi ý chuyển sang *Đen trắng* hoặc ghi chú chỉ in màu đúng các trang cần thiết.
+
+2. **Hỗ trợ `.pptx` & Đọc cấu trúc OOXML Office không phụ thuộc server ngoài (`src/domain/office-metadata.ts`)**
+   - Mở rộng nhận tệp `.pptx` cùng `.docx`, `.xlsx` tại `src/domain/files.ts`.
+   - Đọc trực tiếp PKZIP Central Directory + `DecompressionStream("deflate-raw")` để lấy số slide từ `ppt/presentation.xml` / `ppt/slides/slide*.xml` và số trang từ `docProps/app.xml` / `word/document.xml` (cả trên trình duyệt lẫn `src/server/orders.ts`).
+
+---
+
+## Phase 2 — PWA cài như App & Web Push Notification 2 chiều
+
+> Mục tiêu: Biến web thành ứng dụng cài được trên điện thoại & gửi thông báo đẩy miễn phí theo chuẩn VAPID (`0đ`).
+
+1. **Progressive Web App (PWA)**
+   - Bổ sung `manifest.webmanifest`, bộ icon Pixel Photocopy 115 và Service Worker (`public/sw.js`).
+   - Cho phép khách cài đặt lên màn hình chính (Android/Desktop/iOS) để theo dõi đơn nhanh.
+
+2. **Web Push Notification 2 chiều (`web-push` VAPID)**
+   - Lưu Push Subscription vào Neon Postgres (`push_subscriptions`).
+   - **Phía Khách hàng** (áp dụng cho cả *Đặt in tại nhà* lẫn *Đặt in trực tiếp* khi người dùng bấm bật thông báo): Nhận thông báo ngay cả khi khoá màn hình lúc đơn chuyển sang `Đã in xong · Mời nhận`, `Chờ đặt cọc` hoặc có ghi chú từ quầy.
+   - **Phía Máy Quầy (`/counter`)**: Nhận Web Push kèm chuông báo khi có đơn mới gửi tới dù nhân viên đang thu nhỏ trình duyệt.
+
+---
+
+## Phase 3 — Chuyển đổi Word / PPTX / XLSX sang PDF chuẩn 100%
+
+> Mục tiêu: Khắc phục giới hạn 250MB của Vercel Serverless bằng microservice chuyển đổi độc lập `0đ`.
+
+1. **Tích hợp Gotenberg / LibreOffice Worker qua `OFFICE_CONVERTER_URL`**
+   - Kết nối tới container **Gotenberg** (LibreOffice Docker miễn phí chạy trên Google Cloud Run free tier hoặc chạy ngay trên PC tại quầy qua Cloudflare Tunnel).
+   - Tự động chuyển file `.docx`, `.pptx`, `.xlsx` sang bản PDF chuẩn font & phân trang 100%, lưu kèm vào kho lưu trữ (Cloudflare R2 / local) để khách xem lật trang thật trên khung 3D và quầy bấm in trực tiếp không cần mở lại Word/PowerPoint.
