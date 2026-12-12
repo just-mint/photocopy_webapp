@@ -1,0 +1,411 @@
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { z } from "zod";
+import type { AppDatabase } from "@/db/bootstrap";
+import { orders, printJobs, shopSettings } from "@/db/schema";
+import { getBusinessDateVietnam } from "@/domain/pickup-code";
+import type { OrderStatus, PaymentMethod } from "@/domain/types";
+
+export interface CounterJobItem {
+  id: string;
+  sortOrder: number;
+  jobKind: string;
+  originalFilenames: string[];
+  hasPrintPdf: boolean;
+  totalSizeBytes: number;
+  detectedPages: number | null;
+  copies: number;
+  colorMode: string;
+  sides: string;
+  paperSize: string;
+  coverType: string;
+  pageRange: string;
+  pagesPerSide: number;
+  finishing: string;
+  customerNote: string | null;
+  jobPriceVnd: number;
+}
+
+export interface CounterOrderItem {
+  id: string;
+  pickupCode: string;
+  businessDate: string;
+  customerName: string;
+  customerPhone: string;
+  status: OrderStatus;
+  isPriceEstimate: boolean;
+  estimatedPriceVnd: number;
+  finalPriceVnd: number | null;
+  paymentMethod: PaymentMethod;
+  depositPaid: boolean;
+  operatorNote: string | null;
+  createdAt: string;
+  closedAt: string | null;
+  filesPurgedAt: string | null;
+  jobs: CounterJobItem[];
+}
+
+export interface CounterQueueData {
+  shopName: string;
+  isOpen: boolean;
+  openingHoursText: string;
+  activeOrders: CounterOrderItem[];
+  closedTodayOrders: CounterOrderItem[];
+  updatedAt: string;
+}
+
+const ACTIVE_COUNTER_STATUSES: OrderStatus[] = [
+  "queued",
+  "awaiting_deposit",
+  "printing",
+  "ready",
+];
+const CLOSED_COUNTER_STATUSES: OrderStatus[] = ["picked_up", "cancelled"];
+
+function mapOrderRow(
+  row: typeof orders.$inferSelect,
+  jobs: Array<typeof printJobs.$inferSelect>,
+): CounterOrderItem {
+  return {
+    id: row.id,
+    pickupCode: row.pickupCode,
+    businessDate: row.businessDate,
+    customerName: row.customerName,
+    customerPhone: row.customerPhone,
+    status: row.status,
+    isPriceEstimate: row.isPriceEstimate,
+    estimatedPriceVnd: row.estimatedPriceVnd,
+    finalPriceVnd: row.finalPriceVnd,
+    paymentMethod: row.paymentMethod,
+    depositPaid: row.depositPaid,
+    operatorNote: row.operatorNote,
+    createdAt: row.createdAt.toISOString(),
+    closedAt: row.closedAt ? row.closedAt.toISOString() : null,
+    filesPurgedAt: row.filesPurgedAt ? row.filesPurgedAt.toISOString() : null,
+    jobs: jobs.map((job) => ({
+      id: job.id,
+      sortOrder: job.sortOrder,
+      jobKind: job.jobKind,
+      originalFilenames: job.originalFilenames,
+      hasPrintPdf: Boolean(job.r2PrintPdfKey),
+      totalSizeBytes: job.totalSizeBytes,
+      detectedPages: job.detectedPages,
+      copies: job.copies,
+      colorMode: job.colorMode,
+      sides: job.sides,
+      paperSize: job.paperSize,
+      coverType: job.coverType,
+      pageRange: job.pageRange,
+      pagesPerSide: job.pagesPerSide,
+      finishing: job.finishing,
+      customerNote: job.customerNote,
+      jobPriceVnd: job.jobPriceVnd,
+    })),
+  };
+}
+
+export async function getCounterQueue(
+  db: AppDatabase,
+): Promise<CounterQueueData> {
+  const today = getBusinessDateVietnam();
+
+  const [[settings], activeRows, closedRows] = await Promise.all([
+    db
+      .select({
+        shopName: shopSettings.shopName,
+        isOpen: shopSettings.isOpen,
+        openingHoursText: shopSettings.openingHoursText,
+      })
+      .from(shopSettings)
+      .where(eq(shopSettings.id, 1))
+      .limit(1),
+    db
+      .select()
+      .from(orders)
+      .where(inArray(orders.status, ACTIVE_COUNTER_STATUSES))
+      .orderBy(asc(orders.createdAt)),
+    db
+      .select()
+      .from(orders)
+      .where(
+        and(
+          eq(orders.businessDate, today),
+          inArray(orders.status, CLOSED_COUNTER_STATUSES),
+        ),
+      )
+      .orderBy(desc(orders.closedAt)),
+  ]);
+
+  const allOrderIds = [...activeRows, ...closedRows].map((o) => o.id);
+  const jobsByOrder = new Map<string, Array<typeof printJobs.$inferSelect>>();
+
+  if (allOrderIds.length > 0) {
+    const jobRows = await db
+      .select()
+      .from(printJobs)
+      .where(inArray(printJobs.orderId, allOrderIds))
+      .orderBy(asc(printJobs.sortOrder));
+
+    for (const job of jobRows) {
+      const list = jobsByOrder.get(job.orderId) ?? [];
+      list.push(job);
+      jobsByOrder.set(job.orderId, list);
+    }
+  }
+
+  return {
+    shopName: settings?.shopName ?? "Photocopy 115",
+    isOpen: settings?.isOpen ?? true,
+    openingHoursText:
+      settings?.openingHoursText ?? "07:00 – 21:00 (Thứ 2 – Chủ nhật)",
+    activeOrders: activeRows.map((row) =>
+      mapOrderRow(row, jobsByOrder.get(row.id) ?? []),
+    ),
+    closedTodayOrders: closedRows.map((row) =>
+      mapOrderRow(row, jobsByOrder.get(row.id) ?? []),
+    ),
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+const priceSchema = z.number().int().min(0).max(100_000_000);
+const noteSchema = z.string().trim().max(500).nullable().optional();
+
+export const operatorOrderActionSchema = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("confirm_price"),
+    finalPriceVnd: priceSchema,
+    operatorNote: noteSchema,
+  }),
+  z.object({
+    action: z.literal("confirm_deposit"),
+  }),
+  z.object({
+    action: z.literal("start_printing"),
+    finalPriceVnd: priceSchema.optional(),
+    operatorNote: noteSchema,
+  }),
+  z.object({
+    action: z.literal("mark_ready"),
+    finalPriceVnd: priceSchema.optional(),
+    operatorNote: noteSchema,
+  }),
+  z.object({
+    action: z.literal("mark_picked_up"),
+    paymentMethod: z.enum(["cash", "vietqr"]),
+    finalPriceVnd: priceSchema.optional(),
+  }),
+  z.object({
+    action: z.literal("cancel"),
+    operatorNote: noteSchema,
+  }),
+]);
+
+export type OperatorOrderAction = z.infer<typeof operatorOrderActionSchema>;
+
+export type OperatorActionResult =
+  | { ok: true; order: typeof orders.$inferSelect }
+  | { ok: false; statusCode: 400 | 404 | 409; error: string };
+
+export async function applyOperatorOrderAction(
+  db: AppDatabase,
+  orderId: string,
+  rawAction: unknown,
+): Promise<OperatorActionResult> {
+  const parsed = operatorOrderActionSchema.safeParse(rawAction);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      statusCode: 400,
+      error: parsed.error.issues[0]?.message ?? "Thao tác không hợp lệ.",
+    };
+  }
+
+  const [existing] = await db
+    .select()
+    .from(orders)
+    .where(eq(orders.id, orderId))
+    .limit(1);
+
+  if (!existing) {
+    return { ok: false, statusCode: 404, error: "Không tìm thấy đơn hàng." };
+  }
+
+  const isClosed =
+    existing.status === "picked_up" || existing.status === "cancelled";
+  const act = parsed.data;
+
+  if (isClosed) {
+    return {
+      ok: false,
+      statusCode: 409,
+      error: "Đơn hàng đã đóng, không thể thay đổi trạng thái.",
+    };
+  }
+
+  const patch: Partial<typeof orders.$inferInsert> = {};
+
+  switch (act.action) {
+    case "confirm_price": {
+      patch.finalPriceVnd = act.finalPriceVnd;
+      patch.isPriceEstimate = false;
+      if (act.operatorNote !== undefined) {
+        patch.operatorNote = act.operatorNote || null;
+      }
+      break;
+    }
+
+    case "confirm_deposit": {
+      patch.depositPaid = true;
+      if (existing.status === "awaiting_deposit") {
+        patch.status = "queued";
+      }
+      break;
+    }
+
+    case "start_printing": {
+      if (
+        existing.status !== "queued" &&
+        existing.status !== "awaiting_deposit"
+      ) {
+        return {
+          ok: false,
+          statusCode: 409,
+          error: "Chỉ có thể bắt đầu in đơn đang chờ xử lý hoặc chờ đặt cọc.",
+        };
+      }
+      patch.status = "printing";
+      if (act.finalPriceVnd !== undefined) {
+        patch.finalPriceVnd = act.finalPriceVnd;
+        patch.isPriceEstimate = false;
+      }
+      if (act.operatorNote !== undefined) {
+        patch.operatorNote = act.operatorNote || null;
+      }
+      break;
+    }
+
+    case "mark_ready": {
+      if (existing.status !== "printing" && existing.status !== "queued") {
+        return {
+          ok: false,
+          statusCode: 409,
+          error: "Chỉ có thể báo in xong từ trạng thái đang in hoặc chờ xử lý.",
+        };
+      }
+      patch.status = "ready";
+      if (act.finalPriceVnd !== undefined) {
+        patch.finalPriceVnd = act.finalPriceVnd;
+        patch.isPriceEstimate = false;
+      }
+      if (act.operatorNote !== undefined) {
+        patch.operatorNote = act.operatorNote || null;
+      }
+      break;
+    }
+
+    case "mark_picked_up": {
+      if (existing.status !== "ready" && existing.status !== "printing") {
+        return {
+          ok: false,
+          statusCode: 409,
+          error: "Chỉ có thể giao đơn khi đang in hoặc đã in xong.",
+        };
+      }
+      patch.status = "picked_up";
+      patch.paymentMethod = act.paymentMethod;
+      patch.closedAt = new Date();
+      patch.finalPriceVnd =
+        act.finalPriceVnd ??
+        existing.finalPriceVnd ??
+        existing.estimatedPriceVnd;
+      patch.isPriceEstimate = false;
+      break;
+    }
+
+    case "cancel": {
+      patch.status = "cancelled";
+      patch.closedAt = new Date();
+      if (act.operatorNote !== undefined) {
+        patch.operatorNote = act.operatorNote || null;
+      }
+      break;
+    }
+  }
+
+  const [updated] = await db
+    .update(orders)
+    .set(patch)
+    .where(eq(orders.id, orderId))
+    .returning();
+
+  return { ok: true, order: updated };
+}
+
+export async function setShopOpenStatus(
+  db: AppDatabase,
+  isOpen: boolean,
+): Promise<boolean> {
+  const [updated] = await db
+    .update(shopSettings)
+    .set({ isOpen, updatedAt: new Date() })
+    .where(eq(shopSettings.id, 1))
+    .returning({ isOpen: shopSettings.isOpen });
+  return updated?.isOpen ?? isOpen;
+}
+
+export async function resolveJobFileKey(
+  db: AppDatabase,
+  orderId: string,
+  jobId: string,
+  kind: "print_pdf" | "original",
+  index: number = 0,
+): Promise<{ key: string; filename: string } | { error: string; status: number }> {
+  const [[orderRow], [jobRow]] = await Promise.all([
+    db
+      .select({
+        id: orders.id,
+        pickupCode: orders.pickupCode,
+        filesPurgedAt: orders.filesPurgedAt,
+      })
+      .from(orders)
+      .where(eq(orders.id, orderId))
+      .limit(1),
+    db
+      .select()
+      .from(printJobs)
+      .where(and(eq(printJobs.id, jobId), eq(printJobs.orderId, orderId)))
+      .limit(1),
+  ]);
+
+  if (!orderRow || !jobRow) {
+    return { error: "Không tìm thấy tệp của đơn hàng.", status: 404 };
+  }
+  if (orderRow.filesPurgedAt !== null) {
+    return {
+      error: "Tệp của đơn này đã được tự động xóa sau 24 giờ hoàn tất.",
+      status: 410,
+    };
+  }
+
+  if (kind === "print_pdf") {
+    if (!jobRow.r2PrintPdfKey) {
+      return {
+        error: "Mục in này chưa có bản PDF để mở trực tiếp.",
+        status: 404,
+      };
+    }
+    const filename =
+      jobRow.jobKind === "pdf"
+        ? jobRow.originalFilenames[0] ?? `${orderRow.pickupCode}.pdf`
+        : `${orderRow.pickupCode.replace("#", "")}-gop-anh.pdf`;
+    return { key: jobRow.r2PrintPdfKey, filename };
+  }
+
+  if (index < 0 || index >= jobRow.r2OriginalKeys.length) {
+    return { error: "Chỉ mục tệp gốc không hợp lệ.", status: 400 };
+  }
+  return {
+    key: jobRow.r2OriginalKeys[index],
+    filename: jobRow.originalFilenames[index] ?? "document",
+  };
+}

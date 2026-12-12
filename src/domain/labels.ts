@@ -1,0 +1,69 @@
+import type { OrderStatus } from "./types";
+
+export const COLOR_LABELS: Record<string, string> = {
+  bw: "Đen trắng",
+  color: "In màu",
+};
+
+export const SIDES_LABELS: Record<string, string> = {
+  simplex: "In 1 mặt",
+  duplex: "In 2 mặt",
+};
+
+export const COVER_LABELS: Record<string, string> = {
+  none: "Không bìa",
+  clear_plastic: "Bìa bóng kính",
+  colored_cardstock: "Bìa màu",
+  thick_cardstock: "Bìa cứng",
+};
+
+export const FINISHING_LABELS: Record<string, string> = {
+  none: "Không gia công",
+  staple: "Bấm kim",
+  tape_bind: "Đóng cuốn băng keo",
+  spiral_bind: "Đóng lò xo",
+  laminate: "Ép plastic",
+};
+
+export const ORDER_STATUS_META: Record<
+  OrderStatus,
+  { label: string; description: string; badgeClass: string }
+> = {
+  queued: {
+    label: "Chờ xử lý",
+    description: "Đơn đã vào hàng đợi, quầy sẽ sớm nhận in.",
+    badgeClass: "border-[#241917] bg-[#F6EFE2] text-[#241917]",
+  },
+  awaiting_deposit: {
+    label: "Chờ đặt cọc",
+    description:
+      "Đơn giá trị cao cần chuyển khoản đặt cọc qua VietQR trước khi in (nếu đang đứng tại quầy, báo nhân viên để in ngay).",
+    badgeClass: "border-[#B45309] bg-[#FEF3C7] text-[#92400E]",
+  },
+  printing: {
+    label: "Đang in & gia công",
+    description: "Quầy đang tiến hành in và hoàn thiện tài liệu của bạn.",
+    badgeClass: "border-[#1E4363] bg-[#DBEAFE] text-[#1E4363]",
+  },
+  ready: {
+    label: "Đã in xong · Mời nhận",
+    description: "Tài liệu đã sẵn sàng. Vui lòng đọc mã lấy đơn tại quầy.",
+    badgeClass: "border-[#15803D] bg-[#DCFCE7] text-[#14532D]",
+  },
+  picked_up: {
+    label: "Đã giao & thanh toán",
+    description: "Đơn hàng đã hoàn tất.",
+    badgeClass: "border-[#63534B] bg-[#EBE1CF] text-[#63534B]",
+  },
+  cancelled: {
+    label: "Đã hủy",
+    description: "Đơn hàng này đã được hủy.",
+    badgeClass: "border-[#C82829] bg-[#FEE2E2] text-[#991B1B]",
+  },
+};
+
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}

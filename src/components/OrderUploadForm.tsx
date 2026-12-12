@@ -1,0 +1,1286 @@
+"use client";
+
+import {
+  ChevronDown,
+  ChevronUp,
+  FileText,
+  ImagePlus,
+  Images,
+  SlidersHorizontal,
+  Trash2,
+  Upload,
+} from "lucide-react";
+import { useRouter } from "next/navigation";
+import { PDFDocument } from "pdf-lib";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type DragEvent,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+import {
+  ACCEPTED_FILE_INPUT,
+  MAX_FILES_PER_IMAGE_JOB,
+  MAX_FILE_SIZE_BYTES,
+  MAX_PRINT_JOBS_PER_ORDER,
+  classifyFile,
+  normalizeVietnamPhone,
+} from "@/domain/files";
+import {
+  COVER_LABELS,
+  FINISHING_LABELS,
+  formatBytes,
+} from "@/domain/labels";
+import {
+  calculateOrderQuote,
+  formatVnd,
+  parsePageRange,
+  resolvePageRangePages,
+  type PricingRulesConfig,
+} from "@/domain/pricing";
+import type {
+  ColorMode,
+  CoverType,
+  FinishingType,
+  PagesPerSide,
+  PaperSize,
+  PrintJobKind,
+  SidesMode,
+} from "@/domain/types";
+import { PrintBookletPreview } from "./print-preview/PrintBookletPreview";
+import { countPdfPagesWithPdfJs } from "./print-preview/pdf-renderer";
+import type { PrintPreviewSpec } from "./print-preview/types";
+
+interface DraftJob {
+  localId: string;
+  jobKind: PrintJobKind;
+  files: File[];
+  detectedPages: number | null;
+  manualPages: string;
+  pageCountStatus: "ready" | "counting" | "unknown";
+  copies: number;
+  colorMode: ColorMode;
+  sides: SidesMode;
+  paperSize: PaperSize;
+  coverType: CoverType;
+  pageRange: string;
+  pagesPerSide: PagesPerSide;
+  finishing: FinishingType;
+  customerNote: string;
+  showAdvanced: boolean;
+  pdfLoadError?: boolean;
+}
+
+interface OrderUploadFormProps {
+  pricingRules: PricingRulesConfig;
+  depositThresholdVnd: number;
+  roundingUnitVnd: number;
+  sidebarExtras?: ReactNode;
+}
+
+function makeDefaultJob(
+  jobKind: PrintJobKind,
+  files: File[],
+  detectedPages: number | null,
+  pageCountStatus: DraftJob["pageCountStatus"],
+): DraftJob {
+  return {
+    localId: crypto.randomUUID(),
+    jobKind,
+    files,
+    detectedPages,
+    manualPages: "",
+    pageCountStatus,
+    copies: 1,
+    colorMode: "bw",
+    sides: "duplex",
+    paperSize: "A4",
+    coverType: "none",
+    pageRange: "all",
+    pagesPerSide: 1,
+    finishing: "none",
+    customerNote: "",
+    showAdvanced: false,
+  };
+}
+
+function uploadWithProgress(
+  url: string,
+  file: File,
+  contentType: string,
+  onProgress: (loadedBytes: number) => void,
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", url, true);
+    xhr.setRequestHeader("Content-Type", contentType);
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) {
+        onProgress(event.loaded);
+      }
+    };
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        onProgress(file.size);
+        resolve();
+      } else {
+        reject(new Error(`Tải tệp "${file.name}" thất bại (HTTP ${xhr.status}).`));
+      }
+    };
+    xhr.onerror = () => {
+      reject(new Error(`Lỗi mạng khi tải tệp "${file.name}".`));
+    };
+    xhr.send(file);
+  });
+}
+
+function SegmentedOption<T extends string>({
+  value,
+  options,
+  onChange,
+}: {
+  value: T;
+  options: Array<{ value: T; label: string }>;
+  onChange: (next: T) => void;
+}) {
+  return (
+    <div className="flex border-2 border-[#241917] bg-[#EBE1CF] p-0.5">
+      {options.map((opt) => {
+        const active = opt.value === value;
+        return (
+          <button
+            key={opt.value}
+            type="button"
+            onClick={() => onChange(opt.value)}
+            className={`flex-1 select-none px-2.5 py-1.5 text-xs transition-colors ${
+              active
+                ? "bg-[#2B5B84] font-bold text-white"
+                : "font-medium text-[#241917] hover:bg-[#F6EFE2]"
+            }`}
+          >
+            {opt.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function OrderUploadForm({
+  pricingRules,
+  depositThresholdVnd,
+  roundingUnitVnd,
+  sidebarExtras,
+}: OrderUploadFormProps) {
+  const router = useRouter();
+  const formRef = useRef<HTMLFormElement>(null);
+  const generalInputRef = useRef<HTMLInputElement>(null);
+  const imageBundleInputRef = useRef<HTMLInputElement>(null);
+
+  const [jobs, setJobs] = useState<DraftJob[]>([]);
+  const [activeJobId, setActiveJobId] = useState<string | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const [customerName, setCustomerName] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [uploadProgressPct, setUploadProgressPct] = useState<number>(0);
+
+  async function detectPdfPageCount(file: File): Promise<number | null> {
+    const pdfJsCount = await countPdfPagesWithPdfJs(file);
+    if (pdfJsCount !== null) {
+      return pdfJsCount;
+    }
+    // Fallback only for smaller files to avoid freezing main thread on huge PDFs
+    if (file.size >= 15 * 1024 * 1024) {
+      return null;
+    }
+    try {
+      const buf = await file.arrayBuffer();
+      const doc = await PDFDocument.load(buf, { ignoreEncryption: true });
+      return doc.getPageCount();
+    } catch {
+      return null;
+    }
+  }
+
+  async function processIncomingFiles(
+    selected: File[],
+    forceSingleImageBundle: boolean,
+  ) {
+    if (selected.length === 0) return;
+
+    setFileError(null);
+    setSubmitError(null);
+
+    const validated: Array<{ file: File; jobKind: PrintJobKind }> = [];
+    for (const file of selected) {
+      if (file.size <= 0) {
+        setFileError(`Tệp "${file.name}" rỗng và không thể tải lên.`);
+        return;
+      }
+      if (file.size > MAX_FILE_SIZE_BYTES) {
+        setFileError(`Tệp "${file.name}" vượt quá giới hạn 100 MB.`);
+        return;
+      }
+      const classified = classifyFile(file.name);
+      if (!classified.allowed) {
+        setFileError(classified.error);
+        return;
+      }
+      if (forceSingleImageBundle && classified.jobKind !== "image_bundle") {
+        setFileError("Mục gộp ảnh chỉ nhận định dạng JPG, PNG, WEBP hoặc HEIC.");
+        return;
+      }
+      validated.push({ file, jobKind: classified.jobKind });
+    }
+
+    const docEntries = validated.filter((v) => v.jobKind !== "image_bundle");
+    const imageEntries = validated.filter((v) => v.jobKind === "image_bundle");
+
+    if (imageEntries.length > MAX_FILES_PER_IMAGE_JOB) {
+      setFileError(
+        `Mỗi mục gộp ảnh chỉ nhận tối đa ${MAX_FILES_PER_IMAGE_JOB} ảnh.`,
+      );
+      return;
+    }
+
+    const newJobsCount =
+      docEntries.length + (imageEntries.length > 0 ? 1 : 0);
+    if (jobs.length + newJobsCount > MAX_PRINT_JOBS_PER_ORDER) {
+      setFileError(
+        `Mỗi đơn chỉ tối đa ${MAX_PRINT_JOBS_PER_ORDER} mục in.`,
+      );
+      return;
+    }
+
+    const addedJobs: DraftJob[] = [];
+
+    for (const entry of docEntries) {
+      if (entry.jobKind === "pdf") {
+        const draft = makeDefaultJob("pdf", [entry.file], null, "counting");
+        addedJobs.push(draft);
+        void detectPdfPageCount(entry.file).then((count) => {
+          setJobs((prev) =>
+            prev.map((j) =>
+              j.localId === draft.localId
+                ? {
+                    ...j,
+                    detectedPages: count,
+                    pageCountStatus: count ? "ready" : "unknown",
+                    pdfLoadError: count === null,
+                  }
+                : j,
+            ),
+          );
+        });
+      } else {
+        addedJobs.push(makeDefaultJob("office", [entry.file], null, "unknown"));
+      }
+    }
+
+    if (imageEntries.length > 0) {
+      const files = imageEntries.map((e) => e.file);
+      addedJobs.push(
+        makeDefaultJob("image_bundle", files, files.length, "ready"),
+      );
+    }
+
+    setJobs((prev) => [...prev, ...addedJobs]);
+    if (addedJobs[0]) {
+      setActiveJobId(addedJobs[0].localId);
+    }
+  }
+
+  function handleFilesSelected(
+    event: ChangeEvent<HTMLInputElement>,
+    forceSingleImageBundle: boolean,
+  ) {
+    const selected = Array.from(event.target.files ?? []);
+    event.target.value = "";
+    void processIncomingFiles(selected, forceSingleImageBundle);
+  }
+
+  function handleDragOver(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    setIsDragging(true);
+  }
+
+  function handleDragLeave(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    setIsDragging(false);
+  }
+
+  function handleDrop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    setIsDragging(false);
+    const dropped = Array.from(event.dataTransfer.files ?? []);
+    void processIncomingFiles(dropped, false);
+  }
+
+  function updateJob(localId: string, patch: Partial<DraftJob>) {
+    setActiveJobId(localId);
+    setJobs((prev) =>
+      prev.map((job) => (job.localId === localId ? { ...job, ...patch } : job)),
+    );
+  }
+
+  function removeJob(localId: string) {
+    setJobs((prev) => {
+      const next = prev.filter((job) => job.localId !== localId);
+      if (activeJobId === localId) {
+        setActiveJobId(next[0]?.localId ?? null);
+      }
+      return next;
+    });
+  }
+
+  function moveImageInJob(localId: string, index: number, delta: -1 | 1) {
+    setActiveJobId(localId);
+    setJobs((prev) =>
+      prev.map((job) => {
+        if (job.localId !== localId) return job;
+        const nextIndex = index + delta;
+        if (nextIndex < 0 || nextIndex >= job.files.length) return job;
+        const copy = [...job.files];
+        const [item] = copy.splice(index, 1);
+        copy.splice(nextIndex, 0, item);
+        return { ...job, files: copy };
+      }),
+    );
+  }
+
+  function removeImageFromJob(localId: string, index: number) {
+    setJobs((prev) =>
+      prev
+        .map((job) => {
+          if (job.localId !== localId) return job;
+          const copy = job.files.filter((_, i) => i !== index);
+          return {
+            ...job,
+            files: copy,
+            detectedPages: copy.length,
+          };
+        })
+        .filter((job) => job.files.length > 0),
+    );
+  }
+
+  const jobValidations = useMemo(() => {
+    return jobs.map((job) => {
+      const effectivePages =
+        job.detectedPages ??
+        (job.manualPages.trim() && /^\d+$/.test(job.manualPages.trim())
+          ? Number(job.manualPages.trim())
+          : null);
+      if (effectivePages !== null) {
+        const rangeRes = parsePageRange(job.pageRange, effectivePages);
+        if (!rangeRes.valid) {
+          return { effectivePages, rangeError: rangeRes.error };
+        }
+      }
+      return { effectivePages, rangeError: null as string | null };
+    });
+  }, [jobs]);
+
+  const quoteResult = useMemo(() => {
+    if (jobs.length === 0) return null;
+    try {
+      const specs = jobs.map((job, idx) => ({
+        jobKind: job.jobKind,
+        detectedPages: jobValidations[idx].effectivePages,
+        copies: job.copies,
+        colorMode: job.colorMode,
+        sides: job.sides,
+        paperSize: job.paperSize,
+        coverType: job.coverType,
+        pageRange: jobValidations[idx].rangeError ? "all" : job.pageRange,
+        pagesPerSide: job.pagesPerSide,
+        finishing: job.finishing,
+      }));
+      return calculateOrderQuote(specs, pricingRules, {
+        roundingUnitVnd,
+        depositThresholdVnd,
+      });
+    } catch {
+      return null;
+    }
+  }, [jobs, jobValidations, pricingRules, roundingUnitVnd, depositThresholdVnd]);
+
+  const activeJobIndex = useMemo(() => {
+    if (jobs.length === 0) return -1;
+    const idx = jobs.findIndex((j) => j.localId === activeJobId);
+    return idx >= 0 ? idx : 0;
+  }, [jobs, activeJobId]);
+
+  const activeJob = activeJobIndex >= 0 ? jobs[activeJobIndex] : null;
+  const activeValidation =
+    activeJobIndex >= 0 ? jobValidations[activeJobIndex] : null;
+  const activeJobQuote =
+    activeJobIndex >= 0 ? quoteResult?.jobQuotes[activeJobIndex] : null;
+
+  const activeSelectedPages = useMemo(() => {
+    if (!activeJob) return undefined;
+    if (activeJob.jobKind === "image_bundle") {
+      const totalImgs = Math.max(1, activeJob.files.length);
+      return resolvePageRangePages(
+        activeValidation?.rangeError ? "all" : activeJob.pageRange,
+        totalImgs,
+      );
+    }
+    if (activeValidation?.effectivePages && activeValidation.effectivePages > 0) {
+      return resolvePageRangePages(
+        activeValidation.rangeError ? "all" : activeJob.pageRange,
+        activeValidation.effectivePages,
+      );
+    }
+    return undefined;
+  }, [activeJob, activeValidation]);
+
+  const activePreviewSpec: PrintPreviewSpec = useMemo(() => {
+    if (!activeJob || activeJobIndex < 0) {
+      return {
+        jobKind: "sample",
+        paperSize: "A4",
+        colorMode: "bw",
+        sides: "duplex",
+        pagesPerSide: 1,
+        coverType: "none",
+        finishing: "none",
+        physicalSheets: 8,
+        copies: 1,
+        titleLabel: "Tài liệu mẫu A4",
+      };
+    }
+
+    const physicalSheets =
+      activeJobQuote?.physicalSheetsPerCopy &&
+      activeJobQuote.physicalSheetsPerCopy > 0
+        ? activeJobQuote.physicalSheetsPerCopy
+        : 6;
+    const titleLabel =
+      activeJob.jobKind === "image_bundle"
+        ? `Bộ ${activeJob.files.length} ảnh`
+        : activeJob.files[0]?.name ?? "Tài liệu";
+
+    return {
+      jobKind: activeJob.jobKind,
+      paperSize: activeJob.paperSize,
+      colorMode: activeJob.colorMode,
+      sides: activeJob.sides,
+      pagesPerSide: activeJob.pagesPerSide,
+      coverType: activeJob.coverType,
+      finishing: activeJob.finishing,
+      physicalSheets,
+      copies: activeJob.copies,
+      titleLabel,
+      pdfFile: activeJob.jobKind === "pdf" ? activeJob.files[0] ?? null : null,
+      imageFiles:
+        activeJob.jobKind === "image_bundle" ? activeJob.files : undefined,
+      selectedPages: activeSelectedPages,
+      pdfLoadError: Boolean(activeJob.pdfLoadError),
+    };
+  }, [activeJob, activeJobIndex, activeJobQuote, activeSelectedPages]);
+
+  const hasRangeErrors = jobValidations.some((v) => v.rangeError !== null);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (submitting) return;
+
+    setSubmitError(null);
+
+    if (jobs.length === 0) {
+      setSubmitError("Vui lòng chọn ít nhất 1 tệp tài liệu hoặc ảnh để in.");
+      return;
+    }
+    if (hasRangeErrors) {
+      setSubmitError("Vui lòng kiểm tra lại khoảng trang in bị lỗi.");
+      return;
+    }
+    if (!customerName.trim()) {
+      setSubmitError("Vui lòng nhập tên hoặc biệt danh để quầy gọi tên.");
+      return;
+    }
+    const normalizedPhone = normalizeVietnamPhone(customerPhone);
+    if (!normalizedPhone) {
+      setSubmitError("Số điện thoại phải gồm 10 chữ số (bắt đầu bằng số 0).");
+      return;
+    }
+
+    setSubmitting(true);
+    setUploadProgressPct(0);
+
+    try {
+      const flatFiles = jobs.flatMap((job, jobIndex) =>
+        job.files.map((file) => ({ jobIndex, file })),
+      );
+      const totalBytes = flatFiles.reduce((sum, item) => sum + item.file.size, 0);
+
+      const presignRes = await fetch("/api/uploads/presign", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          files: flatFiles.map((item) => ({
+            filename: item.file.name,
+            sizeBytes: item.file.size,
+          })),
+        }),
+      });
+      const presignData = (await presignRes.json().catch(() => ({}))) as {
+        error?: string;
+        targets?: Array<{
+          key: string;
+          uploadUrl: string;
+          contentType: string;
+        }>;
+      };
+      if (!presignRes.ok || !presignData.targets) {
+        throw new Error(presignData.error ?? "Không thể chuẩn bị tải tệp lên.");
+      }
+
+      const uploadedBytesPerFile = new Array<number>(flatFiles.length).fill(0);
+      const targets = presignData.targets;
+
+      let cursor = 0;
+      async function worker() {
+        while (cursor < flatFiles.length) {
+          const i = cursor++;
+          const item = flatFiles[i];
+          const target = targets[i];
+          await uploadWithProgress(
+            target.uploadUrl,
+            item.file,
+            target.contentType,
+            (loaded) => {
+              uploadedBytesPerFile[i] = loaded;
+              const sumLoaded = uploadedBytesPerFile.reduce((a, b) => a + b, 0);
+              setUploadProgressPct(
+                totalBytes > 0
+                  ? Math.min(99, Math.round((sumLoaded / totalBytes) * 100))
+                  : 99,
+              );
+            },
+          );
+        }
+      }
+
+      await Promise.all([worker(), worker(), worker()]);
+      setUploadProgressPct(100);
+
+      let targetOffset = 0;
+      const orderJobsPayload = jobs.map((job, idx) => {
+        const count = job.files.length;
+        const jobTargets = targets.slice(targetOffset, targetOffset + count);
+        targetOffset += count;
+        return {
+          jobKind: job.jobKind,
+          storageKeys: jobTargets.map((t) => t.key),
+          originalFilenames: job.files.map((f) => f.name),
+          totalSizeBytes: job.files.reduce((s, f) => s + f.size, 0),
+          detectedPages: jobValidations[idx].effectivePages,
+          copies: job.copies,
+          colorMode: job.colorMode,
+          sides: job.sides,
+          paperSize: job.paperSize,
+          coverType: job.coverType,
+          pageRange: job.pageRange.trim() || "all",
+          pagesPerSide: job.pagesPerSide,
+          finishing: job.finishing,
+          customerNote: job.customerNote.trim() || null,
+        };
+      });
+
+      const orderRes = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customerName: customerName.trim(),
+          customerPhone: normalizedPhone,
+          jobs: orderJobsPayload,
+        }),
+      });
+      const orderData = (await orderRes.json().catch(() => ({}))) as {
+        error?: string;
+        orderId?: string;
+      };
+      if (!orderRes.ok || !orderData.orderId) {
+        throw new Error(orderData.error ?? "Không thể gửi đơn in.");
+      }
+
+      router.push(`/orders/${orderData.orderId}`);
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error ? err.message : "Đã có lỗi xảy ra khi gửi đơn.",
+      );
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Main Upload + Options Form (Left 7 cols) */}
+        <form
+          ref={formRef}
+          onSubmit={handleSubmit}
+          className="space-y-5 pb-20 lg:col-span-7 lg:pb-0"
+        >
+          {/* Step 1: Drag-and-Drop Hero Upload Zone */}
+          <div className="pixel-card p-5 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <span className="font-pixel flex h-7 w-7 items-center justify-center border-2 border-[#241917] bg-[#C82829] text-xs font-bold text-white shadow-[2px_2px_0px_#241917]">
+                  1
+                </span>
+                <h1 className="text-base font-bold tracking-tight text-[#241917] sm:text-lg">
+                  Chọn tệp gửi in
+                </h1>
+              </div>
+              <span className="font-mono text-xs text-[#63534B]">
+                Tối đa {MAX_PRINT_JOBS_PER_ORDER} mục · 100 MB/tệp
+              </span>
+            </div>
+
+            <div
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+              onDrop={handleDrop}
+              className={`mt-4 border-2 border-dashed p-5 text-center transition-colors sm:p-6 ${
+                isDragging
+                  ? "border-[#2B5B84] bg-[#E6F0F5]"
+                  : "border-[#241917] bg-[#F6EFE2]"
+              }`}
+            >
+              <input
+                ref={generalInputRef}
+                type="file"
+                multiple
+                accept={ACCEPTED_FILE_INPUT}
+                onChange={(e) => handleFilesSelected(e, false)}
+                className="hidden"
+              />
+              <input
+                ref={imageBundleInputRef}
+                type="file"
+                multiple
+                accept=".jpg,.jpeg,.png,.webp,.heic,image/*"
+                onChange={(e) => handleFilesSelected(e, true)}
+                className="hidden"
+              />
+
+              <div className="mx-auto flex h-10 w-10 items-center justify-center border-2 border-[#241917] bg-[#FFFDF8] text-[#2B5B84] shadow-[2px_2px_0px_#241917]">
+                <Upload className="h-5 w-5" />
+              </div>
+
+              <p className="mt-3 text-sm font-bold text-[#241917]">
+                Kéo thả tệp vào đây hoặc bấm chọn từ máy
+              </p>
+              <p className="mt-1 text-xs text-[#63534B]">
+                Hỗ trợ PDF, Word (.docx), Excel (.xlsx) và ảnh (JPG, PNG, WEBP,
+                HEIC)
+              </p>
+
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => generalInputRef.current?.click()}
+                  className="pixel-btn inline-flex select-none items-center gap-2 bg-[#2B5B84] px-4 py-2 text-sm font-bold text-white hover:bg-[#1E4363]"
+                >
+                  <FileText className="h-4 w-4" />
+                  <span>Chọn tệp để in</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => imageBundleInputRef.current?.click()}
+                  className="pixel-btn inline-flex select-none items-center gap-2 bg-[#FFFDF8] px-3.5 py-2 text-sm font-bold text-[#241917] hover:bg-[#EBE1CF]"
+                >
+                  <ImagePlus className="h-4 w-4 text-[#C82829]" />
+                  <span>Gộp nhiều ảnh thành 1 PDF</span>
+                </button>
+              </div>
+            </div>
+
+            {fileError ? (
+              <div
+                role="alert"
+                className="mt-4 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-sm text-[#B91C1C]"
+              >
+                {fileError}
+              </div>
+            ) : null}
+
+            {/* Mobile collapsible 3D Preview right below upload zone once files exist */}
+            {jobs.length > 0 ? (
+              <div className="mt-4 lg:hidden">
+                <PrintBookletPreview
+                  spec={activePreviewSpec}
+                  collapsibleOnMobile
+                  defaultOpenOnMobile={false}
+                />
+              </div>
+            ) : null}
+
+            {/* Job cards */}
+            {jobs.length > 0 ? (
+              <div className="mt-5 space-y-4">
+                {jobs.map((job, idx) => {
+                  const validation = jobValidations[idx];
+                  const jobQuote = quoteResult?.jobQuotes[idx];
+                  const totalJobBytes = job.files.reduce(
+                    (s, f) => s + f.size,
+                    0,
+                  );
+                  const isActive = idx === activeJobIndex;
+
+                  return (
+                    <div
+                      key={job.localId}
+                      onClick={() => setActiveJobId(job.localId)}
+                      className={`border-2 p-4 transition-colors ${
+                        isActive
+                          ? "border-[#2B5B84] bg-[#FFFDF8] shadow-[3px_3px_0px_#2B5B84]"
+                          : "border-[#241917] bg-[#F9F2E4] shadow-[2px_2px_0px_#241917]"
+                      }`}
+                    >
+                      {/* Job card header */}
+                      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#E6E2DA] pb-3">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="flex h-5 w-5 items-center justify-center rounded bg-[#18181B] font-mono text-[11px] font-semibold text-white">
+                              {idx + 1}
+                            </span>
+                            <span className="truncate text-sm font-semibold text-[#18181B]">
+                              {job.jobKind === "image_bundle"
+                                ? `Bộ ${job.files.length} ảnh (tự gộp PDF A4)`
+                                : job.files[0].name}
+                            </span>
+                            <span className="rounded-md border border-[#E6E2DA] bg-white px-2 py-0.5 font-mono text-xs text-[#57534E] tabular-nums">
+                              {formatBytes(totalJobBytes)}
+                            </span>
+                            {job.pageCountStatus === "counting" ? (
+                              <span className="text-xs text-[#57534E]">
+                                Đang đếm trang...
+                              </span>
+                            ) : job.detectedPages !== null ? (
+                              <span className="rounded-md border border-[#BFDBFE] bg-[#EFF6FF] px-2 py-0.5 font-mono text-xs font-medium text-[#1E40AF] tabular-nums">
+                                {job.detectedPages} trang
+                              </span>
+                            ) : (
+                              <span className="rounded-md border border-[#FDE68A] bg-[#FFFBEB] px-2 py-0.5 text-xs text-[#B45309]">
+                                Quầy kiểm tra số trang
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-3">
+                          <span className="font-mono text-sm font-semibold text-[#18181B] tabular-nums">
+                            {jobQuote
+                              ? jobQuote.isEstimate &&
+                                job.detectedPages === null &&
+                                jobQuote.jobPriceVnd === 0
+                                ? "Quầy báo giá"
+                                : formatVnd(jobQuote.jobPriceVnd)
+                              : "—"}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              removeJob(job.localId);
+                            }}
+                            aria-label="Xóa mục in"
+                            className="inline-flex select-none items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[#B91C1C] transition-colors hover:bg-[#FEF2F2]"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            <span>Xóa</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Image bundle reorder list */}
+                      {job.jobKind === "image_bundle" ? (
+                        <div className="mt-3 space-y-1.5 border-b border-[#E6E2DA] pb-3">
+                          <div className="flex items-center gap-1.5 text-xs font-medium text-[#57534E]">
+                            <Images className="h-3.5 w-3.5" />
+                            <span>Thứ tự ảnh trong tệp PDF:</span>
+                          </div>
+                          {job.files.map((imgFile, imgIdx) => (
+                            <div
+                              key={`${imgFile.name}-${imgIdx}`}
+                              className="flex items-center justify-between gap-2 rounded-lg border border-[#E6E2DA] bg-white px-2.5 py-1.5 text-xs"
+                            >
+                              <span className="truncate text-[#18181B]">
+                                {imgIdx + 1}. {imgFile.name}
+                              </span>
+                              <div className="flex shrink-0 items-center gap-1">
+                                <button
+                                  type="button"
+                                  disabled={imgIdx === 0}
+                                  onClick={() =>
+                                    moveImageInJob(job.localId, imgIdx, -1)
+                                  }
+                                  className="rounded border border-[#E6E2DA] p-1 text-[#57534E] hover:bg-[#F7F5F0] disabled:opacity-30"
+                                >
+                                  <ChevronUp className="h-3 w-3" />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={imgIdx === job.files.length - 1}
+                                  onClick={() =>
+                                    moveImageInJob(job.localId, imgIdx, 1)
+                                  }
+                                  className="rounded border border-[#E6E2DA] p-1 text-[#57534E] hover:bg-[#F7F5F0] disabled:opacity-30"
+                                >
+                                  <ChevronDown className="h-3 w-3" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    removeImageFromJob(job.localId, imgIdx)
+                                  }
+                                  className="rounded px-1.5 py-0.5 text-[#B91C1C] hover:bg-[#FEF2F2]"
+                                >
+                                  ×
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : null}
+
+                      {/* 1-Tap Segmented Controls */}
+                      <div className="mt-3.5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        <div>
+                          <label className="mb-1 block text-xs font-medium text-[#57534E]">
+                            Màu in
+                          </label>
+                          <SegmentedOption
+                            value={job.colorMode}
+                            options={[
+                              { value: "bw", label: "Đen trắng" },
+                              { value: "color", label: "In màu" },
+                            ]}
+                            onChange={(colorMode) =>
+                              updateJob(job.localId, { colorMode })
+                            }
+                          />
+                        </div>
+
+                        <div>
+                          <label className="mb-1 block text-xs font-medium text-[#57534E]">
+                            Số mặt
+                          </label>
+                          <SegmentedOption
+                            value={job.sides}
+                            options={[
+                              { value: "duplex", label: "2 mặt" },
+                              { value: "simplex", label: "1 mặt" },
+                            ]}
+                            onChange={(sides) =>
+                              updateJob(job.localId, { sides })
+                            }
+                          />
+                        </div>
+
+                        <div>
+                          <label className="mb-1 block text-xs font-medium text-[#57534E]">
+                            Khổ giấy
+                          </label>
+                          <SegmentedOption
+                            value={job.paperSize}
+                            options={[
+                              { value: "A4", label: "A4" },
+                              { value: "A3", label: "A3" },
+                              { value: "A5", label: "A5" },
+                            ]}
+                            onChange={(paperSize) =>
+                              updateJob(job.localId, { paperSize })
+                            }
+                          />
+                        </div>
+                      </div>
+
+                      {/* Copies stepper + Cover + Finishing */}
+                      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        <div>
+                          <label className="mb-1 block text-xs font-medium text-[#57534E]">
+                            Số bản
+                          </label>
+                          <div className="flex border-2 border-[#1A1626] bg-[#FFFBF0]">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateJob(job.localId, {
+                                  copies: Math.max(1, job.copies - 1),
+                                })
+                              }
+                              className="select-none border-r-2 border-[#1A1626] bg-[#F3EAD6] px-3 py-1.5 text-sm font-bold text-[#1A1626] hover:bg-[#EAE0C8]"
+                            >
+                              −
+                            </button>
+                            <input
+                              type="number"
+                              min={1}
+                              max={999}
+                              value={job.copies}
+                              onChange={(e) =>
+                                updateJob(job.localId, {
+                                  copies: Math.max(
+                                    1,
+                                    Math.min(999, Number(e.target.value) || 1),
+                                  ),
+                                })
+                              }
+                              className="w-full min-w-0 bg-transparent text-center font-mono text-sm font-bold text-[#1A1626] tabular-nums outline-none"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateJob(job.localId, {
+                                  copies: Math.min(999, job.copies + 1),
+                                })
+                              }
+                              className="select-none border-l-2 border-[#1A1626] bg-[#F3EAD6] px-3 py-1.5 text-sm font-bold text-[#1A1626] hover:bg-[#EAE0C8]"
+                            >
+                              +
+                            </button>
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="mb-1 block text-xs font-medium text-[#57534E]">
+                            Bìa
+                          </label>
+                          <select
+                            value={job.coverType}
+                            onChange={(e) =>
+                              updateJob(job.localId, {
+                                coverType: e.target.value as CoverType,
+                              })
+                            }
+                            className="w-full rounded-lg border border-[#E6E2DA] bg-white px-2.5 py-1.5 text-sm text-[#18181B] outline-none focus:border-[#1E40AF]"
+                          >
+                            {Object.entries(COVER_LABELS).map(
+                              ([val, label]) => (
+                                <option key={val} value={val}>
+                                  {label}
+                                </option>
+                              ),
+                            )}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="mb-1 block text-xs font-medium text-[#57534E]">
+                            Gia công
+                          </label>
+                          <select
+                            value={job.finishing}
+                            onChange={(e) =>
+                              updateJob(job.localId, {
+                                finishing: e.target.value as FinishingType,
+                              })
+                            }
+                            className="w-full rounded-lg border border-[#E6E2DA] bg-white px-2.5 py-1.5 text-sm text-[#18181B] outline-none focus:border-[#1E40AF]"
+                          >
+                            {Object.entries(FINISHING_LABELS).map(
+                              ([val, label]) => (
+                                <option key={val} value={val}>
+                                  {label}
+                                </option>
+                              ),
+                            )}
+                          </select>
+                        </div>
+                      </div>
+
+                      {/* Collapsible Advanced Options */}
+                      <div className="mt-3">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateJob(job.localId, {
+                              showAdvanced: !job.showAdvanced,
+                            })
+                          }
+                          className="inline-flex select-none items-center gap-1.5 text-xs font-medium text-[#1E40AF] hover:underline"
+                        >
+                          <SlidersHorizontal className="h-3.5 w-3.5" />
+                          <span>
+                            {job.showAdvanced
+                              ? "Thu gọn tùy chọn trang & ghi chú"
+                              : "Chọn khoảng trang, in gộp 2 trang/mặt, ghi chú"}
+                          </span>
+                        </button>
+
+                        {job.showAdvanced ? (
+                          <div className="mt-3 grid grid-cols-1 gap-3 border-t border-[#E6E2DA] pt-3 sm:grid-cols-3">
+                            <div>
+                              <label className="block text-xs font-medium text-[#57534E]">
+                                Khoảng trang (vd: 1-20, 25)
+                              </label>
+                              <input
+                                type="text"
+                                value={job.pageRange}
+                                onChange={(e) =>
+                                  updateJob(job.localId, {
+                                    pageRange: e.target.value,
+                                  })
+                                }
+                                placeholder="all"
+                                className="mt-1 w-full rounded-lg border border-[#E6E2DA] bg-white px-2.5 py-1.5 text-sm text-[#18181B] outline-none focus:border-[#1E40AF]"
+                              />
+                              {validation.rangeError ? (
+                                <p className="mt-1 text-xs text-[#B91C1C]">
+                                  {validation.rangeError}
+                                </p>
+                              ) : null}
+                            </div>
+
+                            <div>
+                              <label className="block text-xs font-medium text-[#57534E]">
+                                Gộp trang trên 1 mặt
+                              </label>
+                              <select
+                                value={job.pagesPerSide}
+                                onChange={(e) =>
+                                  updateJob(job.localId, {
+                                    pagesPerSide: Number(
+                                      e.target.value,
+                                    ) as PagesPerSide,
+                                  })
+                                }
+                                className="mt-1 w-full rounded-lg border border-[#E6E2DA] bg-white px-2.5 py-1.5 text-sm text-[#18181B] outline-none focus:border-[#1E40AF]"
+                              >
+                                <option value={1}>
+                                  1 trang / mặt (bình thường)
+                                </option>
+                                <option value={2}>
+                                  2 trang / mặt (in slide)
+                                </option>
+                              </select>
+                            </div>
+
+                            <div>
+                              <label className="block text-xs font-medium text-[#57534E]">
+                                {job.jobKind === "office" &&
+                                job.detectedPages === null
+                                  ? "Số trang dự kiến (nếu biết)"
+                                  : "Ghi chú cho quầy"}
+                              </label>
+                              {job.jobKind === "office" &&
+                              job.detectedPages === null ? (
+                                <input
+                                  type="number"
+                                  min={1}
+                                  max={9999}
+                                  value={job.manualPages}
+                                  onChange={(e) =>
+                                    updateJob(job.localId, {
+                                      manualPages: e.target.value,
+                                    })
+                                  }
+                                  placeholder="Tùy chọn"
+                                  className="mt-1 w-full rounded-lg border border-[#E6E2DA] bg-white px-2.5 py-1.5 font-mono text-sm text-[#18181B] tabular-nums outline-none focus:border-[#1E40AF]"
+                                />
+                              ) : (
+                                <input
+                                  type="text"
+                                  maxLength={500}
+                                  value={job.customerNote}
+                                  onChange={(e) =>
+                                    updateJob(job.localId, {
+                                      customerNote: e.target.value,
+                                    })
+                                  }
+                                  placeholder="Ví dụ: Bìa xanh dương, đóng gáy trái"
+                                  className="mt-1 w-full rounded-lg border border-[#E6E2DA] bg-white px-2.5 py-1.5 text-sm text-[#18181B] outline-none focus:border-[#1E40AF]"
+                                />
+                              )}
+                            </div>
+
+                            {job.jobKind === "office" &&
+                            job.detectedPages === null ? (
+                              <div className="sm:col-span-3">
+                                <label className="block text-xs font-medium text-[#57534E]">
+                                  Ghi chú cho quầy
+                                </label>
+                                <input
+                                  type="text"
+                                  maxLength={500}
+                                  value={job.customerNote}
+                                  onChange={(e) =>
+                                    updateJob(job.localId, {
+                                      customerNote: e.target.value,
+                                    })
+                                  }
+                                  placeholder="Ví dụ: Căn lề chuẩn trước khi in"
+                                  className="mt-1 w-full rounded-lg border border-[#E6E2DA] bg-white px-2.5 py-1.5 text-sm text-[#18181B] outline-none focus:border-[#1E40AF]"
+                                />
+                              </div>
+                            ) : null}
+                          </div>
+                        ) : null}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : null}
+          </div>
+
+          {/* Step 2: Customer Contact & Submit */}
+          <div className="pixel-card p-5 sm:p-6">
+            <div className="flex items-center gap-2.5">
+              <span className="font-pixel flex h-7 w-7 items-center justify-center border-2 border-[#241917] bg-[#C82829] text-xs font-bold text-white shadow-[2px_2px_0px_#241917]">
+                2
+              </span>
+              <h2 className="text-base font-bold tracking-tight text-[#241917]">
+                Thông tin nhận đơn
+              </h2>
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="customer-name"
+                  className="block text-sm font-semibold text-[#241917]"
+                >
+                  Tên / Biệt danh nhận đơn
+                </label>
+                <input
+                  id="customer-name"
+                  type="text"
+                  required
+                  maxLength={60}
+                  value={customerName}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                  placeholder="Ví dụ: Minh, Chị Lan"
+                  className="pixel-inset mt-1.5 w-full px-3 py-2 text-sm text-[#241917] outline-none"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="customer-phone"
+                  className="block text-sm font-semibold text-[#241917]"
+                >
+                  Số điện thoại (10 số)
+                </label>
+                <input
+                  id="customer-phone"
+                  type="tel"
+                  inputMode="tel"
+                  required
+                  value={customerPhone}
+                  onChange={(e) => setCustomerPhone(e.target.value)}
+                  placeholder="0901234567"
+                  className="pixel-inset mt-1.5 w-full px-3 py-2 font-mono text-sm text-[#241917] tabular-nums outline-none"
+                />
+                <p className="mt-1 font-mono text-xs text-[#63534B]">
+                  Bảng công khai chỉ hiện ***
+                  {customerPhone.replace(/\D/g, "").slice(-3) || "000"}.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-5 border-t-2 border-dashed border-[#241917]/30 pt-5">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <div>
+                  <span className="text-sm font-semibold text-[#63534B]">
+                    {quoteResult?.isPriceEstimate
+                      ? "Tổng tạm tính (quầy xác nhận lại)"
+                      : "Tổng tiền dự kiến"}
+                  </span>
+                  {quoteResult?.requiresDeposit ? (
+                    <p className="mt-1 text-xs font-medium text-[#B45309]">
+                      Đơn từ {formatVnd(depositThresholdVnd)} trở lên cần chuyển
+                      khoản đặt cọc qua VietQR ở bước sau (khách đứng tại quầy
+                      vẫn được in ngay).
+                    </p>
+                  ) : null}
+                </div>
+                <div className="font-mono text-2xl font-bold text-[#241917] tabular-nums">
+                  {quoteResult ? formatVnd(quoteResult.estimatedPriceVnd) : "0đ"}
+                </div>
+              </div>
+
+              {submitting ? (
+                <div className="mt-4">
+                  <div className="flex justify-between font-mono text-xs text-[#63534B] tabular-nums">
+                    <span>Đang tải tệp lên máy chủ...</span>
+                    <span>{uploadProgressPct}%</span>
+                  </div>
+                  <div className="mt-1.5 h-3 w-full border-2 border-[#241917] bg-[#EBE1CF]">
+                    <div
+                      className="h-full bg-[#2B5B84] transition-all duration-150"
+                      style={{ width: `${uploadProgressPct}%` }}
+                    />
+                  </div>
+                </div>
+              ) : null}
+
+              {submitError ? (
+                <div
+                  role="alert"
+                  className="mt-4 border-2 border-[#C82829] bg-[#FEE2E2] px-3.5 py-2.5 text-sm font-medium text-[#991B1B]"
+                >
+                  {submitError}
+                </div>
+              ) : null}
+
+              <button
+                type="submit"
+                disabled={submitting || jobs.length === 0 || hasRangeErrors}
+                className="pixel-btn mt-5 w-full select-none bg-[#2B5B84] px-5 py-3 text-sm font-bold text-white hover:bg-[#1E4363] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {submitting ? "Đang gửi đơn..." : "Gửi đơn in ngay"}
+              </button>
+            </div>
+          </div>
+        </form>
+
+        {/* Right Sidebar (Desktop 3D Preview + Public Pickup Board + Quick Rates) */}
+        <aside className="space-y-5 lg:col-span-5">
+          <div className="hidden lg:block">
+            <PrintBookletPreview spec={activePreviewSpec} />
+          </div>
+          {sidebarExtras}
+        </aside>
+      </div>
+
+      {/* Sticky Mobile Summary & Submit Bar */}
+      {jobs.length > 0 ? (
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-[#241917] bg-[#FFFDF8] px-4 py-3 shadow-[0_-4px_0px_rgba(36,25,23,0.12)] lg:hidden">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
+            <div>
+              <p className="font-mono text-[11px] text-[#63534B]">
+                {jobs.length} mục in ·{" "}
+                {quoteResult?.isPriceEstimate ? "Tạm tính" : "Dự kiến"}
+              </p>
+              <p className="font-mono text-lg font-bold text-[#241917] tabular-nums">
+                {quoteResult ? formatVnd(quoteResult.estimatedPriceVnd) : "0đ"}
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={submitting || hasRangeErrors}
+              onClick={() => formRef.current?.requestSubmit()}
+              className="pixel-btn select-none bg-[#2B5B84] px-5 py-2 text-sm font-bold text-white hover:bg-[#1E4363] disabled:opacity-50"
+            >
+              {submitting ? `${uploadProgressPct}%...` : "Gửi đơn in"}
+            </button>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}

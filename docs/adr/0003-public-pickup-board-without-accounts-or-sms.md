@@ -1,0 +1,3 @@
+# Public pickup board instead of customer accounts or SMS/Zalo alerts
+
+Customers place orders without accounts and check readiness on a live homepage Pickup Board showing daily-rotating Pickup Codes and masked identifiers, unlocking private price and VietQR details via browser session token or the last 4 digits of their phone number. Requiring account signup would drive hurried walk-in customers back to USB drives and personal Zalo chats, while automated SMS or Zalo ZNS notifications in Vietnam require business Official Account registration and per-message fees disproportionate to small print orders.

@@ -1,0 +1,121 @@
+import { sql } from "drizzle-orm";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import { hashPin } from "@/auth/pin";
+import { DEFAULT_PRICING_RULES } from "@/domain/pricing";
+import * as schema from "./schema";
+
+export type AppDatabase = NodePgDatabase<typeof schema>;
+
+export async function ensureDatabaseReady(db: AppDatabase): Promise<void> {
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS shop_settings (
+      id INTEGER PRIMARY KEY DEFAULT 1,
+      shop_name TEXT NOT NULL DEFAULT 'Photocopy 115',
+      is_open BOOLEAN NOT NULL DEFAULT TRUE,
+      opening_hours_text TEXT NOT NULL DEFAULT '07:00 – 21:00 (Thứ 2 – Chủ nhật)',
+      deposit_threshold_vnd INTEGER NOT NULL DEFAULT 50000,
+      rounding_unit_vnd INTEGER NOT NULL DEFAULT 1000,
+      bank_bin TEXT NOT NULL DEFAULT '',
+      bank_account_no TEXT NOT NULL DEFAULT '',
+      bank_account_name TEXT NOT NULL DEFAULT '',
+      counter_pin_hash TEXT NOT NULL,
+      owner_pin_hash TEXT NOT NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `);
+
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS pricing_rules (
+      id INTEGER PRIMARY KEY DEFAULT 1,
+      rules JSONB NOT NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `);
+
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS orders (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      pickup_code TEXT NOT NULL,
+      business_date DATE NOT NULL,
+      customer_name TEXT NOT NULL,
+      customer_phone TEXT NOT NULL,
+      phone_last4 TEXT NOT NULL,
+      access_token_hash TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'queued',
+      is_price_estimate BOOLEAN NOT NULL DEFAULT FALSE,
+      estimated_price_vnd INTEGER NOT NULL,
+      final_price_vnd INTEGER,
+      payment_method TEXT NOT NULL DEFAULT 'none',
+      deposit_paid BOOLEAN NOT NULL DEFAULT FALSE,
+      operator_note TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      closed_at TIMESTAMPTZ,
+      files_purged_at TIMESTAMPTZ
+    );
+  `);
+
+  await db.execute(sql`
+    CREATE UNIQUE INDEX IF NOT EXISTS orders_business_date_pickup_code_idx
+      ON orders (business_date, pickup_code);
+  `);
+
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS orders_status_idx
+      ON orders (status);
+  `);
+
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS print_jobs (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      order_id UUID NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      job_kind TEXT NOT NULL,
+      original_filenames TEXT[] NOT NULL,
+      r2_original_keys TEXT[] NOT NULL,
+      r2_print_pdf_key TEXT,
+      total_size_bytes BIGINT NOT NULL,
+      detected_pages INTEGER,
+      copies INTEGER NOT NULL DEFAULT 1,
+      color_mode TEXT NOT NULL DEFAULT 'bw',
+      sides TEXT NOT NULL DEFAULT 'duplex',
+      paper_size TEXT NOT NULL DEFAULT 'A4',
+      cover_type TEXT NOT NULL DEFAULT 'none',
+      page_range TEXT NOT NULL DEFAULT 'all',
+      pages_per_side INTEGER NOT NULL DEFAULT 1,
+      finishing TEXT NOT NULL DEFAULT 'none',
+      customer_note TEXT,
+      job_price_vnd INTEGER NOT NULL
+    );
+  `);
+
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS print_jobs_order_id_idx
+      ON print_jobs (order_id);
+  `);
+
+  const counterPin = process.env.INITIAL_COUNTER_PIN?.trim() || "1234";
+  const ownerPin = process.env.INITIAL_OWNER_PIN?.trim() || "9999";
+
+  await db
+    .insert(schema.shopSettings)
+    .values({
+      id: 1,
+      counterPinHash: hashPin(counterPin),
+      ownerPinHash: hashPin(ownerPin),
+    })
+    .onConflictDoNothing({ target: schema.shopSettings.id });
+
+  await db.execute(sql`
+    UPDATE shop_settings
+    SET shop_name = 'Photocopy 115'
+    WHERE id = 1 AND shop_name = 'Photocopy Gia Đình';
+  `);
+
+  await db
+    .insert(schema.pricingRules)
+    .values({
+      id: 1,
+      rules: DEFAULT_PRICING_RULES,
+    })
+    .onConflictDoNothing({ target: schema.pricingRules.id });
+}

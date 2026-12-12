@@ -1,0 +1,80 @@
+import crypto from "node:crypto";
+import { NextResponse, type NextRequest } from "next/server";
+import { z } from "zod";
+import {
+  MAX_FILES_PER_IMAGE_JOB,
+  MAX_FILE_SIZE_BYTES,
+  classifyFile,
+  sanitizeFilename,
+} from "@/domain/files";
+import { getBusinessDateVietnam } from "@/domain/pickup-code";
+import { getFileStorage } from "@/storage";
+
+const presignSchema = z.object({
+  files: z
+    .array(
+      z.object({
+        filename: z.string().trim().min(1).max(255),
+        sizeBytes: z
+          .number()
+          .int()
+          .min(1, "Tệp rỗng không thể tải lên.")
+          .max(MAX_FILE_SIZE_BYTES, "Kích thước mỗi tệp tối đa 100 MB."),
+      }),
+    )
+    .min(1, "Vui lòng chọn ít nhất 1 tệp.")
+    .max(
+      MAX_FILES_PER_IMAGE_JOB,
+      `Mỗi lần tải tối đa ${MAX_FILES_PER_IMAGE_JOB} tệp.`,
+    ),
+});
+
+export async function POST(request: NextRequest) {
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json(
+      { error: "Dữ liệu yêu cầu tải lên không hợp lệ." },
+      { status: 400 },
+    );
+  }
+
+  const parsed = presignSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message ?? "Dữ liệu tệp không hợp lệ." },
+      { status: 400 },
+    );
+  }
+
+  const businessDate = getBusinessDateVietnam();
+  const { storage } = getFileStorage();
+
+  const targets = [];
+  for (const file of parsed.data.files) {
+    const classified = classifyFile(file.filename);
+    if (!classified.allowed) {
+      return NextResponse.json({ error: classified.error }, { status: 400 });
+    }
+
+    const sanitizedFilename = sanitizeFilename(file.filename);
+    const key = `uploads/${businessDate}/${crypto.randomUUID()}-${sanitizedFilename}`;
+    const target = await storage.createUploadTarget(
+      key,
+      classified.contentType,
+      900,
+    );
+
+    targets.push({
+      key: target.key,
+      uploadUrl: target.uploadUrl,
+      method: target.method,
+      contentType: classified.contentType,
+      jobKind: classified.jobKind,
+      sanitizedFilename,
+    });
+  }
+
+  return NextResponse.json({ targets });
+}

@@ -1,0 +1,126 @@
+import {
+  bigint,
+  boolean,
+  date,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+import type { PricingRulesConfig } from "@/domain/pricing";
+import type {
+  ColorMode,
+  CoverType,
+  FinishingType,
+  OrderStatus,
+  PagesPerSide,
+  PaperSize,
+  PaymentMethod,
+  PrintJobKind,
+  SidesMode,
+} from "@/domain/types";
+
+export const shopSettings = pgTable("shop_settings", {
+  id: integer("id").primaryKey().default(1),
+  shopName: text("shop_name").notNull().default("Photocopy 115"),
+  isOpen: boolean("is_open").notNull().default(true),
+  openingHoursText: text("opening_hours_text")
+    .notNull()
+    .default("07:00 – 21:00 (Thứ 2 – Chủ nhật)"),
+  depositThresholdVnd: integer("deposit_threshold_vnd")
+    .notNull()
+    .default(50000),
+  roundingUnitVnd: integer("rounding_unit_vnd").notNull().default(1000),
+  bankBin: text("bank_bin").notNull().default(""),
+  bankAccountNo: text("bank_account_no").notNull().default(""),
+  bankAccountName: text("bank_account_name").notNull().default(""),
+  counterPinHash: text("counter_pin_hash").notNull(),
+  ownerPinHash: text("owner_pin_hash").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+export const pricingRules = pgTable("pricing_rules", {
+  id: integer("id").primaryKey().default(1),
+  rules: jsonb("rules").$type<PricingRulesConfig>().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+export const orders = pgTable(
+  "orders",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    pickupCode: text("pickup_code").notNull(),
+    businessDate: date("business_date", { mode: "string" }).notNull(),
+    customerName: text("customer_name").notNull(),
+    customerPhone: text("customer_phone").notNull(),
+    phoneLast4: text("phone_last4").notNull(),
+    accessTokenHash: text("access_token_hash").notNull(),
+    status: text("status").$type<OrderStatus>().notNull().default("queued"),
+    isPriceEstimate: boolean("is_price_estimate").notNull().default(false),
+    estimatedPriceVnd: integer("estimated_price_vnd").notNull(),
+    finalPriceVnd: integer("final_price_vnd"),
+    paymentMethod: text("payment_method")
+      .$type<PaymentMethod>()
+      .notNull()
+      .default("none"),
+    depositPaid: boolean("deposit_paid").notNull().default(false),
+    operatorNote: text("operator_note"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    filesPurgedAt: timestamp("files_purged_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("orders_business_date_pickup_code_idx").on(
+      table.businessDate,
+      table.pickupCode,
+    ),
+    index("orders_status_idx").on(table.status),
+  ],
+);
+
+export const printJobs = pgTable(
+  "print_jobs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    sortOrder: integer("sort_order").notNull().default(0),
+    jobKind: text("job_kind").$type<PrintJobKind>().notNull(),
+    originalFilenames: text("original_filenames").array().notNull(),
+    r2OriginalKeys: text("r2_original_keys").array().notNull(),
+    r2PrintPdfKey: text("r2_print_pdf_key"),
+    totalSizeBytes: bigint("total_size_bytes", { mode: "number" }).notNull(),
+    detectedPages: integer("detected_pages"),
+    copies: integer("copies").notNull().default(1),
+    colorMode: text("color_mode").$type<ColorMode>().notNull().default("bw"),
+    sides: text("sides").$type<SidesMode>().notNull().default("duplex"),
+    paperSize: text("paper_size").$type<PaperSize>().notNull().default("A4"),
+    coverType: text("cover_type")
+      .$type<CoverType>()
+      .notNull()
+      .default("none"),
+    pageRange: text("page_range").notNull().default("all"),
+    pagesPerSide: integer("pages_per_side")
+      .$type<PagesPerSide>()
+      .notNull()
+      .default(1),
+    finishing: text("finishing")
+      .$type<FinishingType>()
+      .notNull()
+      .default("none"),
+    customerNote: text("customer_note"),
+    jobPriceVnd: integer("job_price_vnd").notNull(),
+  },
+  (table) => [index("print_jobs_order_id_idx").on(table.orderId)],
+);
