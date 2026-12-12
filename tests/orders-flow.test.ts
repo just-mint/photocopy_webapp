@@ -271,4 +271,56 @@ describe("Order creation, bundling & cancellation lifecycle", () => {
       await client.close();
     }
   });
+
+  it("generates a separate gutter-scaled print PDF when bindingGutter is enabled on a PDF job", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "photocopy-gutter-"));
+    tempDirs.push(dir);
+    const storage = new LocalFileStorage(dir);
+    const { db, client } = await createInMemoryTestDb();
+
+    try {
+      const pdfBytes = await makePdfBytes(12);
+      const pdfKey = "uploads/2026-12-12/thesis.pdf";
+      await storage.putObject(pdfKey, pdfBytes, "application/pdf");
+
+      const created = await createOrder(
+        { db, storage },
+        {
+          customerName: "Binh",
+          customerPhone: "0912345679",
+          orderChannel: "direct",
+          jobs: [
+            {
+              jobKind: "pdf",
+              storageKeys: [pdfKey],
+              originalFilenames: ["thesis.pdf"],
+              totalSizeBytes: pdfBytes.byteLength,
+              detectedPages: 12,
+              copies: 1,
+              colorMode: "bw",
+              sides: "duplex",
+              paperSize: "A4",
+              coverType: "none",
+              pageRange: "all",
+              pagesPerSide: 1,
+              finishing: "spiral_bind",
+              bindingGutter: true,
+            },
+          ],
+        },
+      );
+
+      expect(created.printJobs).toHaveLength(1);
+      const job = created.printJobs[0];
+      expect(job.bindingGutter).toBe(true);
+      expect(job.r2PrintPdfKey).toMatch(/^bundled\/.*-gutter\.pdf$/);
+      expect(job.r2PrintPdfKey).not.toBe(job.r2OriginalKeys[0]);
+      expect(await storage.exists(job.r2PrintPdfKey!)).toBe(true);
+      expect(await storage.exists(job.r2OriginalKeys[0])).toBe(true);
+      const scaledBytes = await storage.getObject(job.r2PrintPdfKey!);
+      expect(await countPdfPages(scaledBytes)).toBe(12);
+    } finally {
+      await client.close();
+    }
+  });
 });

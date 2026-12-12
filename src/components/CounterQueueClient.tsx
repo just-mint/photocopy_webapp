@@ -793,6 +793,11 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                                   job.finishing}
                               </span>
                             ) : null}
+                            {job.bindingGutter ? (
+                              <span className="rounded-md border border-[#F59E0B] bg-[#FFFBEB] px-2 py-0.5 font-semibold text-[#92400E]">
+                                Chừa lề đóng cuốn
+                              </span>
+                            ) : null}
                             {job.pagesPerSide === 2 ? (
                               <span className="rounded-md border border-[#E6E2DA] bg-white px-2 py-0.5 font-medium text-[#18181B]">
                                 2 trang/mặt
@@ -830,9 +835,25 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                                   <FileText className="h-3.5 w-3.5" />
                                   <span>
                                     {job.jobKind === "image_bundle"
-                                      ? "Mở PDF đã gộp"
-                                      : "Mở in PDF"}
+                                      ? job.bindingGutter
+                                        ? "Mở PDF gộp (đã chừa lề)"
+                                        : "Mở PDF đã gộp"
+                                      : job.bindingGutter
+                                        ? "Mở PDF đã chừa lề"
+                                        : "Mở in PDF"}
                                   </span>
+                                </a>
+                              ) : null}
+
+                              {job.jobKind === "pdf" && job.bindingGutter ? (
+                                <a
+                                  href={`/api/counter/orders/${order.id}/jobs/${job.id}/file?kind=original&index=0`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex select-none items-center gap-1.5 rounded-lg border border-[#E6E2DA] bg-white px-3 py-1.5 text-xs font-medium text-[#18181B] hover:bg-[#F7F5F0]"
+                                >
+                                  <FileText className="h-3.5 w-3.5" />
+                                  <span>Tải PDF gốc</span>
                                 </a>
                               ) : null}
 

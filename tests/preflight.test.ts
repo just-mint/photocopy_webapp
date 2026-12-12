@@ -79,6 +79,7 @@ function makeBaseContext(
     coverType: "none",
     pagesPerSide: 1,
     finishing: "none",
+    bindingGutter: false,
     customerNote: "",
     ...overrides,
   };
@@ -185,41 +186,129 @@ describe("evaluatePreflight", () => {
     ).toBeUndefined();
   });
 
-  it("checks duplex vs simplex binding margin correctly on back faces", () => {
-    const report: DocumentPreflightReport = {
+  it("ignores binding-margin for small files (<10 sheets) or staple finishing, and warns only on thick bound books unless bindingGutter is enabled", () => {
+    // 4 pages duplex = 2 physical sheets (small file): NEVER warn even with tight margin
+    const smallBookReport: DocumentPreflightReport = {
       kind: "pdf",
-      totalPages: 2,
-      scannedPages: 2,
+      totalPages: 4,
+      scannedPages: 4,
       pages: [
-        makeMetric(1, { leftMarginInkRatio: 0, rightMarginInkRatio: 0 }),
-        makeMetric(2, { leftMarginInkRatio: 0, rightMarginInkRatio: 0.08 }),
+        makeMetric(1, { leftMarginInkRatio: 0.08 }),
+        makeMetric(2, { rightMarginInkRatio: 0.08 }),
+        makeMetric(3, { leftMarginInkRatio: 0 }),
+        makeMetric(4, { rightMarginInkRatio: 0 }),
       ],
     };
-
-    const duplexEval = evaluatePreflight(
-      report,
+    const smallEval = evaluatePreflight(
+      smallBookReport,
       makeBaseContext({
-        detectedPages: 2,
+        detectedPages: 4,
         sides: "duplex",
         finishing: "spiral_bind",
       }),
       DEFAULT_PRICING_RULES,
     );
-    expect(
-      duplexEval.suggestions.find((s) => s.id === "binding-margin"),
-    ).toBeDefined();
+    expect(smallEval.suggestions.find((s) => s.id === "binding-margin")).toBeUndefined();
 
-    const simplexEval = evaluatePreflight(
-      report,
+    // 4 pages duplex with tape_bind -> 2 sheets (<5) -> tip to switch to staple
+    const thinTapeEval = evaluatePreflight(
+      smallBookReport,
       makeBaseContext({
-        detectedPages: 2,
+        detectedPages: 4,
+        sides: "duplex",
+        finishing: "tape_bind",
+      }),
+      DEFAULT_PRICING_RULES,
+    );
+    const thinTip = thinTapeEval.suggestions.find(
+      (s) => s.id === "thin-file-tape-bind",
+    );
+    expect(thinTip).toBeDefined();
+    expect(thinTip?.actions[0].patch).toEqual({
+      finishing: "staple",
+      bindingGutter: false,
+    });
+
+    // 20 pages duplex = 10 physical sheets (thick book)
+    const thickReport: DocumentPreflightReport = {
+      kind: "pdf",
+      totalPages: 20,
+      scannedPages: 20,
+      pages: Array.from({ length: 20 }, (_, i) =>
+        makeMetric(i + 1, {
+          leftMarginInkRatio: i === 0 ? 0.08 : 0,
+          rightMarginInkRatio: i === 1 ? 0.08 : 0,
+        }),
+      ),
+    };
+
+    // Staple on thick file -> NO binding-margin warning
+    const stapleThickEval = evaluatePreflight(
+      thickReport,
+      makeBaseContext({
+        detectedPages: 20,
+        sides: "duplex",
+        finishing: "staple",
+      }),
+      DEFAULT_PRICING_RULES,
+    );
+    expect(
+      stapleThickEval.suggestions.find((s) => s.id === "binding-margin"),
+    ).toBeUndefined();
+
+    // Spiral bind on thick file -> warns and offers 1-tap bindingGutter activation
+    const spiralThickEval = evaluatePreflight(
+      thickReport,
+      makeBaseContext({
+        detectedPages: 20,
+        sides: "duplex",
+        finishing: "spiral_bind",
+      }),
+      DEFAULT_PRICING_RULES,
+    );
+    const bindingTip = spiralThickEval.suggestions.find(
+      (s) => s.id === "binding-margin",
+    );
+    expect(bindingTip).toBeDefined();
+    expect(bindingTip?.actions[0].patch).toEqual({ bindingGutter: true });
+
+    // Duplex vs simplex awareness on page 2 right edge when bindingGutter is off
+    const simplexThickEval = evaluatePreflight(
+      {
+        kind: "pdf",
+        totalPages: 12,
+        scannedPages: 12,
+        pages: Array.from({ length: 12 }, (_, i) =>
+          makeMetric(i + 1, {
+            leftMarginInkRatio: 0,
+            rightMarginInkRatio: i === 1 ? 0.08 : 0,
+          }),
+        ),
+      },
+      makeBaseContext({
+        detectedPages: 12,
         sides: "simplex",
         finishing: "spiral_bind",
       }),
       DEFAULT_PRICING_RULES,
     );
     expect(
-      simplexEval.suggestions.find((s) => s.id === "binding-margin"),
+      simplexThickEval.suggestions.find((s) => s.id === "binding-margin"),
+    ).toBeUndefined();
+
+    // Once bindingGutter is enabled, warning disappears
+    const enabledEval = evaluatePreflight(
+      thickReport,
+      makeBaseContext({
+        detectedPages: 20,
+        sides: "duplex",
+        finishing: "spiral_bind",
+        bindingGutter: true,
+      }),
+      DEFAULT_PRICING_RULES,
+    );
+    expect(
+      enabledEval.suggestions.find((s) => s.id === "binding-margin"),
     ).toBeUndefined();
   });
 

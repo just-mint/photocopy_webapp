@@ -44,4 +44,5 @@ export interface PrintJobSpec {
   pageRange: string;
   pagesPerSide: PagesPerSide;
   finishing: FinishingType;
+  bindingGutter?: boolean;
 }

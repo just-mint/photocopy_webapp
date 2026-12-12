@@ -16,9 +16,9 @@ Tài liệu này ghi lại lộ trình 3 giai đoạn đã thống nhất để 
 
 > Mục tiêu: Phân tích kỹ thuật `0đ` 100% trên trình duyệt kết hợp xác thực server, giúp khách tránh in nhầm trang trắng/mất lề/tốn tiền màu oan và hỗ trợ PowerPoint `.pptx`.
 
-1. **Bộ quét Pre-flight PDF bằng `pdfjs` Web Worker (`src/components/print-preview/pdf-preflight.ts`, `src/domain/preflight.ts`)**
+1. **Bộ quét Pre-flight PDF bằng `pdfjs` Web Worker & Tính năng Chừa lề đóng cuốn (`src/components/print-preview/pdf-preflight.ts`, `src/domain/preflight.ts`, `src/server/pdf-bundler.ts`)**
    - **Phát hiện trang trắng thừa**: Quét mật độ mực từng trang → gợi ý nút **1-chạm** tự loại trang trắng khỏi khoảng trang (`pageRange`).
-   - **Cảnh báo sát lề đóng gáy (`< 12mm`)**: Khi khách chọn *Bấm kim*, *Đóng cuốn băng keo* hoặc *Đóng lò xo* ở chế độ 1 trang/mặt, tự kiểm tra vùng mép gáy (phân biệt mặt trước/mặt sau khi in 2 mặt) để cảnh báo sớm nguy cơ che chữ.
+   - **Tính năng riêng "Chừa lề đóng cuốn" (`bindingGutter`)**: Mặc định TẮT để không ảnh hưởng tệp nhỏ (<10 tờ) hoặc bấm kim góc; khi khách bật cho sách đóng cuốn băng keo/lò xo dày, server tự dùng `pdf-lib` thu nhỏ nhẹ (~94%) và dịch lề gáy trái/phải chuẩn theo in 1 hoặc 2 mặt để quầy tải bản PDF sẵn sàng in ngay. Pre-flight chỉ gợi ý bật khi cuốn dày từ 10 tờ trở lên đóng cuốn có chữ sát mép gáy.
    - **Nhận diện Slide ngang & trang Ngang/Dọc lẫn lộn**: Gợi ý gộp `2 trang/mặt` cho file slide/ngang (kèm số tiền tiết kiệm dự kiến) hoặc nhắc quầy lưu ý xoay trang nếu có trang ngang xen kẽ.
    - **Tối ưu chi phí in màu**: Khi khách chọn *In màu*, báo rõ tỷ lệ trang thực sự có màu để gợi ý chuyển sang *Đen trắng* hoặc ghi chú chỉ in màu đúng các trang cần thiết.
 

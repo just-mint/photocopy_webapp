@@ -54,12 +54,15 @@ export interface PreflightJobContext {
   coverType: CoverType;
   pagesPerSide: PagesPerSide;
   finishing: FinishingType;
+  bindingGutter: boolean;
   customerNote: string;
 }
 
 export interface PreflightActionPatch {
   colorMode: ColorMode;
   pagesPerSide: PagesPerSide;
+  finishing: FinishingType;
+  bindingGutter: boolean;
   pageRange: string;
   customerNote: string;
   showAdvanced: boolean;
@@ -83,6 +86,18 @@ export interface PreflightEvaluation {
 const BLANK_INK_THRESHOLD = 0.0015;
 const COLOR_RATIO_THRESHOLD = 0.008;
 const BINDING_MARGIN_INK_THRESHOLD = 0.025;
+export const MIN_SHEETS_FOR_BINDING_GUTTER = 10;
+export const MIN_SHEETS_FOR_TAPE_BIND = 5;
+
+function computePhysicalSheetsPerCopy(
+  selectedPageCount: number,
+  pagesPerSide: PagesPerSide,
+  sides: SidesMode,
+): number {
+  if (selectedPageCount <= 0) return 0;
+  const logicalSides = Math.ceil(selectedPageCount / Math.max(1, pagesPerSide));
+  return sides === "duplex" ? Math.ceil(logicalSides / 2) : logicalSides;
+}
 
 /**
  * Classifies rendered RGBA pixel data of a single page for blankness,
@@ -250,6 +265,13 @@ export function evaluatePreflight(
         : [];
     const effectiveCount =
       selectedPages.length > 0 ? selectedPages.length : report.pageCount;
+    const physicalSheets = effectiveCount
+      ? computePhysicalSheetsPerCopy(
+          effectiveCount,
+          context.pagesPerSide,
+          context.sides,
+        )
+      : 0;
 
     const summaryText = report.isSlideDeck
       ? effectiveCount
@@ -260,6 +282,24 @@ export function evaluatePreflight(
       : report.pageCount
         ? `Tài liệu Word · ~${report.pageCount} trang theo tệp gốc`
         : "Tài liệu Office · Quầy xác nhận phân trang";
+
+    if (
+      context.finishing === "tape_bind" &&
+      physicalSheets > 0 &&
+      physicalSheets < MIN_SHEETS_FOR_TAPE_BIND
+    ) {
+      suggestions.push({
+        id: "thin-file-tape-bind",
+        severity: "tip",
+        message: `Tệp mỏng (${physicalSheets} tờ) thường không dán băng keo gáy — Bấm kim góc sẽ gọn và tiết kiệm hơn.`,
+        actions: [
+          {
+            label: "Đổi sang Bấm kim",
+            patch: { finishing: "staple", bindingGutter: false },
+          },
+        ],
+      });
+    }
 
     if (report.isSlideDeck && (effectiveCount ?? 0) >= 4 && context.pagesPerSide === 1) {
       let savings = 0;
@@ -335,6 +375,11 @@ export function evaluatePreflight(
   ).length;
   const coloredSelected = selectedScanned.filter((p) => p.hasColor);
   const blankSelected = selectedScanned.filter((p) => p.isBlank);
+  const physicalSheets = computePhysicalSheetsPerCopy(
+    allSelectedPages.length,
+    context.pagesPerSide,
+    context.sides,
+  );
 
   const scanScopeLabel =
     report.scannedPages < report.totalPages
@@ -384,12 +429,34 @@ export function evaluatePreflight(
     });
   }
 
-  // 2. Binding gutter margin warning
-  const hasBindingFinishing =
-    context.finishing === "staple" ||
-    context.finishing === "tape_bind" ||
-    context.finishing === "spiral_bind";
-  if (hasBindingFinishing && context.pagesPerSide === 1) {
+  // 2. Thin file warning when tape binding is selected (< 5 sheets)
+  if (
+    context.finishing === "tape_bind" &&
+    physicalSheets > 0 &&
+    physicalSheets < MIN_SHEETS_FOR_TAPE_BIND
+  ) {
+    suggestions.push({
+      id: "thin-file-tape-bind",
+      severity: "tip",
+      message: `Tệp mỏng (${physicalSheets} tờ) thường không dán băng keo gáy — Bấm kim góc sẽ gọn và tiết kiệm hơn.`,
+      actions: [
+        {
+          label: "Đổi sang Bấm kim",
+          patch: { finishing: "staple", bindingGutter: false },
+        },
+      ],
+    });
+  }
+
+  // 3. Binding gutter suggestion (only for bound thick books >= 10 sheets, never for staple/small files)
+  const needsBookBinding =
+    context.finishing === "tape_bind" || context.finishing === "spiral_bind";
+  if (
+    needsBookBinding &&
+    !context.bindingGutter &&
+    context.pagesPerSide === 1 &&
+    physicalSheets >= MIN_SHEETS_FOR_BINDING_GUTTER
+  ) {
     const metricByPage = new Map<number, PdfPagePreflightMetric>(
       selectedScanned.map((p) => [p.pageNumber, p]),
     );
@@ -411,31 +478,18 @@ export function evaluatePreflight(
     }
 
     if (riskyPages.length > 0) {
-      const noteText = "Thu nhỏ vừa lề đóng gáy";
-      const alreadyNoted = context.customerNote
-        .toLowerCase()
-        .includes(noteText.toLowerCase());
-
       suggestions.push({
         id: "binding-margin",
         severity: "warning",
-        message: `Nội dung ở trang ${formatPagePreviewList(
+        message: `Cuốn dày (${physicalSheets} tờ) đóng gáy có nội dung sát mép ở trang ${formatPagePreviewList(
           riskyPages,
-        )} nằm sát mép đóng gáy (<12mm), dễ bị che khi gia công.`,
-        actions: alreadyNoted
-          ? []
-          : [
-              {
-                label: "Nhắn quầy căn lại lề gáy",
-                patch: {
-                  customerNote: appendCustomerNote(
-                    context.customerNote,
-                    noteText,
-                  ),
-                  showAdvanced: true,
-                },
-              },
-            ],
+        )} (<12mm). Bật "Chừa lề đóng cuốn" để hệ thống tự thu nhỏ và đẩy lề tránh mất chữ.`,
+        actions: [
+          {
+            label: "Bật Chừa lề đóng cuốn",
+            patch: { bindingGutter: true },
+          },
+        ],
       });
     }
   }

@@ -139,6 +139,7 @@ export const printJobs = pgTable(
       .$type<FinishingType>()
       .notNull()
       .default("none"),
+    bindingGutter: boolean("binding_gutter").notNull().default(false),
     customerNote: text("customer_note"),
     jobPriceVnd: integer("job_price_vnd").notNull(),
   },

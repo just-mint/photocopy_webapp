@@ -1,7 +1,11 @@
-import { PDFDocument } from "pdf-lib";
+import { PDFDocument, rgb } from "pdf-lib";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { bundleImagesToA4Pdf, countPdfPages } from "@/server/pdf-bundler";
+import {
+  applyBindingGutterToPdf,
+  bundleImagesToA4Pdf,
+  countPdfPages,
+} from "@/server/pdf-bundler";
 
 describe("PDF bundler & page counter", () => {
   it("bundles portrait and landscape images into matching A4 PDF pages", async () => {
@@ -40,5 +44,32 @@ describe("PDF bundler & page counter", () => {
     const p2 = loaded.getPage(1).getSize();
     expect(p1.height).toBeGreaterThan(p1.width); // portrait A4
     expect(p2.width).toBeGreaterThan(p2.height); // landscape A4
+  });
+
+  it("applies binding gutter scaling cleanly across drawn and blank pages in duplex and simplex", async () => {
+    const src = await PDFDocument.create();
+    const p1 = src.addPage([595, 842]);
+    p1.drawRectangle({ x: 12, y: 100, width: 120, height: 600, color: rgb(0, 0, 0) });
+    src.addPage([595, 842]); // blank page without /Contents
+    const p3 = src.addPage([595, 842]);
+    p3.drawRectangle({ x: 12, y: 100, width: 120, height: 600, color: rgb(0, 0, 0) });
+
+    const srcBytes = await src.save();
+
+    const duplexGutter = await applyBindingGutterToPdf(srcBytes, {
+      sides: "duplex",
+      pageRange: "all",
+      pagesPerSide: 1,
+    });
+    expect(await countPdfPages(duplexGutter)).toBe(3);
+
+    const simplexGutter = await applyBindingGutterToPdf(srcBytes, {
+      sides: "simplex",
+      pageRange: "1, 3",
+      pagesPerSide: 1,
+    });
+    const outDoc = await PDFDocument.load(simplexGutter);
+    expect(outDoc.getPageCount()).toBe(3);
+    expect(outDoc.getPage(0).getSize()).toEqual({ width: 595, height: 842 });
   });
 });

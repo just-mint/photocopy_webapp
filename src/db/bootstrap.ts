@@ -110,9 +110,15 @@ export async function ensureDatabaseReady(db: AppDatabase): Promise<void> {
       page_range TEXT NOT NULL DEFAULT 'all',
       pages_per_side INTEGER NOT NULL DEFAULT 1,
       finishing TEXT NOT NULL DEFAULT 'none',
+      binding_gutter BOOLEAN NOT NULL DEFAULT FALSE,
       customer_note TEXT,
       job_price_vnd INTEGER NOT NULL
     );
+  `);
+
+  await db.execute(sql`
+    ALTER TABLE print_jobs
+      ADD COLUMN IF NOT EXISTS binding_gutter BOOLEAN NOT NULL DEFAULT FALSE;
   `);
 
   await db.execute(sql`

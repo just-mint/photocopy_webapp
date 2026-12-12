@@ -47,6 +47,7 @@ function makeSampleOrder(
         pageRange: "all",
         pagesPerSide: 1,
         finishing: "spiral_bind",
+        bindingGutter: false,
         customerNote: "Đóng gáy lò xo trắng giúp em",
         jobPriceVnd: 24000,
       },
@@ -79,6 +80,19 @@ describe("counter-tools", () => {
     expect(text).toContain("Đóng lò xo");
     expect(text).toContain("Khách dặn: Đóng gáy lò xo trắng giúp em");
     expect(text).toContain("Tổng tiền: 24.000đ");
+
+    const withGutter = formatOrderSummaryText(
+      makeSampleOrder({
+        jobs: [
+          {
+            ...makeSampleOrder().jobs[0],
+            bindingGutter: true,
+          },
+        ],
+      }),
+      "Photocopy 115",
+    );
+    expect(withGutter).toContain("Chừa lề đóng cuốn");
   });
 
   it("computes waiting duration and overdue warning (>15m only for active printing/queued)", () => {

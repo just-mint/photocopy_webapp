@@ -548,7 +548,10 @@ export function OrderStatusClient(props: OrderPageProps) {
                 </span>
                 {job.detectedPages !== null ? (
                   <span className="rounded-md border border-[#E6E2DA] bg-[#FAF8F4] px-2 py-0.5 font-mono tabular-nums">
-                    {job.detectedPages} trang
+                    {job.detectedPages}{" "}
+                    {job.originalFilenames[0]?.toLowerCase().endsWith(".pptx")
+                      ? "slide"
+                      : "trang"}
                   </span>
                 ) : null}
                 {job.coverType !== "none" ? (
@@ -559,6 +562,11 @@ export function OrderStatusClient(props: OrderPageProps) {
                 {job.finishing !== "none" ? (
                   <span className="rounded-md border border-[#E6E2DA] bg-[#FAF8F4] px-2 py-0.5">
                     {FINISHING_LABELS[job.finishing] ?? job.finishing}
+                  </span>
+                ) : null}
+                {job.bindingGutter ? (
+                  <span className="rounded-md border border-[#F59E0B] bg-[#FFFBEB] px-2 py-0.5 font-medium text-[#92400E]">
+                    Chừa lề đóng cuốn
                   </span>
                 ) : null}
                 {job.pagesPerSide === 2 ? (

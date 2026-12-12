@@ -80,6 +80,7 @@ interface DraftJob {
   pageRange: string;
   pagesPerSide: PagesPerSide;
   finishing: FinishingType;
+  bindingGutter: boolean;
   customerNote: string;
   showAdvanced: boolean;
   pdfLoadError?: boolean;
@@ -119,6 +120,7 @@ function makeDefaultJob(
     pageRange: "all",
     pagesPerSide: 1,
     finishing: "none",
+    bindingGutter: false,
     customerNote: "",
     showAdvanced: false,
     preflightStatus: "idle",
@@ -564,6 +566,7 @@ export function OrderUploadForm({
           coverType: job.coverType,
           pagesPerSide: job.pagesPerSide,
           finishing: job.finishing,
+          bindingGutter: job.bindingGutter,
           customerNote: job.customerNote,
         },
         pricingRules,
@@ -756,6 +759,7 @@ export function OrderUploadForm({
           pageRange: job.pageRange.trim() || "all",
           pagesPerSide: job.pagesPerSide,
           finishing: job.finishing,
+          bindingGutter: job.bindingGutter,
           customerNote: job.customerNote.trim() || null,
         };
       });
@@ -1243,6 +1247,54 @@ export function OrderUploadForm({
                             )}
                           </select>
                         </div>
+                      </div>
+
+                      {/* Dedicated Binding Gutter Scaling Feature */}
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-2 border-[#241917]/25 bg-[#F6EFE2] px-3 py-2.5">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-xs font-bold text-[#241917]">
+                              Chừa lề đóng cuốn
+                            </span>
+                            <span className="border border-[#241917]/30 bg-[#FFFDF8] px-1.5 py-0.5 font-mono text-[10px] text-[#63534B]">
+                              thu nhỏ ~94% & đẩy lề gáy
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-[11px] text-[#63534B]">
+                            {job.bindingGutter
+                              ? job.jobKind === "office"
+                                ? "Đã bật · Gắn nhãn nhắc quầy căn chừa lề đóng cuốn khi in"
+                                : "Đã bật · Server tự xuất sẵn bản PDF chừa lề trái/phải (theo 1 hoặc 2 mặt) cho quầy bấm in"
+                              : jobQuote?.physicalSheetsPerCopy != null &&
+                                  jobQuote.physicalSheetsPerCopy < 10
+                                ? "Đang tắt · File nhỏ (< 10 tờ) thường bấm kim góc, không cần scale lề trái"
+                                : "Đang tắt · Bật khi đóng cuốn băng keo hoặc đóng lò xo dày từ 10 tờ trở lên"}
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={job.bindingGutter}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            updateJob(job.localId, {
+                              bindingGutter: !job.bindingGutter,
+                            });
+                          }}
+                          className={`inline-flex shrink-0 select-none items-center gap-2 border-2 border-[#241917] px-3 py-1.5 text-xs font-bold transition-colors ${
+                            job.bindingGutter
+                              ? "bg-[#2B5B84] text-white shadow-[2px_2px_0px_#241917]"
+                              : "bg-[#FFFDF8] text-[#241917] hover:bg-[#EBE1CF]"
+                          }`}
+                        >
+                          <span
+                            className={`inline-block h-2.5 w-2.5 border border-[#241917] ${
+                              job.bindingGutter ? "bg-[#4ADE80]" : "bg-[#D6CFC2]"
+                            }`}
+                          />
+                          <span>{job.bindingGutter ? "Đang bật" : "Đang tắt"}</span>
+                        </button>
                       </div>
 
                       {/* Collapsible Advanced Options */}

@@ -21,6 +21,7 @@ export interface CounterJobItem {
   pageRange: string;
   pagesPerSide: number;
   finishing: string;
+  bindingGutter: boolean;
   customerNote: string | null;
   jobPriceVnd: number;
 }
@@ -99,6 +100,7 @@ function mapOrderRow(
       pageRange: job.pageRange,
       pagesPerSide: job.pagesPerSide,
       finishing: job.finishing,
+      bindingGutter: job.bindingGutter,
       customerNote: job.customerNote,
       jobPriceVnd: job.jobPriceVnd,
     })),

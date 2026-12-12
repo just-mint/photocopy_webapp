@@ -30,7 +30,11 @@ import {
   formatTransferMemo,
 } from "@/domain/vietqr";
 import type { FileStorage } from "@/storage";
-import { bundleImagesToA4Pdf, countPdfPages } from "./pdf-bundler";
+import {
+  applyBindingGutterToPdf,
+  bundleImagesToA4Pdf,
+  countPdfPages,
+} from "./pdf-bundler";
 
 export const createJobInputSchema = z.object({
   jobKind: z.enum(["pdf", "office", "image_bundle"]),
@@ -60,6 +64,7 @@ export const createJobInputSchema = z.object({
   finishing: z
     .enum(["none", "staple", "tape_bind", "spiral_bind", "laminate"])
     .default("none"),
+  bindingGutter: z.boolean().default(false),
   customerNote: z.string().trim().max(500).nullable().optional(),
 });
 
@@ -177,9 +182,32 @@ export async function createOrder(
         const pdfBytes = await deps.storage.getObject(pdfKey);
         const counted = await countPdfPages(pdfBytes);
         const authoritativePages = counted ?? job.detectedPages ?? null;
+
+        let r2PrintPdfKey = pdfKey;
+        if (job.bindingGutter) {
+          try {
+            const gutterBytes = await applyBindingGutterToPdf(pdfBytes, {
+              sides: job.sides,
+              pageRange: job.pageRange,
+              pagesPerSide: job.pagesPerSide,
+            });
+            const gutterKey = `bundled/${businessDate}/${crypto.randomUUID()}-gutter.pdf`;
+            await deps.storage.putObject(
+              gutterKey,
+              gutterBytes,
+              "application/pdf",
+            );
+            createdBundledKeys.push(gutterKey);
+            r2PrintPdfKey = gutterKey;
+          } catch {
+            // Encrypted or unmodifiable PDF falls back cleanly to original PDF
+            r2PrintPdfKey = pdfKey;
+          }
+        }
+
         preparedJobs.push({
           inputJob: job,
-          r2PrintPdfKey: pdfKey,
+          r2PrintPdfKey,
           authoritativePages,
           spec: {
             jobKind: "pdf",
@@ -192,6 +220,7 @@ export async function createOrder(
             pageRange: job.pageRange,
             pagesPerSide: job.pagesPerSide,
             finishing: job.finishing,
+            bindingGutter: job.bindingGutter,
           },
         });
       } else if (job.jobKind === "image_bundle") {
@@ -202,10 +231,22 @@ export async function createOrder(
           })),
         );
         const bundled = await bundleImagesToA4Pdf(images);
+        let pdfBytesToSave = bundled.pdfBytes;
+        if (job.bindingGutter) {
+          try {
+            pdfBytesToSave = await applyBindingGutterToPdf(bundled.pdfBytes, {
+              sides: job.sides,
+              pageRange: job.pageRange,
+              pagesPerSide: job.pagesPerSide,
+            });
+          } catch {
+            pdfBytesToSave = bundled.pdfBytes;
+          }
+        }
         const bundledKey = `bundled/${businessDate}/${crypto.randomUUID()}.pdf`;
         await deps.storage.putObject(
           bundledKey,
-          bundled.pdfBytes,
+          pdfBytesToSave,
           "application/pdf",
         );
         createdBundledKeys.push(bundledKey);
@@ -225,6 +266,7 @@ export async function createOrder(
             pageRange: job.pageRange,
             pagesPerSide: job.pagesPerSide,
             finishing: job.finishing,
+            bindingGutter: job.bindingGutter,
           },
         });
       } else {
@@ -367,6 +409,7 @@ export async function createOrder(
                 pageRange: item.inputJob.pageRange,
                 pagesPerSide: item.inputJob.pagesPerSide,
                 finishing: item.inputJob.finishing,
+                bindingGutter: item.inputJob.bindingGutter,
                 customerNote: item.inputJob.customerNote ?? null,
                 jobPriceVnd: quote.jobQuotes[idx].jobPriceVnd,
               })),
@@ -466,6 +509,7 @@ export interface AuthorizedOrderDetails {
     pageRange: string;
     pagesPerSide: number;
     finishing: string;
+    bindingGutter: boolean;
     customerNote: string | null;
     jobPriceVnd: number;
   }>;
@@ -564,6 +608,7 @@ export async function getAuthorizedOrderDetails(
       pageRange: job.pageRange,
       pagesPerSide: job.pagesPerSide,
       finishing: job.finishing,
+      bindingGutter: job.bindingGutter,
       customerNote: job.customerNote,
       jobPriceVnd: job.jobPriceVnd,
     })),

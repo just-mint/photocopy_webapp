@@ -82,6 +82,9 @@ export function formatOrderSummaryText(
     if (job.finishing !== "none") {
       parts.push(FINISHING_LABELS[job.finishing] ?? job.finishing);
     }
+    if (job.bindingGutter) {
+      parts.push("Chừa lề đóng cuốn");
+    }
     if (job.pagesPerSide === 2) {
       parts.push("2 trang/mặt");
     }
