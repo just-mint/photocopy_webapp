@@ -22,7 +22,11 @@ export async function POST(
 
   const { db } = await getReadyDb();
   const [orderRow] = await db
-    .select({ id: orders.id, accessTokenHash: orders.accessTokenHash })
+    .select({
+      id: orders.id,
+      accessTokenHash: orders.accessTokenHash,
+      customerAccountId: orders.customerAccountId,
+    })
     .from(orders)
     .where(eq(orders.id, id))
     .limit(1);
@@ -38,6 +42,7 @@ export async function POST(
     request.cookies,
     orderRow.id,
     orderRow.accessTokenHash,
+    orderRow.customerAccountId,
   );
   if (!authorized) {
     return NextResponse.json(

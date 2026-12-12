@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { AppDatabase } from "@/db/bootstrap";
 import { orders, printJobs, shopSettings } from "@/db/schema";
 import { getBusinessDateVietnam } from "@/domain/pickup-code";
-import type { OrderStatus, PaymentMethod } from "@/domain/types";
+import type { OrderChannel, OrderStatus, PaymentMethod } from "@/domain/types";
 
 export interface CounterJobItem {
   id: string;
@@ -31,6 +31,7 @@ export interface CounterOrderItem {
   businessDate: string;
   customerName: string;
   customerPhone: string;
+  orderChannel: OrderChannel;
   status: OrderStatus;
   isPriceEstimate: boolean;
   estimatedPriceVnd: number;
@@ -71,6 +72,7 @@ function mapOrderRow(
     businessDate: row.businessDate,
     customerName: row.customerName,
     customerPhone: row.customerPhone,
+    orderChannel: row.orderChannel,
     status: row.status,
     isPriceEstimate: row.isPriceEstimate,
     estimatedPriceVnd: row.estimatedPriceVnd,

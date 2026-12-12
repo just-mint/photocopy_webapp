@@ -7,6 +7,7 @@ import {
   appendCustomerOrderCookie,
 } from "@/auth/order-access";
 import { getReadyDb } from "@/db";
+import { getCurrentCustomerAccount } from "@/server/customer-auth";
 import { createOrder } from "@/server/orders";
 import { getFileStorage } from "@/storage";
 
@@ -27,7 +28,26 @@ export async function POST(request: NextRequest) {
   try {
     const { db } = await getReadyDb();
     const { storage } = getFileStorage();
-    const created = await createOrder({ db, storage }, body);
+    const customerAccount = await getCurrentCustomerAccount(db, request.cookies);
+
+    const requestedChannel =
+      body &&
+      typeof body === "object" &&
+      "orderChannel" in body &&
+      (body as { orderChannel?: unknown }).orderChannel === "direct"
+        ? "direct"
+        : "remote";
+
+    if (requestedChannel === "remote" && !customerAccount) {
+      return NextResponse.json(
+        { error: "Vui lòng đăng nhập tài khoản để đặt in tại nhà." },
+        { status: 401 },
+      );
+    }
+
+    const created = await createOrder({ db, storage }, body, {
+      customerAccountId: customerAccount?.id ?? null,
+    });
 
     const existingCookie = request.cookies.get(CUSTOMER_ORDERS_COOKIE)?.value;
     const nextCookieValue = appendCustomerOrderCookie(
@@ -40,6 +60,7 @@ export async function POST(request: NextRequest) {
       {
         orderId: created.order.id,
         pickupCode: created.order.pickupCode,
+        orderChannel: created.order.orderChannel,
         status: created.order.status,
         estimatedPriceVnd: created.order.estimatedPriceVnd,
         isPriceEstimate: created.order.isPriceEstimate,

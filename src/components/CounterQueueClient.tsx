@@ -654,6 +654,17 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`border-2 px-2 py-0.5 text-[11px] font-bold ${
+                        order.orderChannel === "direct"
+                          ? "border-[#8F4633] bg-[#F7C4B0]/65 text-[#733526]"
+                          : "border-[#1E4363] bg-[#DBEAFE] text-[#1E4363]"
+                      }`}
+                    >
+                      {order.orderChannel === "direct"
+                        ? "Tại quầy"
+                        : "Đặt từ xa"}
+                    </span>
                     <button
                       type="button"
                       onClick={() => copyOrderSummary(order)}

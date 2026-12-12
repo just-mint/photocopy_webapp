@@ -31,6 +31,7 @@ export default async function OrderDetailPage({
       customerName: orders.customerName,
       customerPhone: orders.customerPhone,
       accessTokenHash: orders.accessTokenHash,
+      customerAccountId: orders.customerAccountId,
     })
     .from(orders)
     .where(eq(orders.id, id))
@@ -45,11 +46,12 @@ export default async function OrderDetailPage({
     cookieStore,
     orderRow.id,
     orderRow.accessTokenHash,
+    orderRow.customerAccountId,
   );
 
   if (!authorized) {
     return (
-      <div className="min-h-screen bg-[#F7F5F0]">
+      <div className="min-h-screen">
         <OrderStatusClient
           authorized={false}
           orderId={orderRow.id}
@@ -67,7 +69,7 @@ export default async function OrderDetailPage({
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF9F7]">
+    <div className="min-h-screen">
       <OrderStatusClient authorized={true} data={details} />
     </div>
   );

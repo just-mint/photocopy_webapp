@@ -53,9 +53,11 @@ export function formatOrderSummaryText(
   shopName = "Photocopy 115",
 ): string {
   const statusLabel = ORDER_STATUS_META[order.status].label;
+  const channelLabel =
+    order.orderChannel === "direct" ? "Tại quầy" : "Đặt từ xa";
   const depositTag = order.depositPaid ? " · Đã nhận cọc" : "";
   const lines: string[] = [
-    `[${order.pickupCode}] ${shopName} — ${order.customerName} (${order.customerPhone})`,
+    `[${order.pickupCode}] ${shopName} (${channelLabel}) — ${order.customerName} (${order.customerPhone})`,
     `Trạng thái: ${statusLabel}${depositTag}`,
   ];
 

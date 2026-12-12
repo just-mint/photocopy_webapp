@@ -22,7 +22,7 @@ import {
   calculateOrderQuote,
   type OrderQuote,
 } from "@/domain/pricing";
-import type { OrderStatus, PrintJobSpec } from "@/domain/types";
+import type { OrderChannel, OrderStatus, PrintJobSpec } from "@/domain/types";
 import {
   buildVietQrPayload,
   findBankName,
@@ -82,6 +82,7 @@ export const createOrderInputSchema = z.object({
       }
       return normalized;
     }),
+  orderChannel: z.enum(["direct", "remote"]).default("remote"),
   jobs: z
     .array(createJobInputSchema)
     .min(1, "Vui lòng tải lên ít nhất 1 tệp in.")
@@ -133,6 +134,7 @@ export interface CreatedOrderResult {
 export async function createOrder(
   deps: { db: AppDatabase; storage: FileStorage },
   rawInput: unknown,
+  options?: { customerAccountId?: string | null },
 ): Promise<CreatedOrderResult> {
   const input = createOrderInputSchema.parse(rawInput);
   const businessDate = getBusinessDateVietnam();
@@ -283,7 +285,13 @@ export async function createOrder(
     );
 
     const { rawToken, tokenHash } = generateOrderAccessToken();
-    const initialStatus: OrderStatus = quote.requiresDeposit
+    const requiresDeposit =
+      input.orderChannel === "remote" && quote.requiresDeposit;
+    const effectiveQuote: OrderQuote = {
+      ...quote,
+      requiresDeposit,
+    };
+    const initialStatus: OrderStatus = requiresDeposit
       ? "awaiting_deposit"
       : "queued";
     const phoneLast4 = input.customerPhone.slice(-4);
@@ -312,9 +320,11 @@ export async function createOrder(
               customerPhone: input.customerPhone,
               phoneLast4,
               accessTokenHash: tokenHash,
+              orderChannel: input.orderChannel,
+              customerAccountId: options?.customerAccountId ?? null,
               status: initialStatus,
-              isPriceEstimate: quote.isPriceEstimate,
-              estimatedPriceVnd: quote.estimatedPriceVnd,
+              isPriceEstimate: effectiveQuote.isPriceEstimate,
+              estimatedPriceVnd: effectiveQuote.estimatedPriceVnd,
               finalPriceVnd: null,
               paymentMethod: "none",
               depositPaid: false,
@@ -354,7 +364,7 @@ export async function createOrder(
           order: result.order,
           printJobs: result.printJobs,
           rawAccessToken: rawToken,
-          quote,
+          quote: effectiveQuote,
         };
       } catch (err) {
         if (isUniqueConstraintError(err) && attempt < 4) {
@@ -415,6 +425,7 @@ export interface AuthorizedOrderDetails {
     businessDate: string;
     customerName: string;
     customerPhone: string;
+    orderChannel: OrderChannel;
     status: OrderStatus;
     isPriceEstimate: boolean;
     estimatedPriceVnd: number;
@@ -512,6 +523,7 @@ export async function getAuthorizedOrderDetails(
       businessDate: orderRow.businessDate,
       customerName: orderRow.customerName,
       customerPhone: orderRow.customerPhone,
+      orderChannel: orderRow.orderChannel,
       status: orderRow.status,
       isPriceEstimate: orderRow.isPriceEstimate,
       estimatedPriceVnd: orderRow.estimatedPriceVnd,

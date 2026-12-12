@@ -6,6 +6,8 @@ export type OrderStatus =
   | "picked_up"
   | "cancelled";
 
+export type OrderChannel = "direct" | "remote";
+
 export type PaymentMethod = "none" | "cash" | "vietqr";
 
 export type PrintJobKind = "pdf" | "office" | "image_bundle";

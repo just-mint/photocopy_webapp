@@ -16,6 +16,7 @@ import type {
   ColorMode,
   CoverType,
   FinishingType,
+  OrderChannel,
   OrderStatus,
   PagesPerSide,
   PaperSize,
@@ -53,6 +54,16 @@ export const pricingRules = pgTable("pricing_rules", {
     .defaultNow(),
 });
 
+export const customerAccounts = pgTable("customer_accounts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  phone: text("phone").notNull().unique(),
+  displayName: text("display_name").notNull(),
+  passwordHash: text("password_hash").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
 export const orders = pgTable(
   "orders",
   {
@@ -63,6 +74,14 @@ export const orders = pgTable(
     customerPhone: text("customer_phone").notNull(),
     phoneLast4: text("phone_last4").notNull(),
     accessTokenHash: text("access_token_hash").notNull(),
+    orderChannel: text("order_channel")
+      .$type<OrderChannel>()
+      .notNull()
+      .default("direct"),
+    customerAccountId: uuid("customer_account_id").references(
+      () => customerAccounts.id,
+      { onDelete: "set null" },
+    ),
     status: text("status").$type<OrderStatus>().notNull().default("queued"),
     isPriceEstimate: boolean("is_price_estimate").notNull().default(false),
     estimatedPriceVnd: integer("estimated_price_vnd").notNull(),
@@ -85,6 +104,7 @@ export const orders = pgTable(
       table.pickupCode,
     ),
     index("orders_status_idx").on(table.status),
+    index("orders_customer_account_id_idx").on(table.customerAccountId),
   ],
 );
 

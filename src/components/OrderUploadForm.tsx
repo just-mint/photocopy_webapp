@@ -46,6 +46,7 @@ import type {
   ColorMode,
   CoverType,
   FinishingType,
+  OrderChannel,
   PagesPerSide,
   PaperSize,
   PrintJobKind,
@@ -79,6 +80,9 @@ interface OrderUploadFormProps {
   pricingRules: PricingRulesConfig;
   depositThresholdVnd: number;
   roundingUnitVnd: number;
+  orderChannel?: OrderChannel;
+  initialCustomerName?: string;
+  initialCustomerPhone?: string;
   sidebarExtras?: ReactNode;
 }
 
@@ -174,6 +178,9 @@ export function OrderUploadForm({
   pricingRules,
   depositThresholdVnd,
   roundingUnitVnd,
+  orderChannel = "direct",
+  initialCustomerName = "",
+  initialCustomerPhone = "",
   sidebarExtras,
 }: OrderUploadFormProps) {
   const router = useRouter();
@@ -185,8 +192,8 @@ export function OrderUploadForm({
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
-  const [customerName, setCustomerName] = useState("");
-  const [customerPhone, setCustomerPhone] = useState("");
+  const [customerName, setCustomerName] = useState(initialCustomerName);
+  const [customerPhone, setCustomerPhone] = useState(initialCustomerPhone);
   const [fileError, setFileError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -603,6 +610,7 @@ export function OrderUploadForm({
         body: JSON.stringify({
           customerName: customerName.trim(),
           customerPhone: normalizedPhone,
+          orderChannel,
           jobs: orderJobsPayload,
         }),
       });
@@ -1200,11 +1208,11 @@ export function OrderUploadForm({
                       ? "Tổng tạm tính (quầy xác nhận lại)"
                       : "Tổng tiền dự kiến"}
                   </span>
-                  {quoteResult?.requiresDeposit ? (
+                  {orderChannel === "remote" && quoteResult?.requiresDeposit ? (
                     <p className="mt-1 text-xs font-medium text-[#B45309]">
-                      Đơn từ {formatVnd(depositThresholdVnd)} trở lên cần chuyển
-                      khoản đặt cọc qua VietQR ở bước sau (khách đứng tại quầy
-                      vẫn được in ngay).
+                      Đơn đặt từ xa từ {formatVnd(depositThresholdVnd)} trở lên
+                      cần chuyển khoản đặt cọc qua VietQR ở bước sau (hoặc nếu
+                      đang ở quầy, hãy chọn Đặt in trực tiếp).
                     </p>
                   ) : null}
                 </div>

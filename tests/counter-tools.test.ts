@@ -19,6 +19,7 @@ function makeSampleOrder(
     businessDate: "2026-12-06",
     customerName: "Nguyễn Văn Định",
     customerPhone: "0912345678",
+    orderChannel: "direct",
     status: "queued",
     isPriceEstimate: false,
     estimatedPriceVnd: 24000,
@@ -69,7 +70,9 @@ describe("counter-tools", () => {
 
   it("formats crisp Zalo/counter summary text with all job specs", () => {
     const text = formatOrderSummaryText(makeSampleOrder(), "Photocopy 115");
-    expect(text).toContain("[A012] Photocopy 115 — Nguyễn Văn Định (0912345678)");
+    expect(text).toContain(
+      "[A012] Photocopy 115 (Tại quầy) — Nguyễn Văn Định (0912345678)",
+    );
     expect(text).toContain("Trạng thái: Chờ xử lý · Đã nhận cọc");
     expect(text).toContain("1) Báo_cáo_tốt_nghiệp_chính.pdf — ×2 bản · A4");
     expect(text).toContain("40 trang");

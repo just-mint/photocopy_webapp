@@ -1,4 +1,8 @@
 import {
+  CUSTOMER_SESSION_COOKIE_NAME,
+  verifyCustomerSessionToken,
+} from "@/auth/customer-session";
+import {
   CUSTOMER_ORDERS_COOKIE,
   ORDER_VERIFIED_COOKIE,
   matchesOrderAccessToken,
@@ -19,15 +23,27 @@ export async function canReadOrder(
   cookieStore: CookieReader,
   orderId: string,
   orderAccessTokenHash: string,
+  orderCustomerAccountId?: string | null,
 ): Promise<boolean> {
+  const secret = getSessionSecret();
+
   const counterToken = cookieStore.get(COUNTER_COOKIE_NAME)?.value;
-  const counterAuth = await verifySessionToken(
-    counterToken,
-    "counter",
-    getSessionSecret(),
-  );
+  const counterAuth = await verifySessionToken(counterToken, "counter", secret);
   if (counterAuth.valid) {
     return true;
+  }
+
+  if (orderCustomerAccountId) {
+    const customerSessionToken = cookieStore.get(
+      CUSTOMER_SESSION_COOKIE_NAME,
+    )?.value;
+    const customerAuth = await verifyCustomerSessionToken(
+      customerSessionToken,
+      secret,
+    );
+    if (customerAuth.valid && customerAuth.accountId === orderCustomerAccountId) {
+      return true;
+    }
   }
 
   const customerMap = parseCustomerOrdersCookie(

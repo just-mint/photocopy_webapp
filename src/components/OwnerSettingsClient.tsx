@@ -86,9 +86,9 @@ export function OwnerSettingsClient({
   }, [bankBin, bankAccountNo]);
 
   useEffect(() => {
-    const origin = window.location.origin;
-    setStandUrl(origin);
-    void QRCode.toDataURL(origin, { width: 240, margin: 1 })
+    const directUrl = `${window.location.origin}/in-truc-tiep`;
+    setStandUrl(directUrl);
+    void QRCode.toDataURL(directUrl, { width: 240, margin: 1 })
       .then(setStandQrUrl)
       .catch(() => setStandQrUrl(null));
   }, []);

@@ -31,6 +31,7 @@ export async function GET(
       customerName: orders.customerName,
       customerPhone: orders.customerPhone,
       accessTokenHash: orders.accessTokenHash,
+      customerAccountId: orders.customerAccountId,
     })
     .from(orders)
     .where(eq(orders.id, id))
@@ -47,6 +48,7 @@ export async function GET(
     request.cookies,
     orderRow.id,
     orderRow.accessTokenHash,
+    orderRow.customerAccountId,
   );
 
   if (!authorized) {

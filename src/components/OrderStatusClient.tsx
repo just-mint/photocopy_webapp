@@ -257,11 +257,14 @@ export function OrderStatusClient(props: OrderPageProps) {
     { label: "Mời nhận", icon: PackageCheck },
   ];
 
+  const nextOrderHref =
+    order.orderChannel === "remote" ? "/tai-nha" : "/in-truc-tiep";
+
   return (
     <main className="mx-auto max-w-3xl space-y-5 px-4 py-6 sm:px-6 sm:py-8">
       <div className="flex items-center justify-between text-sm">
         <Link
-          href="/"
+          href={nextOrderHref}
           className="pixel-btn-sm bg-[#FFFBF0] px-3 py-1.5 text-xs font-semibold text-[#1A1626] hover:bg-[#F3EAD6]"
         >
           ← Gửi thêm đơn khác

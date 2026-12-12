@@ -33,6 +33,16 @@ export async function ensureDatabaseReady(db: AppDatabase): Promise<void> {
   `);
 
   await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS customer_accounts (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      phone TEXT NOT NULL UNIQUE,
+      display_name TEXT NOT NULL,
+      password_hash TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `);
+
+  await db.execute(sql`
     CREATE TABLE IF NOT EXISTS orders (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       pickup_code TEXT NOT NULL,
@@ -41,6 +51,8 @@ export async function ensureDatabaseReady(db: AppDatabase): Promise<void> {
       customer_phone TEXT NOT NULL,
       phone_last4 TEXT NOT NULL,
       access_token_hash TEXT NOT NULL,
+      order_channel TEXT NOT NULL DEFAULT 'direct',
+      customer_account_id UUID REFERENCES customer_accounts(id) ON DELETE SET NULL,
       status TEXT NOT NULL DEFAULT 'queued',
       is_price_estimate BOOLEAN NOT NULL DEFAULT FALSE,
       estimated_price_vnd INTEGER NOT NULL,
@@ -55,6 +67,16 @@ export async function ensureDatabaseReady(db: AppDatabase): Promise<void> {
   `);
 
   await db.execute(sql`
+    ALTER TABLE orders
+      ADD COLUMN IF NOT EXISTS order_channel TEXT NOT NULL DEFAULT 'direct';
+  `);
+
+  await db.execute(sql`
+    ALTER TABLE orders
+      ADD COLUMN IF NOT EXISTS customer_account_id UUID REFERENCES customer_accounts(id) ON DELETE SET NULL;
+  `);
+
+  await db.execute(sql`
     CREATE UNIQUE INDEX IF NOT EXISTS orders_business_date_pickup_code_idx
       ON orders (business_date, pickup_code);
   `);
@@ -62,6 +84,11 @@ export async function ensureDatabaseReady(db: AppDatabase): Promise<void> {
   await db.execute(sql`
     CREATE INDEX IF NOT EXISTS orders_status_idx
       ON orders (status);
+  `);
+
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS orders_customer_account_id_idx
+      ON orders (customer_account_id);
   `);
 
   await db.execute(sql`
