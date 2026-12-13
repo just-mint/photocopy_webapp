@@ -1,12 +1,20 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
+import { getReadyDb } from "@/db";
+import {
+  checkDbRateLimit,
+  recordDbRateLimitFailure,
+  resetDbRateLimit,
+} from "./db-rate-limit";
 import { verifyPin } from "./pin";
-import { pinRateLimiter } from "./rate-limit";
 import {
   getSessionSecret,
   signSessionToken,
   type SessionRole,
 } from "./token-edge";
+
+const PIN_MAX_ATTEMPTS = 5;
+const PIN_WINDOW_MS = 15 * 60 * 1000;
 
 export function getClientIp(request: NextRequest | Request): string {
   const forwarded = request.headers.get("x-forwarded-for");
@@ -50,9 +58,15 @@ export async function handlePinLoginRequest(
   request: NextRequest,
   options: PinLoginOptions,
 ): Promise<NextResponse> {
+  const { db } = await getReadyDb();
   const ip = getClientIp(request);
-  const limitKey = `${options.role}:${ip}`;
-  const rateCheck = pinRateLimiter.check(limitKey);
+  const limitKey = `pin:${options.role}:${ip}`;
+  const rateCheck = await checkDbRateLimit(
+    db,
+    limitKey,
+    PIN_MAX_ATTEMPTS,
+    PIN_WINDOW_MS,
+  );
 
   if (!rateCheck.allowed) {
     return NextResponse.json(
@@ -86,8 +100,12 @@ export async function handlePinLoginRequest(
 
   const expectedHash = await options.getExpectedPinHash();
   if (!expectedHash || !verifyPin(parsed.data.pin, expectedHash)) {
-    pinRateLimiter.recordFailure(limitKey);
-    const updated = pinRateLimiter.check(limitKey);
+    const updated = await recordDbRateLimitFailure(
+      db,
+      limitKey,
+      PIN_MAX_ATTEMPTS,
+      PIN_WINDOW_MS,
+    );
     return NextResponse.json(
       {
         error:
@@ -99,7 +117,7 @@ export async function handlePinLoginRequest(
     );
   }
 
-  pinRateLimiter.reset(limitKey);
+  await resetDbRateLimit(db, limitKey);
   const token = await signSessionToken(
     options.role,
     options.maxAgeSeconds,

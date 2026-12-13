@@ -4,18 +4,22 @@ import {
   CUSTOMER_SESSION_MAX_AGE_SECONDS,
   signCustomerSessionToken,
 } from "@/auth/customer-session";
+import { consumeDbRateLimit } from "@/auth/db-rate-limit";
 import { getClientIp, isHttpsRequest } from "@/auth/http";
-import { PinRateLimiter } from "@/auth/rate-limit";
 import { getSessionSecret } from "@/auth/token-edge";
 import { getReadyDb } from "@/db";
 import { registerCustomerAccount } from "@/server/customer-auth";
-
-const customerRegisterLimiter = new PinRateLimiter(10, 15 * 60 * 1000);
+import { verifyTurnstileToken } from "@/server/turnstile";
 
 export async function POST(request: NextRequest) {
+  const { db } = await getReadyDb();
   const ip = getClientIp(request);
-  const limitKey = `customer-register:${ip}`;
-  const rateCheck = customerRegisterLimiter.check(limitKey);
+  const rateCheck = await consumeDbRateLimit(
+    db,
+    `customer-register:${ip}`,
+    10,
+    15 * 60 * 1000,
+  );
   if (!rateCheck.allowed) {
     return NextResponse.json(
       {
@@ -38,17 +42,26 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { db } = await getReadyDb();
+  const captchaToken =
+    body &&
+    typeof body === "object" &&
+    "captchaToken" in body &&
+    typeof (body as { captchaToken?: unknown }).captchaToken === "string"
+      ? (body as { captchaToken: string }).captchaToken
+      : undefined;
+
+  const captchaCheck = await verifyTurnstileToken(captchaToken, ip);
+  if (!captchaCheck.ok) {
+    return NextResponse.json({ error: captchaCheck.error }, { status: 400 });
+  }
+
   const result = await registerCustomerAccount(db, body);
   if (!result.ok) {
-    customerRegisterLimiter.recordFailure(limitKey);
     return NextResponse.json(
       { error: result.error },
       { status: result.status },
     );
   }
-
-  customerRegisterLimiter.reset(limitKey);
   const token = await signCustomerSessionToken(
     result.account.id,
     getSessionSecret(),

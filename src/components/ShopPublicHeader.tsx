@@ -1,5 +1,11 @@
 import { Clock } from "lucide-react";
+import { cookies } from "next/headers";
 import Link from "next/link";
+import {
+  COUNTER_COOKIE_NAME,
+  getSessionSecret,
+  verifySessionToken,
+} from "@/auth/token-edge";
 
 interface ShopPublicHeaderProps {
   shopName: string;
@@ -42,12 +48,19 @@ function PixelBuildingIcon() {
   );
 }
 
-export function ShopPublicHeader({
+export async function ShopPublicHeader({
   shopName,
   isOpen,
   openingHoursText,
   rightLink,
 }: ShopPublicHeaderProps) {
+  const cookieStore = await cookies();
+  const counterAuth = await verifySessionToken(
+    cookieStore.get(COUNTER_COOKIE_NAME)?.value,
+    "counter",
+    getSessionSecret(),
+  );
+
   return (
     <>
       <header className="bg-[#FFFDF8]">
@@ -106,12 +119,14 @@ export function ShopPublicHeader({
                 Bảng nhận
               </Link>
             )}
-            <Link
-              href="/counter"
-              className="pixel-btn-sm bg-[#FFFDF8] px-3 py-1.5 text-xs font-semibold text-[#241917] hover:bg-[#F6EFE2]"
-            >
-              Quầy in
-            </Link>
+            {counterAuth.valid ? (
+              <Link
+                href="/counter"
+                className="pixel-btn-sm bg-[#FFFDF8] px-3 py-1.5 text-xs font-semibold text-[#241917] hover:bg-[#F6EFE2]"
+              >
+                Về Quầy in
+              </Link>
+            ) : null}
           </div>
         </div>
         <div className="pixel-awning-strip w-full" aria-hidden="true" />

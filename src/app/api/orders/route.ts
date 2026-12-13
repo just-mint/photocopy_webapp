@@ -1,12 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { ZodError } from "zod";
-import { isHttpsRequest } from "@/auth/http";
+import { consumeDbRateLimit } from "@/auth/db-rate-limit";
+import { getClientIp, isHttpsRequest } from "@/auth/http";
 import {
   CUSTOMER_COOKIE_MAX_AGE_SECONDS,
   CUSTOMER_ORDERS_COOKIE,
   appendCustomerOrderCookie,
 } from "@/auth/order-access";
 import { getReadyDb } from "@/db";
+import { normalizeVietnamPhone } from "@/domain/files";
+import { ZodError } from "zod";
 import { getCurrentCustomerAccount } from "@/server/customer-auth";
 import { createOrder } from "@/server/orders";
 import { notifyCounterNewOrder } from "@/server/web-push";
@@ -29,6 +31,58 @@ export async function POST(request: NextRequest) {
   try {
     const { db } = await getReadyDb();
     const { storage } = getFileStorage();
+    const ip = getClientIp(request);
+
+    const ipRateCheck = await consumeDbRateLimit(
+      db,
+      `order-ip:${ip}`,
+      30,
+      15 * 60 * 1000,
+    );
+    if (!ipRateCheck.allowed) {
+      return NextResponse.json(
+        {
+          error:
+            "Mạng hiện tại gửi quá nhiều đơn liên tiếp (tối đa 30 đơn / 15 phút). Vui lòng thử lại sau.",
+        },
+        {
+          status: 429,
+          headers: { "Retry-After": String(ipRateCheck.retryAfterSeconds) },
+        },
+      );
+    }
+
+    const rawPhone =
+      body &&
+      typeof body === "object" &&
+      "customerPhone" in body &&
+      typeof (body as { customerPhone?: unknown }).customerPhone === "string"
+        ? (body as { customerPhone: string }).customerPhone
+        : null;
+    const normalizedPhone = rawPhone ? normalizeVietnamPhone(rawPhone) : null;
+    if (normalizedPhone) {
+      const phoneRateCheck = await consumeDbRateLimit(
+        db,
+        `order-phone:${normalizedPhone}`,
+        5,
+        10 * 60 * 1000,
+      );
+      if (!phoneRateCheck.allowed) {
+        return NextResponse.json(
+          {
+            error:
+              "Số điện thoại này đã gửi tối đa 5 đơn trong 10 phút. Vui lòng đợi ít phút hoặc báo nhân viên tại quầy.",
+          },
+          {
+            status: 429,
+            headers: {
+              "Retry-After": String(phoneRateCheck.retryAfterSeconds),
+            },
+          },
+        );
+      }
+    }
+
     const customerAccount = await getCurrentCustomerAccount(db, request.cookies);
 
     const requestedChannel =

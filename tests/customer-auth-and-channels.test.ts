@@ -52,6 +52,7 @@ describe("Customer accounts, session tokens & direct/remote order channels", () 
       const badPass = await registerCustomerAccount(db, {
         displayName: "Lan",
         phone: "0901234567",
+        email: "lan@gmail.com",
         password: "123",
       });
       expect(badPass.ok).toBe(false);
@@ -59,20 +60,34 @@ describe("Customer accounts, session tokens & direct/remote order channels", () 
       const created = await registerCustomerAccount(db, {
         displayName: "Chị Lan",
         phone: "0901 234 567",
+        email: "Lan@Gmail.com",
         password: "matkhau123",
       });
       expect(created.ok).toBe(true);
       if (!created.ok) return;
       expect(created.account.phone).toBe("0901234567");
+      expect(created.account.email).toBe("lan@gmail.com");
 
       const dup = await registerCustomerAccount(db, {
         displayName: "Lan 2",
         phone: "0901234567",
+        email: "lan2@gmail.com",
         password: "matkhau456",
       });
       expect(dup.ok).toBe(false);
       if (!dup.ok) {
         expect(dup.status).toBe(409);
+      }
+
+      const dupEmail = await registerCustomerAccount(db, {
+        displayName: "Lan Khác",
+        phone: "0909999999",
+        email: "lan@gmail.com",
+        password: "matkhau456",
+      });
+      expect(dupEmail.ok).toBe(false);
+      if (!dupEmail.ok) {
+        expect(dupEmail.status).toBe(409);
       }
 
       const wrongPass = await authenticateCustomerAccount(db, {
@@ -121,11 +136,13 @@ describe("Customer accounts, session tokens & direct/remote order channels", () 
       const reg1 = await registerCustomerAccount(db, {
         displayName: "Minh Nhà",
         phone: "0912345678",
+        email: "minh@gmail.com",
         password: "password123",
       });
       const reg2 = await registerCustomerAccount(db, {
         displayName: "Người Lạ",
         phone: "0988776655",
+        email: "nguoila@gmail.com",
         password: "password123",
       });
       expect(reg1.ok && reg2.ok).toBe(true);

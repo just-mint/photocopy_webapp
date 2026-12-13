@@ -1,6 +1,9 @@
 import crypto from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
+import { consumeDbRateLimit } from "@/auth/db-rate-limit";
+import { getClientIp } from "@/auth/http";
+import { getReadyDb } from "@/db";
 import {
   MAX_FILES_PER_IMAGE_JOB,
   MAX_FILE_SIZE_BYTES,
@@ -30,6 +33,26 @@ const presignSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
+  const { db } = await getReadyDb();
+  const ip = getClientIp(request);
+  const presignLimit = await consumeDbRateLimit(
+    db,
+    `presign-ip:${ip}`,
+    60,
+    15 * 60 * 1000,
+  );
+  if (!presignLimit.allowed) {
+    return NextResponse.json(
+      {
+        error: `Tải tệp lên quá nhanh. Vui lòng thử lại sau ${presignLimit.retryAfterSeconds} giây.`,
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(presignLimit.retryAfterSeconds) },
+      },
+    );
+  }
+
   let body: unknown;
   try {
     body = await request.json();

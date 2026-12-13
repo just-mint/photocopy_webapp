@@ -8,6 +8,7 @@
 - **Trang cổng 2 chế độ (`/` → `/in-truc-tiep` & `/tai-nha`)**: Khách đứng tại tiệm vào thẳng `/in-truc-tiep` không cần đăng nhập; khách **Đặt in tại nhà** đăng nhập tài khoản (SĐT + mật khẩu) để lưu lịch sử đa thiết bị và đặt cọc VietQR nếu vượt ngưỡng.
 - **Kiểm tra file thông minh (Pre-flight) & Chừa lề đóng cuốn (`0đ`)**: Quét trang trắng, chữ sát lề gáy (<12mm), gợi ý gộp 2 slide/mặt, tối ưu trang màu ngay trên trình duyệt, đếm slide `.pptx` / trang `.docx` tức thì, và tuỳ chọn **Chừa lề đóng cuốn** (`pdf-lib` tự thu nhỏ & dịch lề gáy trái/phải).
 - **PWA cài App & Web Push 2 chiều (`0đ` VAPID)**: Khách nhận thông báo đẩy khi đơn in xong/cập nhật; máy quầy `/counter` nhận báo đẩy + chuông báo ngay khi có đơn mới.
+- **Bảo mật vận hành thực tế (`0đ`)**: Ẩn nút `Quầy in` khỏi khách vãng lai; chống dò PIN / chống spam đơn bền vững trong Postgres (thân thiện mạng Wi-Fi chung của tiệm); xác minh **Cloudflare Turnstile CAPTCHA** + khôi phục mật khẩu tự phục vụ bằng OTP 6 số qua **Gmail SMTP**.
 - **Khách gửi file (`/in-truc-tiep`, `/tai-nha` & `/orders/[id]`)**:
   - Hỗ trợ PDF, `.docx`, `.pptx`, `.xlsx`, ảnh `.jpg`/`.png`/`.webp`/`.heic` (gộp nhiều ảnh thành 1 PDF A4 phía máy chủ), tối đa 10 mục/đơn, 100 MB/tệp.
   - **Xem trước bản in 3D (WebGPU / WebGL2)**: Lật trang cong 3D, lazy-render từng trang PDF qua Web Worker (`pdfjs-dist`), đồng bộ màu/đen trắng, 1 mặt / 2 mặt, 2 trang/mặt, khoảng trang, bìa & đóng lò xo.
@@ -97,8 +98,9 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
    - `R2_BUCKET_NAME`
    - `SESSION_SECRET` (tạo ở Bước 2)
    - `CRON_SECRET` (tạo ở Bước 2 — Vercel tự động gửi `Authorization: Bearer <CRON_SECRET>` khi gọi cron hàng ngày)
-   - `INITIAL_COUNTER_PIN` (nên đổi khỏi `1234`)
-   - `INITIAL_OWNER_PIN` (nên đổi khỏi `9999`)
+-   `INITIAL_COUNTER_PIN` (nên đổi khỏi `1234`)
+-   `INITIAL_OWNER_PIN` (nên đổi khỏi `9999`)
+-   *(Khuyên dùng khi chạy thật, `0đ`)*: `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` (Cloudflare Turnstile CAPTCHA), `GMAIL_USER`, `GMAIL_APP_PASSWORD` (Google App Password 16 ký tự để gửi OTP khôi phục mật khẩu).
 4. Bấm **Redeploy** nếu bạn thêm biến môi trường sau lần build đầu tiên.
 
 > **Dọn tệp tự động trên gói Vercel Hobby:** [vercel.json](vercel.json) đã cấu hình gọi `GET /api/cron/cleanup` lúc `0 20 * * *` UTC (**03:00 sáng giờ Việt Nam** mỗi ngày) để hủy đơn quá hạn 48h chưa cọc và xóa tệp nguồn trên R2 sau khi đơn đã đóng >= 24h (giữ lại doanh thu & lịch sử đơn trong Neon Postgres).
@@ -125,3 +127,15 @@ docker compose -f docker-compose.gotenberg.yml up -d
 - Khi nối với web trên Vercel: mở một **Cloudflare Tunnel** miễn phí từ PC quầy trỏ vào `http://127.0.0.1:3100` rồi điền URL tunnel vào biến môi trường `OFFICE_CONVERTER_URL` trên Vercel (hoặc deploy image `gotenberg/gotenberg:8` lên Google Cloud Run free tier).
 
 2. Kiểm tra tại `/api/health`: `"officeConverterConfigured": true` là sẵn sàng. Nếu bỏ trống `OFFICE_CONVERTER_URL`, web vẫn hoạt động bình thường với bộ đếm trang/slide OOXML sẵn có.
+
+---
+
+## (Khuyên dùng `0đ`) Bật CAPTCHA Turnstile & Gmail OTP Quên mật khẩu (Phase 4)
+
+1. **Cloudflare Turnstile (CAPTCHA miễn phí không cần giải đố phức tạp)**:
+   - Vào **Cloudflare Dashboard → Turnstile → Add Site** → điền domain Vercel (`*.vercel.app`) để lấy `Site Key` (`NEXT_PUBLIC_TURNSTILE_SITE_KEY`) và `Secret Key` (`TURNSTILE_SECRET_KEY`).
+   - Web chỉ bật CAPTCHA ở **Đăng ký tài khoản** và **Quên mật khẩu** để khách quét QR **Đặt in trực tiếp** tại tiệm vẫn gửi đơn cực nhanh.
+2. **Gmail SMTP App Password (miễn phí 500 mail/ngày, chạy thẳng trên đuôi `.vercel.app`)**:
+   - Bật **Xác minh 2 bước (2-Step Verification)** trên tài khoản Gmail của tiệm → vào **Mật khẩu ứng dụng (App Passwords)** tạo 1 mật khẩu 16 ký tự.
+   - Điền `GMAIL_USER` và `GMAIL_APP_PASSWORD` vào `.env` hoặc Vercel Environment Variables.
+3. **Truy cập Quầy in**: Giao diện khách không còn hiện nút `Quầy in`; nhân viên mở thẳng `/counter` bằng bookmark hoặc cài thành PWA riêng trên máy quầy.

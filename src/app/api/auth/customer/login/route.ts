@@ -4,18 +4,29 @@ import {
   CUSTOMER_SESSION_MAX_AGE_SECONDS,
   signCustomerSessionToken,
 } from "@/auth/customer-session";
+import {
+  checkDbRateLimit,
+  recordDbRateLimitFailure,
+  resetDbRateLimit,
+} from "@/auth/db-rate-limit";
 import { getClientIp, isHttpsRequest } from "@/auth/http";
-import { PinRateLimiter } from "@/auth/rate-limit";
 import { getSessionSecret } from "@/auth/token-edge";
 import { getReadyDb } from "@/db";
 import { authenticateCustomerAccount } from "@/server/customer-auth";
 
-const customerLoginLimiter = new PinRateLimiter(8, 15 * 60 * 1000);
+const LOGIN_MAX_ATTEMPTS = 8;
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 
 export async function POST(request: NextRequest) {
+  const { db } = await getReadyDb();
   const ip = getClientIp(request);
   const limitKey = `customer-login:${ip}`;
-  const rateCheck = customerLoginLimiter.check(limitKey);
+  const rateCheck = await checkDbRateLimit(
+    db,
+    limitKey,
+    LOGIN_MAX_ATTEMPTS,
+    LOGIN_WINDOW_MS,
+  );
   if (!rateCheck.allowed) {
     return NextResponse.json(
       {
@@ -38,17 +49,21 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { db } = await getReadyDb();
   const result = await authenticateCustomerAccount(db, body);
   if (!result.ok) {
-    customerLoginLimiter.recordFailure(limitKey);
+    await recordDbRateLimitFailure(
+      db,
+      limitKey,
+      LOGIN_MAX_ATTEMPTS,
+      LOGIN_WINDOW_MS,
+    );
     return NextResponse.json(
       { error: result.error },
       { status: result.status },
     );
   }
 
-  customerLoginLimiter.reset(limitKey);
+  await resetDbRateLimit(db, limitKey);
   const token = await signCustomerSessionToken(
     result.account.id,
     getSessionSecret(),

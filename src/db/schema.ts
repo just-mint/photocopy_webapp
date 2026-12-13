@@ -56,15 +56,20 @@ export const pricingRules = pgTable("pricing_rules", {
     .defaultNow(),
 });
 
-export const customerAccounts = pgTable("customer_accounts", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  phone: text("phone").notNull().unique(),
-  displayName: text("display_name").notNull(),
-  passwordHash: text("password_hash").notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-});
+export const customerAccounts = pgTable(
+  "customer_accounts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    phone: text("phone").notNull().unique(),
+    email: text("email"),
+    displayName: text("display_name").notNull(),
+    passwordHash: text("password_hash").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [uniqueIndex("customer_accounts_email_idx").on(table.email)],
+);
 
 export const orders = pgTable(
   "orders",
@@ -179,4 +184,34 @@ export const pushSubscriptions = pgTable(
     index("push_subscriptions_account_id_idx").on(table.customerAccountId),
     index("push_subscriptions_role_idx").on(table.role),
   ],
+);
+
+export const passwordResetOtps = pgTable(
+  "password_reset_otps",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    customerAccountId: uuid("customer_account_id")
+      .notNull()
+      .references(() => customerAccounts.id, { onDelete: "cascade" }),
+    otpHash: text("otp_hash").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    consumedAt: timestamp("consumed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("password_reset_otps_account_idx").on(table.customerAccountId),
+    index("password_reset_otps_expires_idx").on(table.expiresAt),
+  ],
+);
+
+export const rateLimitBuckets = pgTable(
+  "rate_limit_buckets",
+  {
+    bucketKey: text("bucket_key").primaryKey(),
+    hitTimestampsMs: jsonb("hit_timestamps_ms").$type<number[]>().notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [index("rate_limit_buckets_expires_at_idx").on(table.expiresAt)],
 );

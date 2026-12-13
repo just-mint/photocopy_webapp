@@ -1,6 +1,11 @@
 import { eq } from "drizzle-orm";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
+import {
+  checkDbRateLimit,
+  recordDbRateLimitFailure,
+  resetDbRateLimit,
+} from "@/auth/db-rate-limit";
 import { getClientIp, isHttpsRequest } from "@/auth/http";
 import {
   CUSTOMER_COOKIE_MAX_AGE_SECONDS,
@@ -8,9 +13,11 @@ import {
   appendVerifiedOrderCookie,
   timingSafeEqualAscii,
 } from "@/auth/order-access";
-import { pinRateLimiter } from "@/auth/rate-limit";
 import { getReadyDb } from "@/db";
 import { orders } from "@/db/schema";
+
+const VERIFY_MAX_ATTEMPTS = 5;
+const VERIFY_WINDOW_MS = 15 * 60 * 1000;
 
 const uuidSchema = z.string().uuid();
 const verifySchema = z.object({
@@ -32,9 +39,15 @@ export async function POST(
     );
   }
 
+  const { db } = await getReadyDb();
   const ip = getClientIp(request);
   const limitKey = `order-verify:${ip}:${id}`;
-  const rateCheck = pinRateLimiter.check(limitKey);
+  const rateCheck = await checkDbRateLimit(
+    db,
+    limitKey,
+    VERIFY_MAX_ATTEMPTS,
+    VERIFY_WINDOW_MS,
+  );
 
   if (!rateCheck.allowed) {
     return NextResponse.json(
@@ -70,7 +83,6 @@ export async function POST(
     );
   }
 
-  const { db } = await getReadyDb();
   const [orderRow] = await db
     .select({ id: orders.id, phoneLast4: orders.phoneLast4 })
     .from(orders)
@@ -85,8 +97,12 @@ export async function POST(
   }
 
   if (!timingSafeEqualAscii(parsed.data.phoneLast4, orderRow.phoneLast4)) {
-    pinRateLimiter.recordFailure(limitKey);
-    const updated = pinRateLimiter.check(limitKey);
+    const updated = await recordDbRateLimitFailure(
+      db,
+      limitKey,
+      VERIFY_MAX_ATTEMPTS,
+      VERIFY_WINDOW_MS,
+    );
     return NextResponse.json(
       {
         error:
@@ -98,7 +114,7 @@ export async function POST(
     );
   }
 
-  pinRateLimiter.reset(limitKey);
+  await resetDbRateLimit(db, limitKey);
   const existingVerified = request.cookies.get(ORDER_VERIFIED_COOKIE)?.value;
   const nextCookie = appendVerifiedOrderCookie(existingVerified, orderRow.id);
 

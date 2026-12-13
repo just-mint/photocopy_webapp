@@ -50,3 +50,19 @@ Tài liệu này ghi lại lộ trình 3 giai đoạn đã thống nhất để 
 1. **Tích hợp Gotenberg / LibreOffice Worker qua `OFFICE_CONVERTER_URL` (`src/server/office-converter.ts`, `src/app/api/office/preview-pdf/route.ts`, `docker-compose.gotenberg.yml`)**
    - Kết nối tới container **Gotenberg** (LibreOffice Docker miễn phí chạy trên Google Cloud Run free tier hoặc chạy ngay trên PC tại quầy qua Cloudflare Tunnel).
    - Tự động chuyển file `.docx`, `.pptx`, `.xlsx` sang bản PDF chuẩn font & phân trang 100%, xem trước từng trang thật trên khung 3D + Pre-flight đầy đủ, và lưu vào kho lưu trữ (hỗ trợ luôn **Chừa lề đóng cuốn**) để quầy bấm `Mở in PDF` trực tiếp.
+
+---
+
+## Phase 4 — Hoàn thiện vận hành & Bảo mật thực tế (Go-Live Hardening) ✓ Đã hoàn thành
+
+> Mục tiêu: Đưa hệ thống lên môi trường thật an toàn với chi phí `0đ`, bảo vệ dữ liệu quầy và cho phép khách tự khôi phục tài khoản.
+
+1. **Ẩn Quầy in khỏi giao diện khách (`src/components/ShopPublicHeader.tsx`)**
+   - Gỡ nút `Quầy in` khỏi thanh tiêu đề khách hàng; chỉ hiển thị nút nhỏ `Về Quầy in` khi trình duyệt đang có phiên đăng nhập nhân viên Quầy hợp lệ.
+
+2. **Chống spam & Chống dò mã lưu bền vững trong Postgres (`src/auth/db-rate-limit.ts`, `src/db/schema.ts`, `src/server/cleanup.ts`)**
+   - Lưu bucket đếm giới hạn vào bảng `rate_limit_buckets` trong Postgres để không bị mất trạng thái giữa các hàm Serverless: khoá 15 phút sau 5 lần sai PIN/4-số-cuối/OTP, đồng thời giới hạn `5 đơn / 10 phút / SĐT` và `30 đơn / 15 phút / IP` (tương thích nhiều khách dùng chung Wi-Fi tiệm).
+
+3. **Cloudflare Turnstile CAPTCHA & Gmail SMTP OTP (`src/server/turnstile.ts`, `src/server/gmail-smtp.ts`, `src/server/customer-auth.ts`)**
+   - Bắt buộc Email khôi phục khi đăng ký + tích hợp Turnstile CAPTCHA ở Đăng ký & Quên mật khẩu (`Đặt in trực tiếp` giữ nguyên không vướng CAPTCHA).
+   - Khách tự đổi mật khẩu/Email trong `/tai-nha`, hoặc tự nhận mã OTP 6 số gửi qua **Gmail SMTP** (hiệu lực 10 phút) để đặt lại mật khẩu khi quên.

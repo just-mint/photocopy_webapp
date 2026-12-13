@@ -49,10 +49,21 @@ export async function ensureDatabaseReady(db: AppDatabase): Promise<void> {
     CREATE TABLE IF NOT EXISTS customer_accounts (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       phone TEXT NOT NULL UNIQUE,
+      email TEXT,
       display_name TEXT NOT NULL,
       password_hash TEXT NOT NULL,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+  `);
+
+  await db.execute(sql`
+    ALTER TABLE customer_accounts
+      ADD COLUMN IF NOT EXISTS email TEXT;
+  `);
+
+  await db.execute(sql`
+    CREATE UNIQUE INDEX IF NOT EXISTS customer_accounts_email_idx
+      ON customer_accounts (email);
   `);
 
   await db.execute(sql`
@@ -171,6 +182,40 @@ export async function ensureDatabaseReady(db: AppDatabase): Promise<void> {
   await db.execute(sql`
     CREATE INDEX IF NOT EXISTS push_subscriptions_role_idx
       ON push_subscriptions (role);
+  `);
+
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS password_reset_otps (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      customer_account_id UUID NOT NULL REFERENCES customer_accounts(id) ON DELETE CASCADE,
+      otp_hash TEXT NOT NULL,
+      expires_at TIMESTAMPTZ NOT NULL,
+      consumed_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `);
+
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS password_reset_otps_account_idx
+      ON password_reset_otps (customer_account_id);
+  `);
+
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS password_reset_otps_expires_idx
+      ON password_reset_otps (expires_at);
+  `);
+
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS rate_limit_buckets (
+      bucket_key TEXT PRIMARY KEY,
+      hit_timestamps_ms JSONB NOT NULL,
+      expires_at TIMESTAMPTZ NOT NULL
+    );
+  `);
+
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS rate_limit_buckets_expires_at_idx
+      ON rate_limit_buckets (expires_at);
   `);
 
   const counterPin = process.env.INITIAL_COUNTER_PIN?.trim() || "1234";

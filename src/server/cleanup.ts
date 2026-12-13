@@ -1,6 +1,11 @@
 import { and, eq, inArray, isNull, lte } from "drizzle-orm";
 import type { AppDatabase } from "@/db/bootstrap";
-import { orders, printJobs } from "@/db/schema";
+import {
+  orders,
+  passwordResetOtps,
+  printJobs,
+  rateLimitBuckets,
+} from "@/db/schema";
 import type { FileStorage } from "@/storage";
 
 const DEPOSIT_EXPIRY_MS = 48 * 60 * 60 * 1000;
@@ -97,6 +102,16 @@ export async function runCleanup(
       .set({ filesPurgedAt: now })
       .where(inArray(orders.id, candidateIds));
   }
+
+  // 3. Purge expired rate limit buckets & OTP records
+  await Promise.all([
+    deps.db
+      .delete(rateLimitBuckets)
+      .where(lte(rateLimitBuckets.expiresAt, now)),
+    deps.db
+      .delete(passwordResetOtps)
+      .where(lte(passwordResetOtps.expiresAt, now)),
+  ]);
 
   return {
     expiredDepositOrders: staleDepositOrders.length,

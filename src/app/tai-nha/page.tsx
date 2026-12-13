@@ -3,6 +3,7 @@ import { Home } from "lucide-react";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { CustomerAccountSecurityCard } from "@/components/CustomerAccountSecurityCard";
 import { CustomerLogoutButton } from "@/components/CustomerLogoutButton";
 import { CustomerPushPrompt } from "@/components/CustomerPushPrompt";
 import { OrderUploadForm } from "@/components/OrderUploadForm";
@@ -163,6 +164,8 @@ export default async function RemoteOrderPage() {
                 initialData={boardData}
                 recentOwnOrders={recentOwnOrders}
               />
+
+              <CustomerAccountSecurityCard initialEmail={account.email} />
 
               <div className="pixel-card p-5">
                 <div className="flex items-center justify-between border-b-2 border-[#241917] pb-2.5">
