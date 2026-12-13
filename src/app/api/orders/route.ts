@@ -9,6 +9,7 @@ import {
 import { getReadyDb } from "@/db";
 import { getCurrentCustomerAccount } from "@/server/customer-auth";
 import { createOrder } from "@/server/orders";
+import { notifyCounterNewOrder } from "@/server/web-push";
 import { getFileStorage } from "@/storage";
 
 export const dynamic = "force-dynamic";
@@ -48,6 +49,8 @@ export async function POST(request: NextRequest) {
     const created = await createOrder({ db, storage }, body, {
       customerAccountId: customerAccount?.id ?? null,
     });
+
+    await notifyCounterNewOrder(db, created);
 
     const existingCookie = request.cookies.get(CUSTOMER_ORDERS_COOKIE)?.value;
     const nextCookieValue = appendCustomerOrderCookie(

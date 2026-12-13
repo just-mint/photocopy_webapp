@@ -22,6 +22,7 @@ import {
 import { formatVnd } from "@/domain/pricing";
 import type { OrderStatus } from "@/domain/types";
 import type { AuthorizedOrderDetails } from "@/server/orders";
+import { CustomerPushPrompt } from "./CustomerPushPrompt";
 
 export type OrderPageProps =
   | {
@@ -86,7 +87,7 @@ export function OrderStatusClient(props: OrderPageProps) {
     if (!orderId || !currentStatus || !ACTIVE_STATUSES.has(currentStatus)) {
       return;
     }
-    const timer = setInterval(async () => {
+    const fetchLatest = async () => {
       try {
         const res = await fetch(`/api/orders/${orderId}`, { cache: "no-store" });
         if (res.ok) {
@@ -96,8 +97,24 @@ export function OrderStatusClient(props: OrderPageProps) {
       } catch {
         // Ignore transient poll failure
       }
+    };
+
+    const timer = setInterval(() => {
+      void fetchLatest();
     }, 5000);
-    return () => clearInterval(timer);
+
+    const onSwMessage = (event: MessageEvent) => {
+      if (event.data?.type === "PHOTOCOPY115_PUSH") {
+        void fetchLatest();
+      }
+    };
+    const sw = typeof navigator !== "undefined" ? navigator.serviceWorker : null;
+    sw?.addEventListener("message", onSwMessage);
+
+    return () => {
+      clearInterval(timer);
+      sw?.removeEventListener("message", onSwMessage);
+    };
   }, [orderId, currentStatus]);
 
   async function handleVerify(event: FormEvent<HTMLFormElement>) {
@@ -412,6 +429,15 @@ export function OrderStatusClient(props: OrderPageProps) {
           </div>
         ) : null}
       </section>
+
+      {/* PWA Install + Web Push Notification Prompt */}
+      {order.status !== "picked_up" && order.status !== "cancelled" ? (
+        <CustomerPushPrompt
+          scope="order"
+          orderId={order.id}
+          pickupCode={order.pickupCode}
+        />
+      ) : null}
 
       {/* VietQR Payment Card */}
       {isUnpaid ? (

@@ -207,7 +207,12 @@ export const operatorOrderActionSchema = z.discriminatedUnion("action", [
 export type OperatorOrderAction = z.infer<typeof operatorOrderActionSchema>;
 
 export type OperatorActionResult =
-  | { ok: true; order: typeof orders.$inferSelect }
+  | {
+      ok: true;
+      order: typeof orders.$inferSelect;
+      previousOrder: typeof orders.$inferSelect;
+      appliedAction: OperatorOrderAction;
+    }
   | { ok: false; statusCode: 400 | 404 | 409; error: string };
 
 export async function applyOperatorOrderAction(
@@ -342,7 +347,12 @@ export async function applyOperatorOrderAction(
     .where(eq(orders.id, orderId))
     .returning();
 
-  return { ok: true, order: updated };
+  return {
+    ok: true,
+    order: updated,
+    previousOrder: existing,
+    appliedAction: act,
+  };
 }
 
 export async function setShopOpenStatus(

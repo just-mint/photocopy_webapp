@@ -1,5 +1,6 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Be_Vietnam_Pro, JetBrains_Mono, Silkscreen } from "next/font/google";
+import { PwaServiceWorkerRegistrar } from "@/components/PwaServiceWorkerRegistrar";
 import "./globals.css";
 
 const beVietnamPro = Be_Vietnam_Pro({
@@ -27,6 +28,19 @@ export const metadata: Metadata = {
   title: "Photocopy 115 — Gửi file in & Theo dõi đơn",
   description:
     "Hệ thống nhận file in từ xa, quét mã QR tại quầy và quản lý hàng đợi cho tiệm Photocopy 115.",
+  icons: {
+    icon: "/icons/icon-192.png",
+    apple: "/icons/apple-touch-icon.png",
+  },
+  appleWebApp: {
+    capable: true,
+    title: "Photocopy 115",
+    statusBarStyle: "default",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#2B5B84",
 };
 
 export default function RootLayout({
@@ -39,7 +53,10 @@ export default function RootLayout({
       lang="vi"
       className={`${beVietnamPro.variable} ${jetbrainsMono.variable} ${silkscreen.variable}`}
     >
-      <body className="min-h-screen antialiased">{children}</body>
+      <body className="min-h-screen antialiased">
+        <PwaServiceWorkerRegistrar />
+        {children}
+      </body>
     </html>
   );
 }

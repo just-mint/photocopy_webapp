@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { CustomerLogoutButton } from "@/components/CustomerLogoutButton";
+import { CustomerPushPrompt } from "@/components/CustomerPushPrompt";
 import { OrderUploadForm } from "@/components/OrderUploadForm";
 import { PickupBoard } from "@/components/PickupBoard";
 import { ShopPublicHeader } from "@/components/ShopPublicHeader";
@@ -102,6 +103,8 @@ export default async function RemoteOrderPage() {
           initialCustomerPhone={account.phone}
           sidebarExtras={
             <>
+              <CustomerPushPrompt scope="account" />
+
               <div className="pixel-card p-5">
                 <div className="flex items-center justify-between border-b-2 border-[#241917] pb-2.5">
                   <h2 className="text-sm font-bold text-[#241917]">

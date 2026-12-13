@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { getReadyDb } from "@/db";
 import { applyOperatorOrderAction } from "@/server/counter";
+import { notifyCustomerOrderUpdate } from "@/server/web-push";
 
 const uuidSchema = z.string().uuid();
 
@@ -36,6 +37,13 @@ export async function PATCH(
       { status: result.statusCode },
     );
   }
+
+  await notifyCustomerOrderUpdate(
+    db,
+    result.previousOrder,
+    result.order,
+    result.appliedAction,
+  );
 
   return NextResponse.json({
     ok: true,

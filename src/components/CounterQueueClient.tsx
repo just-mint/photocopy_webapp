@@ -33,6 +33,7 @@ import {
 import { formatVnd } from "@/domain/pricing";
 import type { OrderStatus } from "@/domain/types";
 import type { CounterOrderItem, CounterQueueData } from "@/server/counter";
+import { CounterPushToggle } from "./CounterPushToggle";
 
 interface CounterQueueClientProps {
   initialData: CounterQueueData;
@@ -233,10 +234,20 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
         void refreshQueue();
       }
     };
+    const onSwMessage = (event: MessageEvent) => {
+      if (event.data?.type === "PHOTOCOPY115_PUSH") {
+        void refreshQueue();
+      }
+    };
+
     document.addEventListener("visibilitychange", onVisibility);
+    const sw = typeof navigator !== "undefined" ? navigator.serviceWorker : null;
+    sw?.addEventListener("message", onSwMessage);
+
     return () => {
       clearInterval(interval);
       document.removeEventListener("visibilitychange", onVisibility);
+      sw?.removeEventListener("message", onSwMessage);
     };
   }, [refreshQueue]);
 
@@ -413,6 +424,8 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
             <Volume2 className="h-3.5 w-3.5" />
             <span>Thử chuông</span>
           </button>
+
+          <CounterPushToggle />
 
           <button
             type="button"

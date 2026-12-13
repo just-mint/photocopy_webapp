@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { hashPin } from "@/auth/pin";
 import { DEFAULT_PRICING_RULES } from "@/domain/pricing";
+import { generateVapidKeys } from "@/server/web-push";
 import * as schema from "./schema";
 
 export type AppDatabase = NodePgDatabase<typeof schema>;
@@ -18,10 +19,22 @@ export async function ensureDatabaseReady(db: AppDatabase): Promise<void> {
       bank_bin TEXT NOT NULL DEFAULT '',
       bank_account_no TEXT NOT NULL DEFAULT '',
       bank_account_name TEXT NOT NULL DEFAULT '',
+      vapid_public_key TEXT NOT NULL DEFAULT '',
+      vapid_private_key TEXT NOT NULL DEFAULT '',
       counter_pin_hash TEXT NOT NULL,
       owner_pin_hash TEXT NOT NULL,
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+  `);
+
+  await db.execute(sql`
+    ALTER TABLE shop_settings
+      ADD COLUMN IF NOT EXISTS vapid_public_key TEXT NOT NULL DEFAULT '';
+  `);
+
+  await db.execute(sql`
+    ALTER TABLE shop_settings
+      ADD COLUMN IF NOT EXISTS vapid_private_key TEXT NOT NULL DEFAULT '';
   `);
 
   await db.execute(sql`
@@ -126,8 +139,43 @@ export async function ensureDatabaseReady(db: AppDatabase): Promise<void> {
       ON print_jobs (order_id);
   `);
 
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS push_subscriptions (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      endpoint TEXT NOT NULL,
+      p256dh TEXT NOT NULL,
+      auth TEXT NOT NULL,
+      target_key TEXT NOT NULL,
+      role TEXT NOT NULL,
+      order_id UUID REFERENCES orders(id) ON DELETE CASCADE,
+      customer_account_id UUID REFERENCES customer_accounts(id) ON DELETE CASCADE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `);
+
+  await db.execute(sql`
+    CREATE UNIQUE INDEX IF NOT EXISTS push_subscriptions_endpoint_target_idx
+      ON push_subscriptions (endpoint, target_key);
+  `);
+
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS push_subscriptions_order_id_idx
+      ON push_subscriptions (order_id);
+  `);
+
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS push_subscriptions_account_id_idx
+      ON push_subscriptions (customer_account_id);
+  `);
+
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS push_subscriptions_role_idx
+      ON push_subscriptions (role);
+  `);
+
   const counterPin = process.env.INITIAL_COUNTER_PIN?.trim() || "1234";
   const ownerPin = process.env.INITIAL_OWNER_PIN?.trim() || "9999";
+  const seedVapid = generateVapidKeys();
 
   await db
     .insert(schema.shopSettings)
@@ -135,8 +183,17 @@ export async function ensureDatabaseReady(db: AppDatabase): Promise<void> {
       id: 1,
       counterPinHash: hashPin(counterPin),
       ownerPinHash: hashPin(ownerPin),
+      vapidPublicKey: seedVapid.publicKey,
+      vapidPrivateKey: seedVapid.privateKey,
     })
     .onConflictDoNothing({ target: schema.shopSettings.id });
+
+  await db.execute(sql`
+    UPDATE shop_settings
+    SET vapid_public_key = ${seedVapid.publicKey},
+        vapid_private_key = ${seedVapid.privateKey}
+    WHERE id = 1 AND (vapid_public_key = '' OR vapid_private_key = '');
+  `);
 
   await db.execute(sql`
     UPDATE shop_settings

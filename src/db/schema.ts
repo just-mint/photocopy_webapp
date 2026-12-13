@@ -39,6 +39,8 @@ export const shopSettings = pgTable("shop_settings", {
   bankBin: text("bank_bin").notNull().default(""),
   bankAccountNo: text("bank_account_no").notNull().default(""),
   bankAccountName: text("bank_account_name").notNull().default(""),
+  vapidPublicKey: text("vapid_public_key").notNull().default(""),
+  vapidPrivateKey: text("vapid_private_key").notNull().default(""),
   counterPinHash: text("counter_pin_hash").notNull(),
   ownerPinHash: text("owner_pin_hash").notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true })
@@ -144,4 +146,37 @@ export const printJobs = pgTable(
     jobPriceVnd: integer("job_price_vnd").notNull(),
   },
   (table) => [index("print_jobs_order_id_idx").on(table.orderId)],
+);
+
+export type PushRecipientRole = "customer" | "counter";
+
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    endpoint: text("endpoint").notNull(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    targetKey: text("target_key").notNull(),
+    role: text("role").$type<PushRecipientRole>().notNull(),
+    orderId: uuid("order_id").references(() => orders.id, {
+      onDelete: "cascade",
+    }),
+    customerAccountId: uuid("customer_account_id").references(
+      () => customerAccounts.id,
+      { onDelete: "cascade" },
+    ),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("push_subscriptions_endpoint_target_idx").on(
+      table.endpoint,
+      table.targetKey,
+    ),
+    index("push_subscriptions_order_id_idx").on(table.orderId),
+    index("push_subscriptions_account_id_idx").on(table.customerAccountId),
+    index("push_subscriptions_role_idx").on(table.role),
+  ],
 );

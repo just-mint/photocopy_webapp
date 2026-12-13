@@ -12,7 +12,7 @@ Tài liệu này ghi lại lộ trình 3 giai đoạn đã thống nhất để 
 
 ---
 
-## Phase 1 — Kiểm tra lỗi file thông minh (Pre-flight Check) & Đếm trang Office tức thì
+## Phase 1 — Kiểm tra lỗi file thông minh (Pre-flight Check) & Đếm trang Office tức thì ✓ Đã hoàn thành
 
 > Mục tiêu: Phân tích kỹ thuật `0đ` 100% trên trình duyệt kết hợp xác thực server, giúp khách tránh in nhầm trang trắng/mất lề/tốn tiền màu oan và hỗ trợ PowerPoint `.pptx`.
 
@@ -28,7 +28,7 @@ Tài liệu này ghi lại lộ trình 3 giai đoạn đã thống nhất để 
 
 ---
 
-## Phase 2 — PWA cài như App & Web Push Notification 2 chiều
+## Phase 2 — PWA cài như App & Web Push Notification 2 chiều ✓ Đã hoàn thành
 
 > Mục tiêu: Biến web thành ứng dụng cài được trên điện thoại & gửi thông báo đẩy miễn phí theo chuẩn VAPID (`0đ`).
 
