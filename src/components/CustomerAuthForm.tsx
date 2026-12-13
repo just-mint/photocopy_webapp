@@ -2,7 +2,6 @@
 
 import { KeyRound, UserPlus } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
 interface CustomerAuthFormProps {
@@ -10,7 +9,6 @@ interface CustomerAuthFormProps {
 }
 
 export function CustomerAuthForm({ nextPath }: CustomerAuthFormProps) {
-  const router = useRouter();
   const [mode, setMode] = useState<"login" | "register">("login");
   const [displayName, setDisplayName] = useState("");
   const [phone, setPhone] = useState("");
@@ -49,8 +47,7 @@ export function CustomerAuthForm({ nextPath }: CustomerAuthFormProps) {
         return;
       }
 
-      router.push(nextPath);
-      router.refresh();
+      window.location.assign(nextPath);
     } catch {
       setError("Lỗi kết nối máy chủ. Vui lòng thử lại.");
       setSubmitting(false);

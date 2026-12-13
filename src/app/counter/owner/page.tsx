@@ -1,13 +1,31 @@
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import {
+  OWNER_COOKIE_NAME,
+  getSessionSecret,
+  verifySessionToken,
+} from "@/auth/token-edge";
 import { PinLoginForm } from "@/components/PinLoginForm";
+
+export const dynamic = "force-dynamic";
 
 export default async function OwnerPinPage({
   searchParams,
 }: {
   searchParams: Promise<{ next?: string }>;
 }) {
-  const { next } = await searchParams;
+  const [{ next }, cookieStore] = await Promise.all([searchParams, cookies()]);
   const redirectTo =
     next && next.startsWith("/counter/") ? next : "/counter/settings";
+
+  const auth = await verifySessionToken(
+    cookieStore.get(OWNER_COOKIE_NAME)?.value,
+    "owner",
+    getSessionSecret(),
+  );
+  if (auth.valid) {
+    redirect(redirectTo);
+  }
 
   return (
     <PinLoginForm

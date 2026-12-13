@@ -1,11 +1,9 @@
 "use client";
 
 import { LogOut } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 export function CustomerLogoutButton() {
-  const router = useRouter();
   const [busy, setBusy] = useState(false);
 
   async function handleLogout() {
@@ -13,10 +11,8 @@ export function CustomerLogoutButton() {
     setBusy(true);
     try {
       await fetch("/api/auth/customer/logout", { method: "POST" });
-      router.push("/");
-      router.refresh();
     } finally {
-      setBusy(false);
+      window.location.assign("/");
     }
   }
 

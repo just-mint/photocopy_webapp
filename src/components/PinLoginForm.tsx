@@ -2,7 +2,6 @@
 
 import { Lock } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
 interface PinLoginFormProps {
@@ -26,7 +25,6 @@ export function PinLoginForm({
   backHref,
   backLabel,
 }: PinLoginFormProps) {
-  const router = useRouter();
   const [pin, setPin] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -54,8 +52,7 @@ export function PinLoginForm({
         return;
       }
 
-      router.push(redirectTo);
-      router.refresh();
+      window.location.assign(redirectTo);
     } catch {
       setError("Lỗi kết nối máy chủ. Vui lòng thử lại.");
       setSubmitting(false);

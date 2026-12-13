@@ -136,7 +136,7 @@ export function OrderStatusClient(props: OrderPageProps) {
         setVerifying(false);
         return;
       }
-      router.refresh();
+      window.location.reload();
     } catch {
       setVerifyError("Lỗi kết nối máy chủ.");
       setVerifying(false);
