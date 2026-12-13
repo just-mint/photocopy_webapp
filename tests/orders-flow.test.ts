@@ -8,6 +8,7 @@ import sharp from "sharp";
 import { afterEach, describe, expect, it } from "vitest";
 import { createInMemoryTestDb } from "@/db";
 import { orders } from "@/db/schema";
+import { resolveJobFileKey } from "@/server/counter";
 import {
   cancelOrderByCustomer,
   createOrder,
@@ -319,6 +320,86 @@ describe("Order creation, bundling & cancellation lifecycle", () => {
       expect(await storage.exists(job.r2OriginalKeys[0])).toBe(true);
       const scaledBytes = await storage.getObject(job.r2PrintPdfKey!);
       expect(await countPdfPages(scaledBytes)).toBe(12);
+    } finally {
+      await client.close();
+    }
+  });
+
+  it("converts .docx to PDF via Gotenberg, applies bindingGutter, and serves .pdf download filename", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "photocopy-office-pdf-"));
+    tempDirs.push(dir);
+    const storage = new LocalFileStorage(dir);
+    const { db, client } = await createInMemoryTestDb();
+
+    try {
+      const docxKey = "uploads/2026-12-13/Luan_Van_Tot_Nghiep.docx";
+      const fakeDocxBytes = new Uint8Array([80, 75, 3, 4, 20, 0]);
+      await storage.putObject(
+        docxKey,
+        fakeDocxBytes,
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      );
+
+      const convertedPdf = await makePdfBytes(6);
+      const mockGotenbergFetch: typeof fetch = async () =>
+        new Response(new Uint8Array(convertedPdf), {
+          status: 200,
+          headers: { "Content-Type": "application/pdf" },
+        });
+
+      const created = await createOrder(
+        { db, storage },
+        {
+          customerName: "Cường",
+          customerPhone: "0912345688",
+          orderChannel: "direct",
+          jobs: [
+            {
+              jobKind: "office",
+              storageKeys: [docxKey],
+              originalFilenames: ["Luan_Van_Tot_Nghiep.docx"],
+              totalSizeBytes: fakeDocxBytes.byteLength,
+              detectedPages: 2, // should be overridden by authoritative Gotenberg PDF pageCount = 6
+              copies: 1,
+              colorMode: "bw",
+              sides: "duplex",
+              paperSize: "A4",
+              coverType: "none",
+              pageRange: "all",
+              pagesPerSide: 1,
+              finishing: "spiral_bind",
+              bindingGutter: true,
+            },
+          ],
+        },
+        {
+          converterOptions: {
+            converterUrl: "http://127.0.0.1:3100",
+            fetchImpl: mockGotenbergFetch,
+          },
+        },
+      );
+
+      expect(created.printJobs).toHaveLength(1);
+      const job = created.printJobs[0];
+      expect(job.detectedPages).toBe(6);
+      expect(job.r2PrintPdfKey).toMatch(/^bundled\/.*-office\.pdf$/);
+      expect(await storage.exists(job.r2PrintPdfKey!)).toBe(true);
+      expect(await storage.exists(job.r2OriginalKeys[0])).toBe(true);
+
+      const savedBytes = await storage.getObject(job.r2PrintPdfKey!);
+      expect(await countPdfPages(savedBytes)).toBe(6);
+
+      const resolvedPdf = await resolveJobFileKey(
+        db,
+        created.order.id,
+        job.id,
+        "print_pdf",
+      );
+      expect(resolvedPdf).toEqual({
+        key: job.r2PrintPdfKey,
+        filename: "Luan_Van_Tot_Nghiep.pdf",
+      });
     } finally {
       await client.close();
     }

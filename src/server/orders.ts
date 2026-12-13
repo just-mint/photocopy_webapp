@@ -31,6 +31,10 @@ import {
 } from "@/domain/vietqr";
 import type { FileStorage } from "@/storage";
 import {
+  convertOfficeBufferToPdf,
+  type ConvertOfficeOptions,
+} from "./office-converter";
+import {
   applyBindingGutterToPdf,
   bundleImagesToA4Pdf,
   countPdfPages,
@@ -140,7 +144,10 @@ export interface CreatedOrderResult {
 export async function createOrder(
   deps: { db: AppDatabase; storage: FileStorage },
   rawInput: unknown,
-  options?: { customerAccountId?: string | null },
+  options?: {
+    customerAccountId?: string | null;
+    converterOptions?: ConvertOfficeOptions;
+  },
 ): Promise<CreatedOrderResult> {
   const input = createOrderInputSchema.parse(rawInput);
   const businessDate = getBusinessDateVietnam();
@@ -282,27 +289,60 @@ export async function createOrder(
             `Không tìm thấy tệp "${job.originalFilenames[0]}" trong kho lưu trữ.`,
           );
         }
-        let inspectedPages: number | null = null;
+        let authoritativePages: number | null = job.detectedPages ?? null;
+        let r2PrintPdfKey: string | null = null;
         if (job.totalSizeBytes <= 50 * 1024 * 1024) {
           try {
             const officeBytes = await deps.storage.getObject(key);
-            const inspected = await inspectOfficeBuffer(
+            const converted = await convertOfficeBufferToPdf(
               officeBytes,
               job.originalFilenames[0],
+              options?.converterOptions,
             );
-            inspectedPages = inspected.pageCount;
+            if (converted.ok) {
+              authoritativePages = converted.pageCount;
+              let pdfBytesToSave = converted.pdfBytes;
+              if (job.bindingGutter) {
+                try {
+                  pdfBytesToSave = await applyBindingGutterToPdf(
+                    pdfBytesToSave,
+                    {
+                      sides: job.sides,
+                      pageRange: job.pageRange,
+                      pagesPerSide: job.pagesPerSide,
+                    },
+                  );
+                } catch {
+                  pdfBytesToSave = converted.pdfBytes;
+                }
+              }
+              const convertedKey = `bundled/${businessDate}/${crypto.randomUUID()}-office.pdf`;
+              await deps.storage.putObject(
+                convertedKey,
+                pdfBytesToSave,
+                "application/pdf",
+              );
+              createdBundledKeys.push(convertedKey);
+              r2PrintPdfKey = convertedKey;
+            } else {
+              const inspected = await inspectOfficeBuffer(
+                officeBytes,
+                job.originalFilenames[0],
+              );
+              authoritativePages =
+                inspected.pageCount ?? job.detectedPages ?? null;
+            }
           } catch {
-            inspectedPages = null;
+            authoritativePages = job.detectedPages ?? null;
           }
         }
-        const expectedPages = inspectedPages ?? job.detectedPages ?? null;
         preparedJobs.push({
           inputJob: job,
-          r2PrintPdfKey: null,
-          authoritativePages: expectedPages,
+          r2PrintPdfKey,
+          authoritativePages,
           spec: {
             jobKind: "office",
-            detectedPages: expectedPages,
+            detectedPages: authoritativePages,
             copies: job.copies,
             colorMode: job.colorMode,
             sides: job.sides,
@@ -311,6 +351,7 @@ export async function createOrder(
             pageRange: job.pageRange,
             pagesPerSide: job.pagesPerSide,
             finishing: job.finishing,
+            bindingGutter: job.bindingGutter,
           },
         });
       }

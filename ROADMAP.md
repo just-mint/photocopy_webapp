@@ -43,10 +43,10 @@ Tài liệu này ghi lại lộ trình 3 giai đoạn đã thống nhất để 
 
 ---
 
-## Phase 3 — Chuyển đổi Word / PPTX / XLSX sang PDF chuẩn 100%
+## Phase 3 — Chuyển đổi Word / PPTX / XLSX sang PDF chuẩn 100% ✓ Đã hoàn thành
 
 > Mục tiêu: Khắc phục giới hạn 250MB của Vercel Serverless bằng microservice chuyển đổi độc lập `0đ`.
 
-1. **Tích hợp Gotenberg / LibreOffice Worker qua `OFFICE_CONVERTER_URL`**
+1. **Tích hợp Gotenberg / LibreOffice Worker qua `OFFICE_CONVERTER_URL` (`src/server/office-converter.ts`, `src/app/api/office/preview-pdf/route.ts`, `docker-compose.gotenberg.yml`)**
    - Kết nối tới container **Gotenberg** (LibreOffice Docker miễn phí chạy trên Google Cloud Run free tier hoặc chạy ngay trên PC tại quầy qua Cloudflare Tunnel).
-   - Tự động chuyển file `.docx`, `.pptx`, `.xlsx` sang bản PDF chuẩn font & phân trang 100%, lưu kèm vào kho lưu trữ (Cloudflare R2 / local) để khách xem lật trang thật trên khung 3D và quầy bấm in trực tiếp không cần mở lại Word/PowerPoint.
+   - Tự động chuyển file `.docx`, `.pptx`, `.xlsx` sang bản PDF chuẩn font & phân trang 100%, xem trước từng trang thật trên khung 3D + Pre-flight đầy đủ, và lưu vào kho lưu trữ (hỗ trợ luôn **Chừa lề đóng cuốn**) để quầy bấm `Mở in PDF` trực tiếp.

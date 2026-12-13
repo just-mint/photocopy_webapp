@@ -5,10 +5,14 @@
 ## Tính năng chính
 
 - **Giao diện Pixel lấy cảm hứng từ toà nhà Photocopy 115**: Canvas pixel-art mặt tiền toà nhà 4 tầng + mái hiên sọc xanh/vàng + đèn cửa tiệm động theo trạng thái mở/nghỉ.
-- **Khách gửi file (`/` & `/orders/[id]`)**:
-  - Hỗ trợ PDF, `.docx`, `.xlsx`, ảnh `.jpg`/`.png`/`.webp`/`.heic` (gộp nhiều ảnh thành 1 PDF A4 phía máy chủ), tối đa 10 mục/đơn, 100 MB/tệp.
+- **Trang cổng 2 chế độ (`/` → `/in-truc-tiep` & `/tai-nha`)**: Khách đứng tại tiệm vào thẳng `/in-truc-tiep` không cần đăng nhập; khách **Đặt in tại nhà** đăng nhập tài khoản (SĐT + mật khẩu) để lưu lịch sử đa thiết bị và đặt cọc VietQR nếu vượt ngưỡng.
+- **Kiểm tra file thông minh (Pre-flight) & Chừa lề đóng cuốn (`0đ`)**: Quét trang trắng, chữ sát lề gáy (<12mm), gợi ý gộp 2 slide/mặt, tối ưu trang màu ngay trên trình duyệt, đếm slide `.pptx` / trang `.docx` tức thì, và tuỳ chọn **Chừa lề đóng cuốn** (`pdf-lib` tự thu nhỏ & dịch lề gáy trái/phải).
+- **PWA cài App & Web Push 2 chiều (`0đ` VAPID)**: Khách nhận thông báo đẩy khi đơn in xong/cập nhật; máy quầy `/counter` nhận báo đẩy + chuông báo ngay khi có đơn mới.
+- **Khách gửi file (`/in-truc-tiep`, `/tai-nha` & `/orders/[id]`)**:
+  - Hỗ trợ PDF, `.docx`, `.pptx`, `.xlsx`, ảnh `.jpg`/`.png`/`.webp`/`.heic` (gộp nhiều ảnh thành 1 PDF A4 phía máy chủ), tối đa 10 mục/đơn, 100 MB/tệp.
   - **Xem trước bản in 3D (WebGPU / WebGL2)**: Lật trang cong 3D, lazy-render từng trang PDF qua Web Worker (`pdfjs-dist`), đồng bộ màu/đen trắng, 1 mặt / 2 mặt, 2 trang/mặt, khoảng trang, bìa & đóng lò xo.
   - Báo giá tự động theo bậc thang số tờ, sinh mã **VietQR** đặt cọc, thanh tiến trình 4 bước và xác thực 4 số cuối SĐT trên thiết bị lạ.
+- **Tự động chuyển Word / PPTX / XLSX sang PDF (Gotenberg, tuỳ chọn `0đ`)**: Khi gắn `OFFICE_CONVERTER_URL`, tự chuyển tệp Office sang PDF chuẩn 100% để xem 3D thật và cho phép quầy bấm **`Mở in PDF`** trực tiếp.
 - **Bảng nhận công khai (`/board`)**: Ẩn thông tin nhạy cảm (`#A012 · Minh · ***456`), tự động cập nhật 5 giây/lần.
 - **Quầy nhân viên (`/counter`) & Chủ tiệm (`/counter/reports`, `/counter/settings`)**:
   - Tìm nhanh không dấu theo mã/tên/SĐT/tên file (phím tắt `/`, `Esc`), nút **Copy tóm tắt**, checkbox **Đã in** từng file con (`localStorage`), cảnh báo chờ `> 15 phút`, chuông báo đơn mới.
@@ -104,3 +108,20 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 - [ ] Mở `https://<domain-cua-ban>/api/health` — xác nhận trả về `"ok": true`, `"dbAdapter": "postgres"`, `"storageAdapter": "r2"` và `"warnings": []`.
 - [ ] Vào `/counter/settings` (bằng PIN chủ quán) để cấu hình tên ngân hàng, số tài khoản VietQR, mức cọc, bảng giá thực tế và bấm **In Standee QR** dán tại quầy.
 - [ ] Thử upload 1 file PDF + 1 bộ nhiều ảnh từ điện thoại, kiểm tra xem trước 3D, nhận mã đơn `#A01`, mở `/counter` tải PDF in và hoàn tất đơn.
+
+---
+
+## (Tuỳ chọn `0đ`) Chuyển đổi Word / PowerPoint / Excel sang PDF chuẩn 100% (Phase 3)
+
+Để khung 3D hiển thị đúng từng trang Word/PPTX/XLSX và nhân viên quầy bấm **Mở in PDF** trực tiếp không cần mở lại Word/PowerPoint, bạn chạy kèm container **Gotenberg**:
+
+1. **Chạy ngay trên PC tại quầy** (cần Docker Desktop):
+
+```bash
+docker compose -f docker-compose.gotenberg.yml up -d
+```
+
+- Khi chạy web local: thêm `OFFICE_CONVERTER_URL=http://127.0.0.1:3100` vào `.env`.
+- Khi nối với web trên Vercel: mở một **Cloudflare Tunnel** miễn phí từ PC quầy trỏ vào `http://127.0.0.1:3100` rồi điền URL tunnel vào biến môi trường `OFFICE_CONVERTER_URL` trên Vercel (hoặc deploy image `gotenberg/gotenberg:8` lên Google Cloud Run free tier).
+
+2. Kiểm tra tại `/api/health`: `"officeConverterConfigured": true` là sẵn sàng. Nếu bỏ trống `OFFICE_CONVERTER_URL`, web vẫn hoạt động bình thường với bộ đếm trang/slide OOXML sẵn có.

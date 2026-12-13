@@ -411,7 +411,9 @@ export async function resolveJobFileKey(
     const filename =
       jobRow.jobKind === "pdf"
         ? jobRow.originalFilenames[0] ?? `${orderRow.pickupCode}.pdf`
-        : `${orderRow.pickupCode.replace("#", "")}-gop-anh.pdf`;
+        : jobRow.jobKind === "office"
+          ? `${(jobRow.originalFilenames[0] ?? orderRow.pickupCode.replace("#", "")).replace(/\.(docx|pptx|xlsx)$/i, "")}.pdf`
+          : `${orderRow.pickupCode.replace("#", "")}-gop-anh.pdf`;
     return { key: jobRow.r2PrintPdfKey, filename };
   }
 

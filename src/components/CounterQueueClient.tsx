@@ -883,7 +883,11 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                                   href={`/api/counter/orders/${order.id}/jobs/${job.id}/file?kind=original&index=0`}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="inline-flex select-none items-center gap-1.5 rounded-lg bg-[#1E40AF] px-3 py-1.5 text-xs font-medium text-white shadow-xs hover:bg-[#1E3A8A]"
+                                  className={
+                                    job.hasPrintPdf
+                                      ? "inline-flex select-none items-center gap-1.5 rounded-lg border border-[#E6E2DA] bg-white px-3 py-1.5 text-xs font-medium text-[#18181B] hover:bg-[#F7F5F0]"
+                                      : "inline-flex select-none items-center gap-1.5 rounded-lg bg-[#1E40AF] px-3 py-1.5 text-xs font-medium text-white shadow-xs hover:bg-[#1E3A8A]"
+                                  }
                                 >
                                   <FileText className="h-3.5 w-3.5" />
                                   <span>Tải file gốc</span>

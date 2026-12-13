@@ -9,6 +9,7 @@ import { getReadyDb } from "@/db";
 import { pricingRules, shopSettings } from "@/db/schema";
 import { DEFAULT_PRICING_RULES, formatVnd } from "@/domain/pricing";
 import { getCurrentCustomerAccount } from "@/server/customer-auth";
+import { isOfficeConverterConfigured } from "@/server/office-converter";
 import {
   getPickupBoardData,
   getRecentAuthorizedOrders,
@@ -82,6 +83,7 @@ export default async function DirectPrintPage() {
           depositThresholdVnd={depositThresholdVnd}
           roundingUnitVnd={roundingUnitVnd}
           orderChannel="direct"
+          officeConverterEnabled={isOfficeConverterConfigured()}
           initialCustomerName={account?.displayName ?? ""}
           initialCustomerPhone={account?.phone ?? ""}
           sidebarExtras={

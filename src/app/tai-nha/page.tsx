@@ -16,6 +16,7 @@ import {
   getCurrentCustomerAccount,
   getCustomerOrdersHistory,
 } from "@/server/customer-auth";
+import { isOfficeConverterConfigured } from "@/server/office-converter";
 import {
   getPickupBoardData,
   getRecentAuthorizedOrders,
@@ -99,6 +100,7 @@ export default async function RemoteOrderPage() {
           depositThresholdVnd={depositThresholdVnd}
           roundingUnitVnd={roundingUnitVnd}
           orderChannel="remote"
+          officeConverterEnabled={isOfficeConverterConfigured()}
           initialCustomerName={account.displayName}
           initialCustomerPhone={account.phone}
           sidebarExtras={

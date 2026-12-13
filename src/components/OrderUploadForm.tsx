@@ -87,6 +87,8 @@ interface DraftJob {
   preflightStatus: "idle" | "scanning" | "ready" | "unavailable";
   preflightReport: DocumentPreflightReport | null;
   dismissedSuggestionIds: string[];
+  convertedPdfFile?: File | null;
+  convertingToPdf?: boolean;
 }
 
 interface OrderUploadFormProps {
@@ -94,6 +96,7 @@ interface OrderUploadFormProps {
   depositThresholdVnd: number;
   roundingUnitVnd: number;
   orderChannel?: OrderChannel;
+  officeConverterEnabled?: boolean;
   initialCustomerName?: string;
   initialCustomerPhone?: string;
   sidebarExtras?: ReactNode;
@@ -196,6 +199,7 @@ export function OrderUploadForm({
   depositThresholdVnd,
   roundingUnitVnd,
   orderChannel = "direct",
+  officeConverterEnabled = false,
   initialCustomerName = "",
   initialCustomerPhone = "",
   sidebarExtras,
@@ -365,52 +369,164 @@ export function OrderUploadForm({
       } else {
         const draft = makeDefaultJob("office", [entry.file], null, "counting");
         draft.preflightStatus = "scanning";
+        const canPreviewConvert =
+          officeConverterEnabled && entry.file.size <= 4 * 1024 * 1024;
+        if (canPreviewConvert) {
+          draft.convertingToPdf = true;
+        }
         addedJobs.push(draft);
 
-        void entry.file
-          .arrayBuffer()
-          .then((buf) =>
-            inspectOfficeBuffer(new Uint8Array(buf), entry.file.name),
-          )
-          .then((res) => {
+        const controller = new AbortController();
+        preflightAbortMapRef.current.set(draft.localId, controller);
+
+        void (async () => {
+          try {
+            const buf = await entry.file.arrayBuffer();
+            const res = await inspectOfficeBuffer(
+              new Uint8Array(buf),
+              entry.file.name,
+            );
+            if (controller.signal.aborted) return;
+
             setJobs((prev) =>
               prev.map((j) =>
                 j.localId === draft.localId
                   ? {
                       ...j,
-                      detectedPages: res.pageCount,
+                      detectedPages: j.detectedPages ?? res.pageCount,
                       pageCountStatus:
-                        res.pageCount !== null ? "ready" : "unknown",
-                      preflightStatus:
-                        res.pageCount !== null || res.isSlideDeck
+                        (j.detectedPages ?? res.pageCount) !== null
+                          ? "ready"
+                          : "unknown",
+                      preflightStatus: j.convertedPdfFile
+                        ? j.preflightStatus
+                        : res.pageCount !== null || res.isSlideDeck
                           ? "ready"
                           : "idle",
-                      preflightReport: {
-                        kind: "office",
-                        ext: res.ext,
-                        pageCount: res.pageCount,
-                        isSlideDeck: res.isSlideDeck,
-                        orientation: res.orientation,
-                        unitLabel: res.unitLabel,
-                      },
+                      preflightReport:
+                        j.convertedPdfFile && j.preflightReport
+                          ? j.preflightReport
+                          : {
+                              kind: "office",
+                              ext: res.ext,
+                              pageCount: res.pageCount,
+                              isSlideDeck: res.isSlideDeck,
+                              orientation: res.orientation,
+                              unitLabel: res.unitLabel,
+                            },
                     }
                   : j,
               ),
             );
-          })
-          .catch(() => {
+
+            if (!canPreviewConvert) {
+              preflightAbortMapRef.current.delete(draft.localId);
+              return;
+            }
+
+            const previewRes = await fetch("/api/office/preview-pdf", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/octet-stream",
+                "X-Filename": encodeURIComponent(entry.file.name),
+              },
+              body: entry.file,
+              signal: controller.signal,
+            });
+            if (!previewRes.ok || controller.signal.aborted) {
+              setJobs((prev) =>
+                prev.map((j) =>
+                  j.localId === draft.localId
+                    ? { ...j, convertingToPdf: false }
+                    : j,
+                ),
+              );
+              return;
+            }
+
+            const pdfBlob = await previewRes.blob();
+            if (controller.signal.aborted) return;
+            const convertedFile = new File(
+              [pdfBlob],
+              `${entry.file.name}.pdf`,
+              { type: "application/pdf" },
+            );
+            const headerPages = Number(previewRes.headers.get("x-page-count"));
+            const exactPages =
+              Number.isInteger(headerPages) && headerPages > 0
+                ? headerPages
+                : null;
+
             setJobs((prev) =>
               prev.map((j) =>
                 j.localId === draft.localId
                   ? {
                       ...j,
-                      pageCountStatus: "unknown",
-                      preflightStatus: "unavailable",
+                      convertedPdfFile: convertedFile,
+                      convertingToPdf: false,
+                      detectedPages: exactPages ?? j.detectedPages,
+                      pageCountStatus:
+                        (exactPages ?? j.detectedPages) !== null
+                          ? "ready"
+                          : j.pageCountStatus,
+                      preflightStatus: "scanning",
                     }
                   : j,
               ),
             );
-          });
+
+            const pdfReport = await scanPdfPreflightInBrowser(convertedFile, {
+              signal: controller.signal,
+              onPageCount: (count) => {
+                setJobs((prev) =>
+                  prev.map((j) =>
+                    j.localId === draft.localId
+                      ? {
+                          ...j,
+                          detectedPages: count,
+                          pageCountStatus: "ready",
+                        }
+                      : j,
+                  ),
+                );
+              },
+            });
+            if (controller.signal.aborted) return;
+
+            setJobs((prev) =>
+              prev.map((j) =>
+                j.localId === draft.localId
+                  ? {
+                      ...j,
+                      detectedPages: pdfReport.totalPages,
+                      pageCountStatus: "ready",
+                      preflightStatus: "ready",
+                      preflightReport: pdfReport,
+                    }
+                  : j,
+              ),
+            );
+          } catch {
+            if (controller.signal.aborted) return;
+            setJobs((prev) =>
+              prev.map((j) =>
+                j.localId === draft.localId
+                  ? {
+                      ...j,
+                      convertingToPdf: false,
+                      pageCountStatus:
+                        j.detectedPages !== null ? "ready" : "unknown",
+                      preflightStatus: j.preflightReport
+                        ? "ready"
+                        : "unavailable",
+                    }
+                  : j,
+              ),
+            );
+          } finally {
+            preflightAbortMapRef.current.delete(draft.localId);
+          }
+        })();
       }
     }
 
@@ -636,7 +752,7 @@ export function OrderUploadForm({
         : activeJob.files[0]?.name ?? "Tài liệu";
 
     return {
-      jobKind: activeJob.jobKind,
+      jobKind: activeJob.convertedPdfFile ? "pdf" : activeJob.jobKind,
       paperSize: activeJob.paperSize,
       colorMode: activeJob.colorMode,
       sides: activeJob.sides,
@@ -646,7 +762,9 @@ export function OrderUploadForm({
       physicalSheets,
       copies: activeJob.copies,
       titleLabel,
-      pdfFile: activeJob.jobKind === "pdf" ? activeJob.files[0] ?? null : null,
+      pdfFile:
+        activeJob.convertedPdfFile ??
+        (activeJob.jobKind === "pdf" ? activeJob.files[0] ?? null : null),
       imageFiles:
         activeJob.jobKind === "image_bundle" ? activeJob.files : undefined,
       selectedPages: activeSelectedPages,
@@ -950,6 +1068,11 @@ export function OrderUploadForm({
                                 Quầy kiểm tra số trang
                               </span>
                             )}
+                            {job.convertingToPdf ? (
+                              <span className="rounded-md border border-[#BFDBFE] bg-[#EFF6FF] px-2 py-0.5 text-[11px] font-medium text-[#1E40AF]">
+                                Đang dựng 3D...
+                              </span>
+                            ) : null}
                           </div>
                         </div>
 
