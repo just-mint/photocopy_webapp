@@ -1,12 +1,12 @@
 # Lộ trình phát triển kỹ thuật — Photocopy 115
 
-Tài liệu này ghi lại lộ trình 3 giai đoạn đã thống nhất để nâng cao chiều sâu công nghệ & trải nghiệm cho hệ thống đặt in **Photocopy 115**.
+Tài liệu này ghi lại các giai đoạn đã thống nhất để nâng cao chiều sâu công nghệ & trải nghiệm cho hệ thống đặt in **Photocopy 115**.
 
 ---
 
 ## Nguyên tắc kiến trúc xuyên suốt
 
-- **Chi phí vận hành `0đ`**: Toàn bộ tính năng mới tương thích với **Vercel Hobby + Neon Postgres + Cloudflare R2**, không phát sinh chi phí cố định hay yêu cầu API trả phí bắt buộc.
+- **Chi phí vận hành `0đ`**: Ngân sách là 0 đồng/tháng. Cần xác minh quyền sử dụng thương mại và hạn mức trước khi nhận đơn thật. Xem [đánh giá vận hành](PRODUCTION_READINESS.md).
 - **Bảo toàn giao diện hiện tại**: Giữ nguyên cảnh **Pixel toà nhà Photocopy 115** và khung **3D Booklet** hiện tại; tập trung nâng cấp logic thông minh, tốc độ và tự động hoá.
 - **Không cản trở luồng đặt in**: Mọi phân tích trước khi in chỉ hiển thị gợi ý sửa nhanh **1-chạm**, tuyệt đối không chặn khách gửi đơn.
 
@@ -66,3 +66,20 @@ Tài liệu này ghi lại lộ trình 3 giai đoạn đã thống nhất để 
 3. **Cloudflare Turnstile CAPTCHA & Gmail SMTP OTP (`src/server/turnstile.ts`, `src/server/gmail-smtp.ts`, `src/server/customer-auth.ts`)**
    - Bắt buộc Email khôi phục khi đăng ký + tích hợp Turnstile CAPTCHA ở Đăng ký & Quên mật khẩu (`Đặt in trực tiếp` giữ nguyên không vướng CAPTCHA).
    - Khách tự đổi mật khẩu/Email trong `/tai-nha`, hoặc tự nhận mã OTP 6 số gửi qua **Gmail SMTP** (hiệu lực 10 phút) để đặt lại mật khẩu khi quên.
+
+---
+
+## Giai đoạn 5 — Kiểm tra trước khi nhận đơn thật
+
+Ưu tiên khách dùng điện thoại. Giữ giao diện pixel hiện tại và tạm dừng thêm tính năng. Bản đã triển khai mới được chủ tiệm dùng thử. Mức 50–100 đơn/ngày là giả định để lập kế hoạch.
+
+| Thứ tự | Người phụ trách | Công việc | Điều kiện hoàn thành |
+| --- | --- | --- | --- |
+| 1 | Kỹ thuật | Kiểm tra từng thay đổi nhỏ theo [kế hoạch kiểm thử](TEST_PLAN.md) | TypeScript, Vitest, bản dựng và Playwright đều đạt trên cùng phiên bản |
+| 2 | Kỹ thuật | Khắc phục lỗi chặn đặt in, tính tiền, giao đơn hoặc dọn tệp | Có bằng chứng kiểm tra lại từng lỗi và không còn lỗi nghiêm trọng đã biết |
+| 3 | Chủ tiệm và nhân viên | Kiểm tra thiết bị thật, tệp Office, máy in, thanh toán mô phỏng và khôi phục | Điền đầy đủ bảng nghiệm thu trên Android và iPhone |
+| 4 | Chủ tiệm | Đối chiếu điều khoản, chi phí và mức sử dụng theo [đánh giá vận hành](PRODUCTION_READINESS.md) | Nơi chạy cho phép kinh doanh, phù hợp ngân sách và có cách phục hồi khi gián đoạn |
+| 5 | Chủ tiệm | Quyết định thời điểm mời 3–5 người dùng thử | Đang hoãn theo yêu cầu của chủ tiệm. Chỉ mời sau khi chủ tiệm xác nhận lại |
+| 6 | Chủ tiệm | Duyệt mở nhận đơn | 10 đơn liên tiếp hoàn tất đúng quy trình, không mất hoặc trùng đơn, sai giá hay thiếu tệp |
+
+Khi phát hiện lỗi nghiêm trọng, dừng đợt thử, ghi mã đơn thử và phiên bản, sửa trên nhánh riêng rồi chạy lại từ đầu. Không đưa dữ liệu khách thật vào báo cáo.
