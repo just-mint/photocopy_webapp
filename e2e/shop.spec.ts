@@ -41,15 +41,27 @@ async function send(page: Page) {
   return data;
 }
 
+async function openCounter(counter: Page) {
+  await counter.goto("/counter");
+  await counter.locator("#pin-input").fill("3741");
+  await counter.getByRole("button", { name: "Mở màn hình quầy" }).click();
+  await expect(counter).toHaveURL(/\/counter$/);
+}
+
+async function openReports(counter: Page) {
+  await counter.goto("/counter/reports");
+  await counter.locator("#pin-input").fill("8562");
+  await counter.getByRole("button", { name: "Xác nhận quyền chủ quán" }).click();
+  await expect(counter).toHaveURL(/\/counter\/reports$/);
+}
+
 test("mobile order, counter printing, pickup board and cash report", async ({ page, browser, baseURL }) => {
   await direct(page, "0900000001");
   const order = await send(page);
   expect(order).toMatchObject({ status: "queued", estimatedPriceVnd: 1000 });
   const counter = await browser.newPage({ baseURL, viewport: { width: 1366, height: 900 } });
   try {
-    await counter.goto("/counter");
-    await counter.locator("#pin-input").fill("3741");
-    await counter.getByRole("button", { name: "Mở màn hình quầy" }).click();
+    await openCounter(counter);
     const card = counter.getByRole("article").filter({ hasText: order.pickupCode });
     await card.getByRole("button", { name: "Bắt đầu in", exact: true }).click();
     await expect(page.getByText("Đang in & gia công", { exact: true })).toBeVisible();
@@ -61,9 +73,7 @@ test("mobile order, counter printing, pickup board and cash report", async ({ pa
     await board.close();
     await card.getByRole("button", { name: /Đã thu Tiền mặt/ }).click();
     await expect(page.getByText("Đã giao & thanh toán", { exact: true })).toBeVisible();
-    await counter.goto("/counter/reports");
-    await counter.locator("#pin-input").fill("8562");
-    await counter.getByRole("button", { name: "Xác nhận quyền chủ quán" }).click();
+    await openReports(counter);
     const row = counter.getByRole("row").filter({ hasText: order.pickupCode });
     await expect(row).toContainText("Tiền mặt");
     await expect(row).toContainText("1.000đ");
@@ -115,17 +125,40 @@ test("remote signup and deposit threshold", async ({ page }) => {
   });
 });
 
-test("ten consecutive mobile orders have unique IDs and pickup codes", async ({ page }) => {
+test("ten consecutive mobile orders reach pickup and reconcile", async ({ page, browser, baseURL }) => {
   test.setTimeout(180_000);
   const codes = new Set<string>();
   const ids = new Set<string>();
-  for (let index = 0; index < 10; index++) {
-    await direct(page, "090000001" + index);
-    const order = await send(page);
-    expect(order.status).toBe("queued");
-    codes.add(order.pickupCode);
-    ids.add(order.orderId);
+  const counter = await browser.newPage({ baseURL });
+  try {
+    await openCounter(counter);
+    for (let index = 0; index < 10; index++) {
+      await direct(page, "090000001" + index);
+      const order = await send(page);
+      expect(order.status).toBe("queued");
+      codes.add(order.pickupCode);
+      ids.add(order.orderId);
+      await counter.reload();
+      const card = counter.getByRole("article").filter({ hasText: order.pickupCode });
+      await card.getByRole("button", { name: "Bắt đầu in", exact: true }).click();
+      await card.getByRole("button", { name: /Đã in xong · Lên bảng nhận/ }).click();
+      const payment = index % 2 === 0 ? /Đã thu Tiền mặt/ : /Đã thu VietQR/;
+      await card.getByRole("button", { name: payment }).click();
+      await expect(card).toHaveCount(0);
+      await page.reload();
+      await expect(page.getByText("Đã giao & thanh toán", { exact: true })).toBeVisible();
+    }
+    expect(codes.size).toBe(10);
+    expect(ids.size).toBe(10);
+    await openReports(counter);
+    let index = 0;
+    for (const code of codes) {
+      const row = counter.getByRole("row").filter({ hasText: code });
+      await expect(row).toContainText(index % 2 === 0 ? "Tiền mặt" : "VietQR");
+      await expect(row).toContainText("1.000đ");
+      index++;
+    }
+  } finally {
+    await counter.close();
   }
-  expect(codes.size).toBe(10);
-  expect(ids.size).toBe(10);
 });
