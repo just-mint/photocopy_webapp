@@ -138,28 +138,25 @@ test("ten consecutive mobile orders reach pickup and reconcile", async ({ page, 
       expect(order.status).toBe("queued");
       codes.add(order.pickupCode);
       ids.add(order.orderId);
-      const method = index % 2 === 0 ? "cash" : "vietqr";
-      for (const action of ["start_printing", "mark_ready", "mark_picked_up"]) {
-        const result = await counter.request.patch("/api/counter/orders/" + order.orderId, {
-          data: action === "mark_picked_up" ? { action, paymentMethod: method } : { action },
-        });
-        expect(result.ok()).toBeTruthy();
-      }
+      await counter.reload();
+      const card = counter.getByRole("article").filter({ hasText: order.pickupCode });
+      await card.getByRole("button", { name: "Bắt đầu in", exact: true }).click();
+      await card.getByRole("button", { name: /Đã in xong · Lên bảng nhận/ }).click();
+      const payment = index % 2 === 0 ? /Đã thu Tiền mặt/ : /Đã thu VietQR/;
+      await card.getByRole("button", { name: payment }).click();
+      await expect(card).toHaveCount(0);
       await page.reload();
       await expect(page.getByText("Đã giao & thanh toán", { exact: true })).toBeVisible();
     }
     expect(codes.size).toBe(10);
     expect(ids.size).toBe(10);
     await openReports(counter);
-    const report = await counter.request.get("/api/owner/reports");
-    const data = await report.json();
-    const completed = data.orders.filter((order: { id: string }) => ids.has(order.id));
-    expect(completed).toHaveLength(10);
-    for (const method of ["cash", "vietqr"]) {
-      const amounts = completed
-        .filter((order: { paymentMethod: string }) => order.paymentMethod === method)
-        .map((order: { amountVnd: number }) => order.amountVnd);
-      expect(amounts).toEqual([1000, 1000, 1000, 1000, 1000]);
+    let index = 0;
+    for (const code of codes) {
+      const row = counter.getByRole("row").filter({ hasText: code });
+      await expect(row).toContainText(index % 2 === 0 ? "Tiền mặt" : "VietQR");
+      await expect(row).toContainText("1.000đ");
+      index++;
     }
   } finally {
     await counter.close();
