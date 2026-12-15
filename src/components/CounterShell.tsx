@@ -1,15 +1,21 @@
 import { Printer } from "lucide-react";
 import Link from "next/link";
+import { CounterSupportNavBadge } from "./CounterSupportNavBadge";
 import { LogoutButton } from "./LogoutButton";
 
 interface CounterShellProps {
-  activeTab: "queue" | "settings" | "reports";
+  activeTab: "queue" | "support" | "settings" | "reports";
   shopName: string;
   children: React.ReactNode;
 }
 
 const NAV_ITEMS = [
   { id: "queue" as const, href: "/counter", label: "Hàng đợi in" },
+  {
+    id: "support" as const,
+    href: "/counter/support",
+    label: "Hỗ trợ & Báo lỗi",
+  },
   {
     id: "settings" as const,
     href: "/counter/settings",
@@ -49,13 +55,14 @@ export function CounterShell({
                   <Link
                     key={item.id}
                     href={item.href}
-                    className={`select-none px-3 py-1.5 text-xs font-bold transition-colors sm:text-sm ${
+                    className={`inline-flex select-none items-center px-3 py-1.5 text-xs font-bold transition-colors sm:text-sm ${
                       active
                         ? "bg-[#2B5B84] text-white"
                         : "text-[#241917] hover:bg-[#F6EFE2]"
                     }`}
                   >
-                    {item.label}
+                    <span>{item.label}</span>
+                    {item.id === "support" ? <CounterSupportNavBadge /> : null}
                   </Link>
                 );
               })}
