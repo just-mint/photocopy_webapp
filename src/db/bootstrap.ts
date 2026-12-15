@@ -67,6 +67,16 @@ export async function ensureDatabaseReady(db: AppDatabase): Promise<void> {
   `);
 
   await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS upload_batches (
+      batch_hash TEXT PRIMARY KEY,
+      proof_hash TEXT NOT NULL,
+      storage_keys TEXT[] NOT NULL,
+      expires_at TIMESTAMPTZ NOT NULL,
+      claimed BOOLEAN NOT NULL DEFAULT FALSE
+    );
+  `);
+
+  await db.execute(sql`
     CREATE TABLE IF NOT EXISTS orders (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       pickup_code TEXT NOT NULL,
@@ -88,6 +98,16 @@ export async function ensureDatabaseReady(db: AppDatabase): Promise<void> {
       closed_at TIMESTAMPTZ,
       files_purged_at TIMESTAMPTZ
     );
+  `);
+
+  await db.execute(sql`
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS upload_batch_hash TEXT;
+  `);
+  await db.execute(sql`
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS submission_hash TEXT;
+  `);
+  await db.execute(sql`
+    CREATE UNIQUE INDEX IF NOT EXISTS orders_upload_batch_idx ON orders (upload_batch_hash);
   `);
 
   await db.execute(sql`

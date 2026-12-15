@@ -13,7 +13,17 @@ export async function countPdfPages(
 ): Promise<number | null> {
   try {
     const doc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
-    return doc.getPageCount();
+    if (!doc.isEncrypted) return doc.getPageCount();
+
+    // pdf-lib can inspect the page tree even when opening requires a password.
+    // Ask the same reader as the preview to open encrypted files without one.
+    const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+    const task = pdfjs.getDocument({ data: new Uint8Array(pdfBytes) });
+    try {
+      return (await task.promise).numPages;
+    } finally {
+      await task.destroy();
+    }
   } catch {
     return null;
   }

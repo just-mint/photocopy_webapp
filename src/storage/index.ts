@@ -211,18 +211,19 @@ export class R2FileStorage implements FileStorage {
   }
 
   async deleteObjects(keys: string[]): Promise<void> {
-    if (keys.length === 0) {
-      return;
+    for (let offset = 0; offset < keys.length; offset += 1000) {
+      const batch = keys.slice(offset, offset + 1000);
+      const result = await this.client.send(
+        new DeleteObjectsCommand({
+          Bucket: this.bucket,
+          Delete: { Objects: batch.map((Key) => ({ Key })), Quiet: true },
+        }),
+      );
+      // Leave the purge pending. Retrying already deleted keys is safe.
+      if (result.Errors?.length) {
+        throw new Error(`R2 failed to delete ${result.Errors.length} objects`);
+      }
     }
-    await this.client.send(
-      new DeleteObjectsCommand({
-        Bucket: this.bucket,
-        Delete: {
-          Objects: keys.map((Key) => ({ Key })),
-          Quiet: true,
-        },
-      }),
-    );
   }
 }
 

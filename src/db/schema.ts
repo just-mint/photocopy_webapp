@@ -73,10 +73,20 @@ export const customerAccounts = pgTable(
   (table) => [uniqueIndex("customer_accounts_email_idx").on(table.email)],
 );
 
+export const uploadBatches = pgTable("upload_batches", {
+  batchHash: text("batch_hash").primaryKey(),
+  proofHash: text("proof_hash").notNull(),
+  storageKeys: text("storage_keys").array().notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  claimed: boolean("claimed").notNull().default(false),
+});
+
 export const orders = pgTable(
   "orders",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    uploadBatchHash: text("upload_batch_hash"),
+    submissionHash: text("submission_hash"),
     pickupCode: text("pickup_code").notNull(),
     businessDate: date("business_date", { mode: "string" }).notNull(),
     customerName: text("customer_name").notNull(),
@@ -108,6 +118,7 @@ export const orders = pgTable(
     filesPurgedAt: timestamp("files_purged_at", { withTimezone: true }),
   },
   (table) => [
+    uniqueIndex("orders_upload_batch_idx").on(table.uploadBatchHash),
     uniqueIndex("orders_business_date_pickup_code_idx").on(
       table.businessDate,
       table.pickupCode,

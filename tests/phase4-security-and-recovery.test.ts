@@ -265,8 +265,7 @@ describe("Customer OTP recovery & self-service security update", () => {
       );
       expect(wrong.ok).toBe(false);
 
-      // Valid OTP succeeds
-      const resetOk = await resetCustomerPasswordWithOtp(
+      const reset = () => resetCustomerPasswordWithOtp(
         db,
         {
           identifier: "minh.test@gmail.com",
@@ -275,7 +274,8 @@ describe("Customer OTP recovery & self-service security update", () => {
         },
         new Date(baseTime.getTime() + 120_000),
       );
-      expect(resetOk.ok).toBe(true);
+      const attempts = await Promise.all([reset(), reset()]);
+      expect(attempts.filter((attempt) => attempt.ok)).toHaveLength(1);
 
       // Old password fails, new password works
       const oldLogin = await authenticateCustomerAccount(db, {
@@ -316,7 +316,7 @@ describe("Customer OTP recovery & self-service security update", () => {
         db,
         {
           identifier: "0905556666",
-          otpCode: "000000",
+          otpCode: issued2.otpCode === "000000" ? "111111" : "000000",
           newPassword: "hacked999",
         },
         new Date(baseTime.getTime() + 10_000),

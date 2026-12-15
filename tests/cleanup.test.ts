@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { eq } from "drizzle-orm";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createInMemoryTestDb } from "@/db";
 import {
   bugReports,
@@ -52,7 +52,7 @@ describe("Weekend-safe cleanup (48h deposit expiry + 24h post-closure purge)", (
           .values({
             pickupCode: opts.code,
             businessDate: "2026-12-05",
-            customerName: "Guest",
+            customerName: "Minh",
             customerPhone: "0901234567",
             phoneLast4: "4567",
             accessTokenHash: `hash-${opts.code}`,
@@ -124,7 +124,26 @@ describe("Weekend-safe cleanup (48h deposit expiry + 24h post-closure purge)", (
         closedAt: hoursAgo(25),
       });
 
+      const paid = await seedOrder({
+        code: "#A07", status: "awaiting_deposit", createdAt: hoursAgo(49), closedAt: null,
+      });
+      await db.update(orders).set({ depositPaid: true }).where(eq(orders.id, paid.id));
+      const failed = await seedOrder({
+        code: "#A08", status: "cancelled", createdAt: hoursAgo(48), closedAt: hoursAgo(25),
+      });
+      const remove = storage.deleteObjects.bind(storage);
+      const deletion = vi.spyOn(storage, "deleteObjects").mockImplementation(async (keys) => {
+        if (keys.includes(failed.origKey)) throw new Error("storage unavailable");
+        await remove(keys);
+      });
       const res = await runCleanup({ db, storage }, now);
+      expect(res.failedPurgeGroups).toBe(1);
+      const [paidRow] = await db.select().from(orders).where(eq(orders.id, paid.id));
+      expect(paidRow.status).toBe("awaiting_deposit");
+      const [pending] = await db.select().from(orders).where(eq(orders.id, failed.id));
+      expect(pending.filesPurgedAt).toBeNull();
+      deletion.mockRestore();
+      expect((await runCleanup({ db, storage }, now)).purgedOrders).toBe(1);
       expect(res.expiredDepositOrders).toBe(1);
       expect(res.purgedOrders).toBe(2);
       expect(res.deletedFilesCount).toBe(4);

@@ -109,6 +109,29 @@ describe("Counter operations, Owner settings, Daily reports & ZIP", () => {
       expect(report.vietqrTotalVnd).toBe(58000);
       expect(report.cashTotalVnd).toBe(12000);
       expect(report.grandTotalVnd).toBe(70000);
+
+      // A pre-order placed yesterday still belongs in today's closed tab.
+      const yesterday = getBusinessDateVietnam(new Date(Date.now() - 86_400_000));
+      await db.update(orders).set({ businessDate: yesterday }).where(eq(orders.id, order1.id));
+      await db.update(orders).set({
+        closedAt: new Date(`${yesterday}T23:59:59+07:00`),
+      }).where(eq(orders.id, order2.id));
+      const closed = (await getCounterQueue(db)).closedTodayOrders;
+      expect(closed.map((row) => row.id)).toEqual([order1.id]);
+      expect((await getDailyReport(db, today)).grandTotalVnd).toBe(58000);
+      expect((await getDailyReport(db, yesterday)).grandTotalVnd).toBe(12000);
+
+      const [queued] = await db.insert(orders).values({
+        pickupCode: "#A03", businessDate: today, status: "queued",
+        customerName: "Lan", customerPhone: "0912345678", phoneLast4: "5678",
+        accessTokenHash: "hash3", estimatedPriceVnd: 12000,
+      }).returning();
+      const competing = await Promise.all([
+        applyOperatorOrderAction(db, queued.id, { action: "start_printing" }),
+        applyOperatorOrderAction(db, queued.id, { action: "start_printing" }),
+      ]);
+      expect(competing.filter((result) => result.ok)).toHaveLength(1);
+      expect(competing.find((result) => !result.ok)).toMatchObject({ statusCode: 409 });
     } finally {
       await client.close();
     }

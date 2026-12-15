@@ -206,6 +206,7 @@ export function OrderUploadForm({
 }: OrderUploadFormProps) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
+  const pendingOrder = useRef<{ signature: string; body: string } | null>(null);
   const generalInputRef = useRef<HTMLInputElement>(null);
   const imageBundleInputRef = useRef<HTMLInputElement>(null);
   const preflightAbortMapRef = useRef<Map<string, AbortController>>(new Map());
@@ -774,6 +775,64 @@ export function OrderUploadForm({
 
   const hasRangeErrors = jobValidations.some((v) => v.rangeError !== null);
 
+  async function uploadOrderFiles(flatFiles: Array<{ file: File }>) {
+    const totalBytes = flatFiles.reduce((sum, item) => sum + item.file.size, 0);
+
+    const presignRes = await fetch("/api/uploads/presign", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        files: flatFiles.map((item) => ({
+          filename: item.file.name,
+          sizeBytes: item.file.size,
+        })),
+      }),
+    });
+    const presignData = (await presignRes.json().catch(() => ({}))) as {
+      error?: string;
+      uploadProof?: string;
+      targets?: Array<{
+        key: string;
+        uploadUrl: string;
+        contentType: string;
+      }>;
+    };
+    if (!presignRes.ok || !presignData.targets || !presignData.uploadProof) {
+      throw new Error(presignData.error ?? "Không thể chuẩn bị tải tệp lên.");
+    }
+
+    const uploadedBytesPerFile = new Array<number>(flatFiles.length).fill(0);
+    const targets = presignData.targets;
+
+    let cursor = 0;
+    async function worker() {
+      while (cursor < flatFiles.length) {
+        const i = cursor++;
+        const item = flatFiles[i];
+        const target = targets[i];
+        await uploadWithProgress(
+          target.uploadUrl,
+          item.file,
+          target.contentType,
+          (loaded) => {
+            uploadedBytesPerFile[i] = loaded;
+            const sumLoaded = uploadedBytesPerFile.reduce((a, b) => a + b, 0);
+            setUploadProgressPct(
+              totalBytes > 0
+                ? Math.min(99, Math.round((sumLoaded / totalBytes) * 100))
+                : 99,
+            );
+          },
+        );
+      }
+    }
+
+    await Promise.all([worker(), worker(), worker()]);
+    setUploadProgressPct(100);
+
+    return { targets, uploadProof: presignData.uploadProof };
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting) return;
@@ -805,98 +864,57 @@ export function OrderUploadForm({
       const flatFiles = jobs.flatMap((job, jobIndex) =>
         job.files.map((file) => ({ jobIndex, file })),
       );
-      const totalBytes = flatFiles.reduce((sum, item) => sum + item.file.size, 0);
-
-      const presignRes = await fetch("/api/uploads/presign", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          files: flatFiles.map((item) => ({
-            filename: item.file.name,
-            sizeBytes: item.file.size,
-          })),
-        }),
-      });
-      const presignData = (await presignRes.json().catch(() => ({}))) as {
-        error?: string;
-        targets?: Array<{
-          key: string;
-          uploadUrl: string;
-          contentType: string;
-        }>;
+      const details = {
+        customerName: customerName.trim(),
+        customerPhone: normalizedPhone,
+        orderChannel,
       };
-      if (!presignRes.ok || !presignData.targets) {
-        throw new Error(presignData.error ?? "Không thể chuẩn bị tải tệp lên.");
-      }
-
-      const uploadedBytesPerFile = new Array<number>(flatFiles.length).fill(0);
-      const targets = presignData.targets;
-
-      let cursor = 0;
-      async function worker() {
-        while (cursor < flatFiles.length) {
-          const i = cursor++;
-          const item = flatFiles[i];
-          const target = targets[i];
-          await uploadWithProgress(
-            target.uploadUrl,
-            item.file,
-            target.contentType,
-            (loaded) => {
-              uploadedBytesPerFile[i] = loaded;
-              const sumLoaded = uploadedBytesPerFile.reduce((a, b) => a + b, 0);
-              setUploadProgressPct(
-                totalBytes > 0
-                  ? Math.min(99, Math.round((sumLoaded / totalBytes) * 100))
-                  : 99,
-              );
-            },
-          );
-        }
-      }
-
-      await Promise.all([worker(), worker(), worker()]);
-      setUploadProgressPct(100);
-
-      let targetOffset = 0;
-      const orderJobsPayload = jobs.map((job, idx) => {
-        const count = job.files.length;
-        const jobTargets = targets.slice(targetOffset, targetOffset + count);
-        targetOffset += count;
-        return {
-          jobKind: job.jobKind,
-          storageKeys: jobTargets.map((t) => t.key),
-          originalFilenames: job.files.map((f) => f.name),
-          totalSizeBytes: job.files.reduce((s, f) => s + f.size, 0),
-          detectedPages: jobValidations[idx].effectivePages,
-          copies: job.copies,
-          colorMode: job.colorMode,
-          sides: job.sides,
-          paperSize: job.paperSize,
-          coverType: job.coverType,
-          pageRange: job.pageRange.trim() || "all",
-          pagesPerSide: job.pagesPerSide,
-          finishing: job.finishing,
-          bindingGutter: job.bindingGutter,
-          customerNote: job.customerNote.trim() || null,
+      const specs = jobs.map((job) => ({
+        jobKind: job.jobKind,
+        originalFilenames: job.files.map((f) => f.name),
+        totalSizeBytes: job.files.reduce((s, f) => s + f.size, 0),
+        copies: job.copies,
+        colorMode: job.colorMode,
+        sides: job.sides,
+        paperSize: job.paperSize,
+        coverType: job.coverType,
+        pageRange: job.pageRange.trim() || "all",
+        pagesPerSide: job.pagesPerSide,
+        finishing: job.finishing,
+        bindingGutter: job.bindingGutter,
+        customerNote: job.customerNote.trim() || null,
+      }));
+      // Keep the exact submitted payload across network errors, even when
+      // background page detection finishes between attempts.
+      const signature = JSON.stringify([details, specs, jobs.map((job) => [job.localId, job.manualPages])]);
+      if (pendingOrder.current?.signature !== signature) {
+        const { targets, uploadProof } = await uploadOrderFiles(flatFiles);
+        let offset = 0;
+        const orderJobs = specs.map((spec, index) => {
+          const count = jobs[index].files.length;
+          const storageKeys = targets.slice(offset, offset + count).map((target) => target.key);
+          offset += count;
+          return { ...spec, storageKeys, detectedPages: jobValidations[index].effectivePages };
+        });
+        pendingOrder.current = {
+          signature,
+          body: JSON.stringify({ ...details, jobs: orderJobs, uploadProof }),
         };
-      });
+      }
 
       const orderRes = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          customerName: customerName.trim(),
-          customerPhone: normalizedPhone,
-          orderChannel,
-          jobs: orderJobsPayload,
-        }),
+        body: pendingOrder.current.body,
       });
       const orderData = (await orderRes.json().catch(() => ({}))) as {
         error?: string;
         orderId?: string;
       };
       if (!orderRes.ok || !orderData.orderId) {
+        if (orderRes.status === 410) {
+          pendingOrder.current = null;
+        }
         throw new Error(orderData.error ?? "Không thể gửi đơn in.");
       }
 

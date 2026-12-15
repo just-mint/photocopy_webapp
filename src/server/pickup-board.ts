@@ -65,6 +65,7 @@ export async function getPickupBoardData(
         customerName: orders.customerName,
         customerPhone: orders.customerPhone,
         accessTokenHash: orders.accessTokenHash,
+        customerAccountId: orders.customerAccountId,
         status: orders.status,
         createdAt: orders.createdAt,
       })
@@ -78,7 +79,7 @@ export async function getPickupBoardData(
 
   for (const row of activeRows) {
     const isOwnOrder = cookieStore
-      ? await canReadOrder(cookieStore, row.id, row.accessTokenHash)
+      ? await canReadOrder(cookieStore, row.id, row.accessTokenHash, row.customerAccountId)
       : false;
 
     const item: PublicBoardItem = {

@@ -1,10 +1,11 @@
 import crypto from "node:crypto";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, gt, sql } from "drizzle-orm";
 import QRCode from "qrcode";
 import { z } from "zod";
-import { generateOrderAccessToken } from "@/auth/order-access";
+import { batchCredentials, hashBatchKeys, OrderInputError } from "./upload-batch";
+import { generateOrderAccessToken, hashOrderAccessToken } from "@/auth/order-access";
 import type { AppDatabase } from "@/db/bootstrap";
-import { orders, pricingRules, printJobs, shopSettings } from "@/db/schema";
+import { orders, pricingRules, printJobs, shopSettings, uploadBatches } from "@/db/schema";
 import {
   MAX_FILES_PER_IMAGE_JOB,
   MAX_FILE_SIZE_BYTES,
@@ -108,12 +109,13 @@ function isSafeUploadKey(key: string): boolean {
   return key.startsWith("uploads/") && !key.includes("..");
 }
 
-function isUniqueConstraintError(error: unknown): boolean {
-  if (!error || typeof error !== "object") {
-    return false;
+function isPickupCodeCollision(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const dbError = error as { code?: string; constraint?: string; cause?: unknown };
+  if (dbError.code === "23505") {
+    return dbError.constraint === "orders_business_date_pickup_code_idx";
   }
-  const code = (error as { code?: string }).code;
-  return code === "23505";
+  return dbError.cause ? isPickupCodeCollision(dbError.cause) : false;
 }
 
 function extractMaxSequenceForDay(
@@ -141,8 +143,69 @@ export interface CreatedOrderResult {
   quote: OrderQuote;
 }
 
+const proofMessage = "Phiên tải tệp không hợp lệ hoặc đã hết hạn. Vui lòng tải lại tệp.";
+const submissionSchema = createOrderInputSchema.extend({
+  uploadProof: z.string({ required_error: proofMessage, invalid_type_error: proofMessage })
+    .regex(/^[a-f0-9]{64}$/, proofMessage),
+});
+
+type OrderDeps = { db: AppDatabase; storage: FileStorage };
+
+export async function submitUploadedOrder(
+  deps: OrderDeps,
+  body: unknown,
+  customerAccountId: string | null,
+  beforeCreate?: (phone: string) => Promise<void>,
+) {
+  const { uploadProof, ...input } = submissionSchema.parse(body);
+  const keys = input.jobs.flatMap((job) => job.storageKeys);
+  const batchHash = hashBatchKeys(keys);
+  const { proofHash, rawToken } = batchCredentials(uploadProof, customerAccountId);
+  const [batch] = await deps.db.select().from(uploadBatches).where(and(
+    eq(uploadBatches.batchHash, batchHash),
+    eq(uploadBatches.proofHash, proofHash),
+    gt(uploadBatches.expiresAt, sql`clock_timestamp()`),
+  ));
+  if (!batch) throw new OrderInputError(proofMessage, 410);
+
+  const submissionHash = crypto.createHash("sha256")
+    .update(JSON.stringify(input))
+    .digest("hex");
+
+  async function findPrevious() {
+    const [order] = await deps.db.select().from(orders)
+      .where(eq(orders.uploadBatchHash, batchHash));
+    if (!order) return null;
+    if (order.submissionHash !== submissionHash ||
+        order.customerAccountId !== customerAccountId ||
+        order.accessTokenHash !== hashOrderAccessToken(rawToken)) {
+      throw new OrderInputError("Các tệp này đã được dùng cho đơn khác.", 409);
+    }
+    return { order, rawAccessToken: rawToken, printJobs: [], replay: true };
+  }
+
+  if (batch.claimed) {
+    const previous = await findPrevious();
+    if (previous) return previous;
+    throw new OrderInputError(proofMessage, 410);
+  }
+
+  try {
+    await beforeCreate?.(input.customerPhone);
+    const created = await persistOrder(deps, input, {
+      customerAccountId, batchHash, submissionHash, rawToken, proofHash,
+    });
+    return { ...created, replay: false };
+  } catch (error) {
+    const winner = await findPrevious();
+    if (winner) return winner;
+    throw error;
+  }
+}
+
+// Trusted callers that prepare files directly still use the unique batch index.
 export async function createOrder(
-  deps: { db: AppDatabase; storage: FileStorage },
+  deps: OrderDeps,
   rawInput: unknown,
   options?: {
     customerAccountId?: string | null;
@@ -150,6 +213,26 @@ export async function createOrder(
   },
 ): Promise<CreatedOrderResult> {
   const input = createOrderInputSchema.parse(rawInput);
+  return persistOrder(deps, input, {
+    ...options,
+    batchHash: hashBatchKeys(input.jobs.flatMap((job) => job.storageKeys)),
+    submissionHash: crypto.createHash("sha256").update(JSON.stringify(input)).digest("hex"),
+    rawToken: generateOrderAccessToken().rawToken,
+  });
+}
+
+async function persistOrder(
+  deps: OrderDeps,
+  input: CreateOrderInput,
+  options: {
+    customerAccountId?: string | null;
+    converterOptions?: ConvertOfficeOptions;
+    batchHash: string;
+    submissionHash: string;
+    rawToken: string;
+    proofHash?: string;
+  },
+): Promise<CreatedOrderResult> {
   const businessDate = getBusinessDateVietnam();
   const dayLetter = getDayLetter(businessDate);
   const createdBundledKeys: string[] = [];
@@ -164,18 +247,18 @@ export async function createOrder(
 
     for (const job of input.jobs) {
       if (job.storageKeys.length !== job.originalFilenames.length) {
-        throw new Error("Số lượng tệp và khóa lưu trữ không khớp.");
+        throw new OrderInputError("Số lượng tệp và khóa lưu trữ không khớp.");
       }
 
       for (let i = 0; i < job.storageKeys.length; i++) {
         const key = job.storageKeys[i];
         const filename = job.originalFilenames[i];
         if (!isSafeUploadKey(key)) {
-          throw new Error(`Khóa lưu trữ không hợp lệ: "${key}".`);
+          throw new OrderInputError(`Khóa lưu trữ không hợp lệ: "${key}".`);
         }
         const classified = classifyFile(filename);
         if (!classified.allowed || classified.jobKind !== job.jobKind) {
-          throw new Error(
+          throw new OrderInputError(
             `Tệp "${filename}" không phù hợp với loại mục in "${job.jobKind}".`,
           );
         }
@@ -183,12 +266,15 @@ export async function createOrder(
 
       if (job.jobKind === "pdf") {
         if (job.storageKeys.length !== 1) {
-          throw new Error("Mỗi mục in PDF chỉ chứa 1 tệp PDF.");
+          throw new OrderInputError("Mỗi mục in PDF chỉ chứa 1 tệp PDF.");
         }
         const pdfKey = job.storageKeys[0];
         const pdfBytes = await deps.storage.getObject(pdfKey);
         const counted = await countPdfPages(pdfBytes);
-        const authoritativePages = counted ?? job.detectedPages ?? null;
+        if (!counted) {
+          throw new OrderInputError("Không đọc được PDF. Vui lòng gửi tệp hợp lệ, mở được mà không cần mật khẩu.");
+        }
+        const authoritativePages = counted;
 
         let r2PrintPdfKey = pdfKey;
         if (job.bindingGutter) {
@@ -278,7 +364,7 @@ export async function createOrder(
         });
       } else {
         if (job.storageKeys.length !== 1) {
-          throw new Error(
+          throw new OrderInputError(
             "Mỗi mục in Word/PowerPoint/Excel chỉ chứa 1 tệp.",
           );
         }
@@ -383,7 +469,8 @@ export async function createOrder(
       { roundingUnitVnd, depositThresholdVnd },
     );
 
-    const { rawToken, tokenHash } = generateOrderAccessToken();
+    const rawToken = options.rawToken;
+    const tokenHash = hashOrderAccessToken(rawToken);
     const requiresDeposit =
       input.orderChannel === "remote" && quote.requiresDeposit;
     const effectiveQuote: OrderQuote = {
@@ -398,6 +485,19 @@ export async function createOrder(
     for (let attempt = 0; attempt < 5; attempt++) {
       try {
         const result = await deps.db.transaction(async (tx) => {
+          if (options.proofHash) {
+            const [claimed] = await tx.update(uploadBatches)
+              .set({ claimed: true })
+              .where(and(
+                eq(uploadBatches.batchHash, options.batchHash),
+                eq(uploadBatches.proofHash, options.proofHash),
+                eq(uploadBatches.claimed, false),
+                gt(uploadBatches.expiresAt, sql`clock_timestamp()`),
+              ))
+              .returning({ hash: uploadBatches.batchHash });
+            if (!claimed) throw new OrderInputError(proofMessage, 410);
+          }
+
           const existingForDay = await tx
             .select({ pickupCode: orders.pickupCode })
             .from(orders)
@@ -419,6 +519,8 @@ export async function createOrder(
               customerPhone: input.customerPhone,
               phoneLast4,
               accessTokenHash: tokenHash,
+              uploadBatchHash: options.batchHash,
+              submissionHash: options.submissionHash,
               orderChannel: input.orderChannel,
               customerAccountId: options?.customerAccountId ?? null,
               status: initialStatus,
@@ -467,7 +569,7 @@ export async function createOrder(
           quote: effectiveQuote,
         };
       } catch (err) {
-        if (isUniqueConstraintError(err) && attempt < 4) {
+        if (isPickupCodeCollision(err) && attempt < 4) {
           continue;
         }
         throw err;
@@ -512,9 +614,15 @@ export async function cancelOrderByCustomer(
       status: "cancelled",
       closedAt: new Date(),
     })
-    .where(eq(orders.id, orderId))
+    .where(and(eq(orders.id, orderId), eq(orders.status, existing.status)))
     .returning();
 
+  if (!updated) {
+    const [current] = await deps.db.select({ status: orders.status })
+      .from(orders).where(eq(orders.id, orderId));
+    if (!current) return { ok: false, reason: "not_found" };
+    return { ok: false, reason: "already_started", status: current.status };
+  }
   return { ok: true, order: updated };
 }
 

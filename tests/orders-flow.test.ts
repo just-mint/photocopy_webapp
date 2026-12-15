@@ -7,13 +7,15 @@ import { PDFDocument } from "pdf-lib";
 import sharp from "sharp";
 import { afterEach, describe, expect, it } from "vitest";
 import { createInMemoryTestDb } from "@/db";
-import { orders } from "@/db/schema";
+import { orders, uploadBatches } from "@/db/schema";
 import { resolveJobFileKey } from "@/server/counter";
 import {
   cancelOrderByCustomer,
   createOrder,
   getAuthorizedOrderDetails,
+  submitUploadedOrder,
 } from "@/server/orders";
+import { issueUploadBatch } from "@/server/upload-batch";
 import { countPdfPages } from "@/server/pdf-bundler";
 import { LocalFileStorage } from "@/storage";
 
@@ -90,6 +92,55 @@ describe("Order creation, bundling & cancellation lifecycle", () => {
       tempDirs.map((dir) => fs.rm(dir, { recursive: true, force: true })),
     );
     tempDirs.length = 0;
+  });
+
+  it("rejects unreadable PDFs and binds a retry to one uploaded batch", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "photocopy-retry-"));
+    tempDirs.push(dir);
+    const storage = new LocalFileStorage(dir);
+    const { db, client } = await createInMemoryTestDb();
+    try {
+      const key = "uploads/retry.pdf";
+      const pdf = await makePdfBytes(2);
+      const body = {
+        customerName: "Minh",
+        customerPhone: "0901234567",
+        orderChannel: "direct",
+        uploadProof: await issueUploadBatch(db, [key], null),
+        jobs: [{
+          jobKind: "pdf",
+          storageKeys: [key],
+          originalFilenames: ["retry.pdf"],
+          totalSizeBytes: pdf.byteLength,
+          detectedPages: 5,
+        }],
+      };
+      const deps = { db, storage };
+      await storage.putObject(key, new Uint8Array([1, 2, 3]));
+      await expect(submitUploadedOrder(deps, body, null)).rejects.toThrow("PDF");
+      await storage.putObject(key, pdf);
+      await expect(submitUploadedOrder(deps, body, "another-account")).rejects.toThrow("Phiên");
+      await expect(submitUploadedOrder(deps, {
+        ...body, jobs: [{ ...body.jobs[0], storageKeys: ["uploads/other.pdf"] }],
+      }, null)).rejects.toThrow("Phiên");
+      let quotaUses = 0;
+      const consume = async () => { quotaUses++; };
+      const first = await submitUploadedOrder(deps, body, null, consume);
+      const retry = await submitUploadedOrder(deps, body, null, consume);
+      expect(quotaUses).toBe(1);
+      expect(first.replay).toBe(false);
+      expect(retry.replay).toBe(true);
+      expect(retry.order.id).toBe(first.order.id);
+      expect(retry.rawAccessToken).toBe(first.rawAccessToken);
+      await expect(submitUploadedOrder(deps, {
+        ...body, customerName: "Lan",
+      }, null)).rejects.toThrow("đơn khác");
+      expect(await db.select().from(orders)).toHaveLength(1);
+      await db.update(uploadBatches).set({ expiresAt: new Date(0) });
+      await expect(submitUploadedOrder(deps, body, null)).rejects.toThrow("hết hạn");
+    } finally {
+      await client.close();
+    }
   });
 
   it("creates orders with authoritative page counts, bundles images, assigns sequential codes, and enforces cancel lock", async () => {
