@@ -23,6 +23,11 @@ export function getBusinessDateVietnam(now: Date = new Date()): string {
   return new Date(now.getTime() + VIETNAM_OFFSET_MS).toISOString().slice(0, 10);
 }
 
+export function vietnamDayBounds(date = getBusinessDateVietnam()) {
+  const start = new Date(Date.parse(date + "T00:00:00Z") - VIETNAM_OFFSET_MS);
+  return { start, end: new Date(start.getTime() + DAY_MS) };
+}
+
 /**
  * Deterministically maps a YYYY-MM-DD business date to a letter in the
  * 12-letter unambiguous alphabet so consecutive days never share a prefix.

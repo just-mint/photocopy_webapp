@@ -7,7 +7,7 @@ import {
   appendCustomerOrderCookie,
 } from "@/auth/order-access";
 import { getReadyDb } from "@/db";
-import { normalizeVietnamPhone } from "@/domain/files";
+import { OrderInputError } from "@/server/upload-batch";
 import { ZodError } from "zod";
 import { getCurrentCustomerAccount } from "@/server/customer-auth";
 import { submitUploadedOrder } from "@/server/orders";
@@ -16,6 +16,12 @@ import { getFileStorage } from "@/storage";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
+
+class OrderQuotaError extends Error {
+  constructor(readonly seconds: number) {
+    super("Bạn gửi quá nhiều đơn liên tiếp. Vui lòng thử lại sau ít phút.");
+  }
+}
 
 export async function POST(request: NextRequest) {
   let body: unknown;
@@ -32,56 +38,6 @@ export async function POST(request: NextRequest) {
     const { db } = await getReadyDb();
     const { storage } = getFileStorage();
     const ip = getClientIp(request);
-
-    const ipRateCheck = await consumeDbRateLimit(
-      db,
-      `order-ip:${ip}`,
-      30,
-      15 * 60 * 1000,
-    );
-    if (!ipRateCheck.allowed) {
-      return NextResponse.json(
-        {
-          error:
-            "Mạng hiện tại gửi quá nhiều đơn liên tiếp (tối đa 30 đơn / 15 phút). Vui lòng thử lại sau.",
-        },
-        {
-          status: 429,
-          headers: { "Retry-After": String(ipRateCheck.retryAfterSeconds) },
-        },
-      );
-    }
-
-    const rawPhone =
-      body &&
-      typeof body === "object" &&
-      "customerPhone" in body &&
-      typeof (body as { customerPhone?: unknown }).customerPhone === "string"
-        ? (body as { customerPhone: string }).customerPhone
-        : null;
-    const normalizedPhone = rawPhone ? normalizeVietnamPhone(rawPhone) : null;
-    if (normalizedPhone) {
-      const phoneRateCheck = await consumeDbRateLimit(
-        db,
-        `order-phone:${normalizedPhone}`,
-        5,
-        10 * 60 * 1000,
-      );
-      if (!phoneRateCheck.allowed) {
-        return NextResponse.json(
-          {
-            error:
-              "Số điện thoại này đã gửi tối đa 5 đơn trong 10 phút. Vui lòng đợi ít phút hoặc báo nhân viên tại quầy.",
-          },
-          {
-            status: 429,
-            headers: {
-              "Retry-After": String(phoneRateCheck.retryAfterSeconds),
-            },
-          },
-        );
-      }
-    }
 
     const customerAccount = await getCurrentCustomerAccount(db, request.cookies);
 
@@ -102,6 +58,12 @@ export async function POST(request: NextRequest) {
 
     const created = await submitUploadedOrder(
       { db, storage }, body, customerAccount?.id ?? null,
+      async (phone) => {
+        const network = await consumeDbRateLimit(db, `order-ip:${ip}`, 30, 15 * 60_000);
+        if (!network.allowed) throw new OrderQuotaError(network.retryAfterSeconds);
+        const customer = await consumeDbRateLimit(db, `order-phone:${phone}`, 5, 10 * 60_000);
+        if (!customer.allowed) throw new OrderQuotaError(customer.retryAfterSeconds);
+      },
     );
 
     if (!created.replay) await notifyCounterNewOrder(db, created);
@@ -136,14 +98,25 @@ export async function POST(request: NextRequest) {
 
     return response;
   } catch (err) {
-    if (err instanceof ZodError) {
-      return NextResponse.json(
-        { error: err.issues[0]?.message ?? "Dữ liệu đơn hàng chưa hợp lệ." },
-        { status: 400 },
-      );
+    if (err instanceof OrderQuotaError) {
+      return NextResponse.json({ error: err.message }, {
+        status: 429,
+        headers: { "Retry-After": String(err.seconds) },
+      });
     }
-    const message =
-      err instanceof Error ? err.message : "Không thể tạo đơn hàng.";
-    return NextResponse.json({ error: message }, { status: 400 });
+    if (err instanceof OrderInputError) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
+    if (err instanceof ZodError) {
+      const issue = err.issues[0];
+      const error = issue?.path[0] === "uploadProof" || issue?.code === "custom"
+        ? issue.message
+        : "Dữ liệu đơn hàng chưa hợp lệ. Vui lòng kiểm tra lại.";
+      return NextResponse.json({ error }, { status: 400 });
+    }
+    return NextResponse.json(
+      { error: "Máy chủ tạm thời gặp lỗi. Vui lòng gửi lại đơn sau ít phút." },
+      { status: 503 },
+    );
   }
 }

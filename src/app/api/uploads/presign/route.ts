@@ -14,7 +14,7 @@ import {
 import { getBusinessDateVietnam } from "@/domain/pickup-code";
 import { getFileStorage } from "@/storage";
 import { getCurrentCustomerAccount } from "@/server/customer-auth";
-import { signUploadBatch } from "@/server/upload-batch";
+import { issueUploadBatch } from "@/server/upload-batch";
 
 const presignSchema = z.object({
   files: z
@@ -112,7 +112,8 @@ export async function POST(request: NextRequest) {
   }
 
   const customer = await getCurrentCustomerAccount(db, request.cookies);
-  const uploadProof = signUploadBatch(
+  const uploadProof = await issueUploadBatch(
+    db,
     targets.map((target) => target.key),
     customer?.id ?? null,
   );

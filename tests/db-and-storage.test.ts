@@ -2,12 +2,30 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { eq } from "drizzle-orm";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { verifyPin } from "@/auth/pin";
 import { createInMemoryTestDb } from "@/db";
 import { ensureDatabaseReady } from "@/db/bootstrap";
 import { orders, pricingRules, printJobs, shopSettings } from "@/db/schema";
-import { LocalFileStorage } from "@/storage";
+import { S3Client, type DeleteObjectsCommand } from "@aws-sdk/client-s3";
+import { LocalFileStorage, R2FileStorage } from "@/storage";
+
+it("splits 1,001 R2 deletes and reports individual object failures", async () => {
+  const client: { send(command: DeleteObjectsCommand): Promise<unknown> } = S3Client.prototype;
+  const send = vi.spyOn(client, "send").mockResolvedValue({});
+  try {
+    const storage = new R2FileStorage("test", "test", "test", "test");
+    await storage.deleteObjects(Array.from({ length: 1001 }, (_, i) => String(i)));
+    const sizes = send.mock.calls.map(([command]) =>
+      command.input.Delete?.Objects?.length,
+    );
+    expect(sizes).toEqual([1000, 1]);
+    send.mockResolvedValueOnce({ Errors: [{ Key: "file" }] });
+    await expect(storage.deleteObjects(["file"])).rejects.toThrow("R2");
+  } finally {
+    send.mockRestore();
+  }
+});
 
 describe("Database bootstrap & schema", () => {
   it("creates tables idempotently, seeds settings/pricing, and enforces unique pickup codes per day", async () => {

@@ -4,7 +4,10 @@ import {
   generateOrderAccessToken,
 } from "@/auth/order-access";
 import { createInMemoryTestDb } from "@/db";
-import { orders, printJobs } from "@/db/schema";
+import { eq } from "drizzle-orm";
+import { signCustomerSessionToken, CUSTOMER_SESSION_COOKIE_NAME } from "@/auth/customer-session";
+import { getSessionSecret } from "@/auth/token-edge";
+import { customerAccounts, orders, printJobs } from "@/db/schema";
 import type { OrderStatus } from "@/domain/types";
 import type { CookieReader } from "@/server/order-auth";
 import {
@@ -152,6 +155,18 @@ describe("Pickup Board queries & privacy masking", () => {
       expect(ownBoard.inProgress[0].isOwnOrder).toBe(true);
       expect(ownBoard.inProgress[1].isOwnOrder).toBe(false);
       expect(ownBoard.inProgress[2].isOwnOrder).toBe(false);
+
+      const [customer] = await db.insert(customerAccounts).values({
+        displayName: "Minh", phone: "0901234567", passwordHash: "unused",
+      }).returning();
+      await db.update(orders).set({ customerAccountId: customer.id })
+        .where(eq(orders.id, insertedIds[0]));
+      const otherDevice = makeCookieReader({
+        [CUSTOMER_SESSION_COOKIE_NAME]: await signCustomerSessionToken(customer.id, getSessionSecret()),
+      });
+      const board = await getPickupBoardData(db, otherDevice);
+      expect(board.inProgress.map((item) => item.isOwnOrder)).toEqual([true, false, false]);
+      expect(JSON.stringify(board)).not.toContain(customer.id);
 
       // Recent authorized orders ignores forged token, includes valid closed/active own orders
       const recent = await getRecentAuthorizedOrders(

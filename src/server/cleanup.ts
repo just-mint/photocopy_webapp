@@ -7,6 +7,7 @@ import {
   printJobs,
   rateLimitBuckets,
   supportMessages,
+  uploadBatches,
 } from "@/db/schema";
 import type { FileStorage } from "@/storage";
 
@@ -19,6 +20,7 @@ export interface CleanupResult {
   purgedOrders: number;
   deletedFilesCount: number;
   purgedSupportAttachmentsCount?: number;
+  failedPurgeGroups?: number;
   ranAt: string;
 }
 
@@ -63,37 +65,59 @@ export async function runCleanup(
     );
 
   let deletedFilesCount = 0;
+  let purgedOrders = 0;
+  let failedPurgeGroups = 0;
+
+  // Use the bulk path normally. On storage failure isolate each record so
+  // unrelated orders and later cleanup steps can still finish.
+  async function purgeGroups(groups: Map<string, string[]>) {
+    const allKeys = [...new Set([...groups.values()].flat())];
+    try {
+      if (allKeys.length) await deps.storage.deleteObjects(allKeys);
+      return { ids: [...groups.keys()], count: allKeys.length };
+    } catch {
+      const ids: string[] = [];
+      let count = 0;
+      for (const [id, keys] of groups) {
+        try {
+          if (keys.length) await deps.storage.deleteObjects(keys);
+          ids.push(id);
+          count += keys.length;
+        } catch {
+          failedPurgeGroups++;
+        }
+      }
+      return { ids, count };
+    }
+  }
 
   if (purgeCandidates.length > 0) {
     const candidateIds = purgeCandidates.map((o) => o.id);
     const jobs = await deps.db
       .select({
+        orderId: printJobs.orderId,
         r2OriginalKeys: printJobs.r2OriginalKeys,
         r2PrintPdfKey: printJobs.r2PrintPdfKey,
       })
       .from(printJobs)
       .where(inArray(printJobs.orderId, candidateIds));
 
-    const keySet = new Set<string>();
+    const byOrder = new Map<string, string[]>(candidateIds.map((id) => [id, []]));
     for (const job of jobs) {
-      for (const k of job.r2OriginalKeys) {
-        if (k) keySet.add(k);
-      }
-      if (job.r2PrintPdfKey) {
-        keySet.add(job.r2PrintPdfKey);
-      }
+      const keys = byOrder.get(job.orderId)!;
+      keys.push(...job.r2OriginalKeys);
+      if (job.r2PrintPdfKey) keys.push(job.r2PrintPdfKey);
     }
-
-    const keysToDelete = Array.from(keySet);
-    if (keysToDelete.length > 0) {
-      await deps.storage.deleteObjects(keysToDelete);
-      deletedFilesCount = keysToDelete.length;
+    for (const [id, keys] of byOrder) {
+      byOrder.set(id, [...new Set(keys.filter(Boolean))]);
     }
-
-    await deps.db
-      .update(orders)
-      .set({ filesPurgedAt: now })
-      .where(inArray(orders.id, candidateIds));
+    const purged = await purgeGroups(byOrder);
+    deletedFilesCount = purged.count;
+    purgedOrders = purged.ids.length;
+    if (purged.ids.length) {
+      await deps.db.update(orders).set({ filesPurgedAt: now })
+        .where(inArray(orders.id, purged.ids));
+    }
   }
 
   // 3. Purge support chat & bug report image attachments older than 14 days
@@ -127,47 +151,16 @@ export async function runCleanup(
       ),
   ]);
 
-  const supportKeySet = new Set<string>();
-  for (const row of oldChatMsgs) {
-    for (const k of row.attachmentKeys) {
-      if (k) supportKeySet.add(k);
-    }
+  const chats = await purgeGroups(new Map(oldChatMsgs.map((row) => [row.id, row.attachmentKeys])));
+  const bugs = await purgeGroups(new Map(oldBugs.map((row) => [row.id, row.attachmentKeys])));
+  if (chats.ids.length) {
+    await deps.db.update(supportMessages).set({ attachmentsPurgedAt: now })
+      .where(inArray(supportMessages.id, chats.ids));
   }
-  for (const row of oldBugs) {
-    for (const k of row.attachmentKeys) {
-      if (k) supportKeySet.add(k);
-    }
+  if (bugs.ids.length) {
+    await deps.db.update(bugReports).set({ attachmentsPurgedAt: now })
+      .where(inArray(bugReports.id, bugs.ids));
   }
-
-  const supportKeysToDelete = Array.from(supportKeySet);
-  if (supportKeysToDelete.length > 0) {
-    await deps.storage.deleteObjects(supportKeysToDelete);
-  }
-
-  await Promise.all([
-    oldChatMsgs.length > 0
-      ? deps.db
-          .update(supportMessages)
-          .set({ attachmentsPurgedAt: now })
-          .where(
-            inArray(
-              supportMessages.id,
-              oldChatMsgs.map((r) => r.id),
-            ),
-          )
-      : Promise.resolve(),
-    oldBugs.length > 0
-      ? deps.db
-          .update(bugReports)
-          .set({ attachmentsPurgedAt: now })
-          .where(
-            inArray(
-              bugReports.id,
-              oldBugs.map((r) => r.id),
-            ),
-          )
-      : Promise.resolve(),
-  ]);
 
   // 4. Purge expired rate limit buckets & OTP records
   await Promise.all([
@@ -179,11 +172,29 @@ export async function runCleanup(
       .where(lte(passwordResetOtps.expiresAt, now)),
   ]);
 
+  // A claimed batch belongs to an order and follows its retention policy.
+  // Lock expired unclaimed rows against any concurrent order transaction
+  // before scheduling abandoned files for removal.
+  await deps.db.delete(uploadBatches).where(and(
+    eq(uploadBatches.claimed, true), lte(uploadBatches.expiresAt, now),
+  ));
+  const expired = await deps.db.update(uploadBatches)
+    .set({ expiresAt: new Date(0) })
+    .where(and(eq(uploadBatches.claimed, false), lte(uploadBatches.expiresAt, now)))
+    .returning();
+  const abandoned = await purgeGroups(new Map(
+    expired.map((row) => [row.batchHash, row.storageKeys]),
+  ));
+  if (abandoned.ids.length) {
+    await deps.db.delete(uploadBatches).where(inArray(uploadBatches.batchHash, abandoned.ids));
+  }
+
   return {
+    failedPurgeGroups,
     expiredDepositOrders: staleDepositOrders.length,
-    purgedOrders: purgeCandidates.length,
+    purgedOrders,
     deletedFilesCount,
-    purgedSupportAttachmentsCount: supportKeysToDelete.length,
+    purgedSupportAttachmentsCount: chats.count + bugs.count,
     ranAt: now.toISOString(),
   };
 }

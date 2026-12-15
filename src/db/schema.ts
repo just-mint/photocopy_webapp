@@ -73,6 +73,14 @@ export const customerAccounts = pgTable(
   (table) => [uniqueIndex("customer_accounts_email_idx").on(table.email)],
 );
 
+export const uploadBatches = pgTable("upload_batches", {
+  batchHash: text("batch_hash").primaryKey(),
+  proofHash: text("proof_hash").notNull(),
+  storageKeys: text("storage_keys").array().notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  claimed: boolean("claimed").notNull().default(false),
+});
+
 export const orders = pgTable(
   "orders",
   {

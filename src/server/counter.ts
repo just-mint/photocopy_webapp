@@ -2,7 +2,7 @@ import { and, asc, desc, eq, gte, inArray, lt } from "drizzle-orm";
 import { z } from "zod";
 import type { AppDatabase } from "@/db/bootstrap";
 import { orders, printJobs, shopSettings } from "@/db/schema";
-import { getBusinessDateVietnam } from "@/domain/pickup-code";
+import { vietnamDayBounds } from "@/domain/pickup-code";
 import type { OrderChannel, OrderStatus, PaymentMethod } from "@/domain/types";
 
 export interface CounterJobItem {
@@ -110,8 +110,7 @@ function mapOrderRow(
 export async function getCounterQueue(
   db: AppDatabase,
 ): Promise<CounterQueueData> {
-  const midnight = new Date(`${getBusinessDateVietnam()}T00:00:00+07:00`);
-  const tomorrow = new Date(midnight.getTime() + 24 * 60 * 60 * 1000);
+  const { start, end } = vietnamDayBounds();
 
   const [[settings], activeRows, closedRows] = await Promise.all([
     db
@@ -133,8 +132,8 @@ export async function getCounterQueue(
       .from(orders)
       .where(
         and(
-          gte(orders.closedAt, midnight),
-          lt(orders.closedAt, tomorrow),
+          gte(orders.closedAt, start),
+          lt(orders.closedAt, end),
           inArray(orders.status, CLOSED_COUNTER_STATUSES),
         ),
       )

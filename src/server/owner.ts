@@ -1,9 +1,9 @@
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, lt, or } from "drizzle-orm";
 import { z } from "zod";
 import { hashPin } from "@/auth/pin";
 import type { AppDatabase } from "@/db/bootstrap";
 import { orders, pricingRules, shopSettings } from "@/db/schema";
-import { getBusinessDateVietnam } from "@/domain/pickup-code";
+import { getBusinessDateVietnam, vietnamDayBounds } from "@/domain/pickup-code";
 import {
   DEFAULT_PRICING_RULES,
   pricingRulesSchema,
@@ -178,6 +178,7 @@ export async function getDailyReport(
   db: AppDatabase,
   businessDateIso: string = getBusinessDateVietnam(),
 ): Promise<DailyReportData> {
+  const { start, end } = vietnamDayBounds(businessDateIso);
   const rows = await db
     .select({
       id: orders.id,
@@ -191,7 +192,10 @@ export async function getDailyReport(
       closedAt: orders.closedAt,
     })
     .from(orders)
-    .where(eq(orders.businessDate, businessDateIso))
+    .where(or(
+      and(gte(orders.closedAt, start), lt(orders.closedAt, end)),
+      and(isNull(orders.closedAt), eq(orders.businessDate, businessDateIso)),
+    ))
     .orderBy(desc(orders.createdAt));
 
   let completedCount = 0;

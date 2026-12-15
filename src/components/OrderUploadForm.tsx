@@ -912,7 +912,7 @@ export function OrderUploadForm({
         orderId?: string;
       };
       if (!orderRes.ok || !orderData.orderId) {
-        if (orderRes.status === 400 || orderRes.status === 401) {
+        if (orderRes.status === 410) {
           pendingOrder.current = null;
         }
         throw new Error(orderData.error ?? "Không thể gửi đơn in.");
