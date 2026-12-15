@@ -10,7 +10,7 @@ import { getReadyDb } from "@/db";
 import { normalizeVietnamPhone } from "@/domain/files";
 import { ZodError } from "zod";
 import { getCurrentCustomerAccount } from "@/server/customer-auth";
-import { createOrder } from "@/server/orders";
+import { submitUploadedOrder } from "@/server/orders";
 import { notifyCounterNewOrder } from "@/server/web-push";
 import { getFileStorage } from "@/storage";
 
@@ -100,11 +100,11 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const created = await createOrder({ db, storage }, body, {
-      customerAccountId: customerAccount?.id ?? null,
-    });
+    const created = await submitUploadedOrder(
+      { db, storage }, body, customerAccount?.id ?? null,
+    );
 
-    await notifyCounterNewOrder(db, created);
+    if (!created.replay) await notifyCounterNewOrder(db, created);
 
     const existingCookie = request.cookies.get(CUSTOMER_ORDERS_COOKIE)?.value;
     const nextCookieValue = appendCustomerOrderCookie(
@@ -121,9 +121,9 @@ export async function POST(request: NextRequest) {
         status: created.order.status,
         estimatedPriceVnd: created.order.estimatedPriceVnd,
         isPriceEstimate: created.order.isPriceEstimate,
-        requiresDeposit: created.quote.requiresDeposit,
+        requiresDeposit: created.order.status === "awaiting_deposit",
       },
-      { status: 201 },
+      { status: created.replay ? 200 : 201 },
     );
 
     response.cookies.set(CUSTOMER_ORDERS_COOKIE, nextCookieValue, {

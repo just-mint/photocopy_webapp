@@ -12,7 +12,7 @@ export async function countPdfPages(
   pdfBytes: Uint8Array,
 ): Promise<number | null> {
   try {
-    const doc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
+    const doc = await PDFDocument.load(pdfBytes);
     return doc.getPageCount();
   } catch {
     return null;

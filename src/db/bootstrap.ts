@@ -91,6 +91,16 @@ export async function ensureDatabaseReady(db: AppDatabase): Promise<void> {
   `);
 
   await db.execute(sql`
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS upload_batch_hash TEXT;
+  `);
+  await db.execute(sql`
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS submission_hash TEXT;
+  `);
+  await db.execute(sql`
+    CREATE UNIQUE INDEX IF NOT EXISTS orders_upload_batch_idx ON orders (upload_batch_hash);
+  `);
+
+  await db.execute(sql`
     ALTER TABLE orders
       ADD COLUMN IF NOT EXISTS order_channel TEXT NOT NULL DEFAULT 'direct';
   `);

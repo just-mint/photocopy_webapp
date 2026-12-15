@@ -6,12 +6,15 @@ import { getClientIp } from "@/auth/http";
 import { getReadyDb } from "@/db";
 import {
   MAX_FILES_PER_IMAGE_JOB,
+  MAX_PRINT_JOBS_PER_ORDER,
   MAX_FILE_SIZE_BYTES,
   classifyFile,
   sanitizeFilename,
 } from "@/domain/files";
 import { getBusinessDateVietnam } from "@/domain/pickup-code";
 import { getFileStorage } from "@/storage";
+import { getCurrentCustomerAccount } from "@/server/customer-auth";
+import { signUploadBatch } from "@/server/upload-batch";
 
 const presignSchema = z.object({
   files: z
@@ -27,8 +30,8 @@ const presignSchema = z.object({
     )
     .min(1, "Vui lòng chọn ít nhất 1 tệp.")
     .max(
-      MAX_FILES_PER_IMAGE_JOB,
-      `Mỗi lần tải tối đa ${MAX_FILES_PER_IMAGE_JOB} tệp.`,
+      MAX_FILES_PER_IMAGE_JOB * MAX_PRINT_JOBS_PER_ORDER,
+      "Quá nhiều tệp trong một đơn.",
     ),
 });
 
@@ -108,5 +111,10 @@ export async function POST(request: NextRequest) {
     });
   }
 
-  return NextResponse.json({ targets });
+  const customer = await getCurrentCustomerAccount(db, request.cookies);
+  const uploadProof = signUploadBatch(
+    targets.map((target) => target.key),
+    customer?.id ?? null,
+  );
+  return NextResponse.json({ targets, uploadProof });
 }

@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, lte } from "drizzle-orm";
+import { and, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import type { AppDatabase } from "@/db/bootstrap";
 import {
   bugReports,
@@ -37,29 +37,18 @@ export async function runCleanup(
 
   // 1. Expire unpaid deposit holds > 48h old
   const staleDepositOrders = await deps.db
-    .select({ id: orders.id, operatorNote: orders.operatorNote })
-    .from(orders)
-    .where(
-      and(
-        eq(orders.status, "awaiting_deposit"),
-        eq(orders.depositPaid, false),
-        lte(orders.createdAt, depositCutoff),
-      ),
-    );
-
-  if (staleDepositOrders.length > 0) {
-    for (const stale of staleDepositOrders) {
-      await deps.db
-        .update(orders)
-        .set({
-          status: "cancelled",
-          closedAt: now,
-          operatorNote:
-            stale.operatorNote ?? "Tự động hủy do quá 48 giờ chưa đặt cọc.",
-        })
-        .where(eq(orders.id, stale.id));
-    }
-  }
+    .update(orders)
+    .set({
+      status: "cancelled",
+      closedAt: now,
+      operatorNote: sql`coalesce(${orders.operatorNote}, 'Tự động hủy do quá 48 giờ chưa đặt cọc.')`,
+    })
+    .where(and(
+      eq(orders.status, "awaiting_deposit"),
+      eq(orders.depositPaid, false),
+      lte(orders.createdAt, depositCutoff),
+    ))
+    .returning({ id: orders.id });
 
   // 2. Purge files for closed orders >= 24h after closedAt
   const purgeCandidates = await deps.db

@@ -1,8 +1,9 @@
 import crypto from "node:crypto";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import QRCode from "qrcode";
 import { z } from "zod";
-import { generateOrderAccessToken } from "@/auth/order-access";
+import { verifyUploadBatch } from "./upload-batch";
+import { generateOrderAccessToken, hashOrderAccessToken } from "@/auth/order-access";
 import type { AppDatabase } from "@/db/bootstrap";
 import { orders, pricingRules, printJobs, shopSettings } from "@/db/schema";
 import {
@@ -141,12 +142,54 @@ export interface CreatedOrderResult {
   quote: OrderQuote;
 }
 
+export async function submitUploadedOrder(
+  deps: { db: AppDatabase; storage: FileStorage },
+  body: unknown,
+  customerAccountId: string | null,
+) {
+  const input = createOrderInputSchema.parse(body);
+  const proof = z.object({ uploadProof: z.string() }).parse(body).uploadProof;
+  const keys = input.jobs.flatMap((job) => job.storageKeys);
+  const batch = verifyUploadBatch(keys, customerAccountId, proof);
+  const submissionHash = crypto.createHash("sha256")
+    .update(JSON.stringify(input))
+    .digest("hex");
+
+  async function findPrevious() {
+    const [order] = await deps.db.select().from(orders)
+      .where(eq(orders.uploadBatchHash, batch.uploadBatchHash));
+    if (!order) return null;
+    if (order.submissionHash !== submissionHash ||
+        order.customerAccountId !== customerAccountId ||
+        order.accessTokenHash !== hashOrderAccessToken(batch.rawToken)) {
+      throw new Error("Các tệp này đã được dùng cho đơn khác.");
+    }
+    return { order, rawAccessToken: batch.rawToken, printJobs: [], replay: true };
+  }
+
+  const previous = await findPrevious();
+  if (previous) return previous;
+  try {
+    const created = await createOrder(deps, input, {
+      customerAccountId,
+      batch: { ...batch, submissionHash },
+    });
+    return { ...created, replay: false };
+  } catch (error) {
+    // Another request may have committed this batch during file preparation.
+    const winner = await findPrevious();
+    if (winner) return winner;
+    throw error;
+  }
+}
+
 export async function createOrder(
   deps: { db: AppDatabase; storage: FileStorage },
   rawInput: unknown,
   options?: {
     customerAccountId?: string | null;
     converterOptions?: ConvertOfficeOptions;
+    batch?: { rawToken: string; uploadBatchHash: string; submissionHash: string };
   },
 ): Promise<CreatedOrderResult> {
   const input = createOrderInputSchema.parse(rawInput);
@@ -188,7 +231,10 @@ export async function createOrder(
         const pdfKey = job.storageKeys[0];
         const pdfBytes = await deps.storage.getObject(pdfKey);
         const counted = await countPdfPages(pdfBytes);
-        const authoritativePages = counted ?? job.detectedPages ?? null;
+        if (!counted) {
+          throw new Error("Không đọc được PDF. Vui lòng gửi tệp hợp lệ, không khóa.");
+        }
+        const authoritativePages = counted;
 
         let r2PrintPdfKey = pdfKey;
         if (job.bindingGutter) {
@@ -383,7 +429,8 @@ export async function createOrder(
       { roundingUnitVnd, depositThresholdVnd },
     );
 
-    const { rawToken, tokenHash } = generateOrderAccessToken();
+    const rawToken = options?.batch?.rawToken ?? generateOrderAccessToken().rawToken;
+    const tokenHash = hashOrderAccessToken(rawToken);
     const requiresDeposit =
       input.orderChannel === "remote" && quote.requiresDeposit;
     const effectiveQuote: OrderQuote = {
@@ -419,6 +466,8 @@ export async function createOrder(
               customerPhone: input.customerPhone,
               phoneLast4,
               accessTokenHash: tokenHash,
+              uploadBatchHash: options?.batch?.uploadBatchHash,
+              submissionHash: options?.batch?.submissionHash,
               orderChannel: input.orderChannel,
               customerAccountId: options?.customerAccountId ?? null,
               status: initialStatus,
@@ -512,9 +561,15 @@ export async function cancelOrderByCustomer(
       status: "cancelled",
       closedAt: new Date(),
     })
-    .where(eq(orders.id, orderId))
+    .where(and(eq(orders.id, orderId), eq(orders.status, existing.status)))
     .returning();
 
+  if (!updated) {
+    const [current] = await deps.db.select({ status: orders.status })
+      .from(orders).where(eq(orders.id, orderId));
+    if (!current) return { ok: false, reason: "not_found" };
+    return { ok: false, reason: "already_started", status: current.status };
+  }
   return { ok: true, order: updated };
 }
 

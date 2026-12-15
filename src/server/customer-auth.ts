@@ -487,17 +487,27 @@ export async function resetCustomerPasswordWithOtp(
   }
 
   const nextHash = hashPin(parsed.data.newPassword);
-  await db.transaction(async (tx) => {
-    await tx
+  const changed = await db.transaction(async (tx) => {
+    const [claimed] = await tx
       .update(passwordResetOtps)
       .set({ consumedAt: now })
-      .where(eq(passwordResetOtps.id, otpRow.id));
+      .where(and(
+        eq(passwordResetOtps.id, otpRow.id),
+        isNull(passwordResetOtps.consumedAt),
+        gt(passwordResetOtps.expiresAt, now),
+      ))
+      .returning({ id: passwordResetOtps.id });
+    if (!claimed) return false;
 
     await tx
       .update(customerAccounts)
       .set({ passwordHash: nextHash })
       .where(eq(customerAccounts.id, account.id));
+    return true;
   });
+  if (!changed) {
+    return { ok: false, status: 400, error: "Mã OTP không đúng hoặc đã hết hạn." };
+  }
 
   return {
     ok: true,

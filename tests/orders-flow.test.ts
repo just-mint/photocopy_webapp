@@ -13,7 +13,9 @@ import {
   cancelOrderByCustomer,
   createOrder,
   getAuthorizedOrderDetails,
+  submitUploadedOrder,
 } from "@/server/orders";
+import { signUploadBatch } from "@/server/upload-batch";
 import { countPdfPages } from "@/server/pdf-bundler";
 import { LocalFileStorage } from "@/storage";
 
@@ -90,6 +92,47 @@ describe("Order creation, bundling & cancellation lifecycle", () => {
       tempDirs.map((dir) => fs.rm(dir, { recursive: true, force: true })),
     );
     tempDirs.length = 0;
+  });
+
+  it("rejects unreadable PDFs and binds a retry to one uploaded batch", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "photocopy-retry-"));
+    tempDirs.push(dir);
+    const storage = new LocalFileStorage(dir);
+    const { db, client } = await createInMemoryTestDb();
+    try {
+      const key = "uploads/retry.pdf";
+      const pdf = await makePdfBytes(2);
+      const body = {
+        customerName: "Minh",
+        customerPhone: "0901234567",
+        orderChannel: "direct",
+        uploadProof: signUploadBatch([key], null),
+        jobs: [{
+          jobKind: "pdf",
+          storageKeys: [key],
+          originalFilenames: ["retry.pdf"],
+          totalSizeBytes: pdf.byteLength,
+          detectedPages: 5,
+        }],
+      };
+      const deps = { db, storage };
+      await storage.putObject(key, new Uint8Array([1, 2, 3]));
+      await expect(submitUploadedOrder(deps, body, null)).rejects.toThrow("PDF");
+      await storage.putObject(key, pdf);
+      await expect(submitUploadedOrder(deps, body, "another-account")).rejects.toThrow("Phiên");
+      const first = await submitUploadedOrder(deps, body, null);
+      const retry = await submitUploadedOrder(deps, body, null);
+      expect(first.replay).toBe(false);
+      expect(retry.replay).toBe(true);
+      expect(retry.order.id).toBe(first.order.id);
+      expect(retry.rawAccessToken).toBe(first.rawAccessToken);
+      await expect(submitUploadedOrder(deps, {
+        ...body, customerName: "Lan",
+      }, null)).rejects.toThrow("đơn khác");
+      expect(await db.select().from(orders)).toHaveLength(1);
+    } finally {
+      await client.close();
+    }
   });
 
   it("creates orders with authoritative page counts, bundles images, assigns sequential codes, and enforces cancel lock", async () => {

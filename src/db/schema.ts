@@ -77,6 +77,8 @@ export const orders = pgTable(
   "orders",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    uploadBatchHash: text("upload_batch_hash"),
+    submissionHash: text("submission_hash"),
     pickupCode: text("pickup_code").notNull(),
     businessDate: date("business_date", { mode: "string" }).notNull(),
     customerName: text("customer_name").notNull(),
@@ -108,6 +110,7 @@ export const orders = pgTable(
     filesPurgedAt: timestamp("files_purged_at", { withTimezone: true }),
   },
   (table) => [
+    uniqueIndex("orders_upload_batch_idx").on(table.uploadBatchHash),
     uniqueIndex("orders_business_date_pickup_code_idx").on(
       table.businessDate,
       table.pickupCode,
