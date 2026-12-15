@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Be_Vietnam_Pro, JetBrains_Mono, Silkscreen } from "next/font/google";
+import { CustomerSupportWidget } from "@/components/CustomerSupportWidget";
 import { PwaServiceWorkerRegistrar } from "@/components/PwaServiceWorkerRegistrar";
 import "./globals.css";
 
@@ -56,6 +57,7 @@ export default function RootLayout({
       <body className="min-h-screen antialiased">
         <PwaServiceWorkerRegistrar />
         {children}
+        <CustomerSupportWidget />
       </body>
     </html>
   );
