@@ -351,19 +351,19 @@ function CompactPagerBar({
   }
 
   return (
-    <div className="mt-2.5 flex items-center justify-between gap-2 whitespace-nowrap border-2 border-[#241917] bg-[#F6EFE2] px-2 py-1.5 shadow-[2px_2px_0px_#241917]">
+    <div className="mt-2.5 flex items-center justify-between gap-1 border border-line bg-paper px-2 py-1.5">
       <button
         type="button"
         onClick={onPrev}
         disabled={turnedCount <= 0}
         aria-label="Trang trước"
         title="Trang trước"
-        className="pixel-btn-sm inline-flex h-7 w-7 shrink-0 items-center justify-center bg-[#FFFDF8] text-[#241917] hover:bg-[#DBEAFE] disabled:cursor-not-allowed disabled:opacity-40"
+        className="action-sm inline-flex h-7 w-7 shrink-0 items-center justify-center bg-surface text-ink hover:bg-accent-soft disabled:cursor-not-allowed"
       >
         <ChevronLeft className="h-4 w-4" />
       </button>
 
-      <div className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-[#241917]">
+      <div className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-ink">
         <span>{visibleInfo.isCover ? "Bìa" : "Trang"}</span>
         <input
           type="text"
@@ -380,9 +380,9 @@ function CompactPagerBar({
               e.currentTarget.blur();
             }
           }}
-          className="pixel-inset h-7 w-12 px-1.5 text-center font-mono text-xs font-bold text-[#2B5B84] tabular-nums focus:outline-none"
+          className="field h-7 w-12 px-1.5 text-center font-mono text-xs font-bold text-accent tabular-nums"
         />
-        <span className="font-mono text-xs font-semibold text-[#63534B] tabular-nums">
+        <span className="font-mono text-xs font-semibold text-muted tabular-nums">
           / {maxPageNumber}
         </span>
       </div>
@@ -393,7 +393,7 @@ function CompactPagerBar({
         disabled={turnedCount >= sheets.length}
         aria-label="Lật trang sau"
         title="Lật trang sau"
-        className="pixel-btn-sm inline-flex h-7 w-7 shrink-0 items-center justify-center bg-[#FFFDF8] text-[#241917] hover:bg-[#DBEAFE] disabled:cursor-not-allowed disabled:opacity-40"
+        className="action-sm inline-flex h-7 w-7 shrink-0 items-center justify-center bg-surface text-ink hover:bg-accent-soft disabled:cursor-not-allowed"
       >
         <ChevronRight className="h-4 w-4" />
       </button>
@@ -420,17 +420,17 @@ function PrintPreviewFallback2D({
 }) {
   return (
     <div>
-      <div className="flex h-[280px] flex-col items-center justify-center rounded-lg border border-dashed border-[#D6D3CD] bg-[#FAF8F4] p-6 text-center">
-        <div className="mb-3 flex h-24 w-18 items-center justify-center rounded border border-[#D6D3CD] bg-white shadow-sm">
-          <span className="font-mono text-xs font-semibold text-[#1E40AF]">
+      <div className="flex h-[280px] flex-col items-center justify-center rounded-control border border-dashed border-line bg-paper p-6 text-center">
+        <div className="mb-3 flex h-24 w-18 items-center justify-center rounded-control border border-line bg-surface">
+          <span className="font-mono text-xs font-semibold text-accent">
             {spec.paperSize}
           </span>
         </div>
-        <p className="text-xs font-semibold text-[#18181B]">
+        <p className="text-xs font-semibold text-ink">
           {spec.paperSize} · {spec.sides === "duplex" ? "In 2 mặt" : "In 1 mặt"} ·{" "}
           {spec.colorMode === "color" ? "In màu" : "Đen trắng"}
         </p>
-        <p className="mt-1 text-xs text-[#57534E]">
+        <p className="mt-1 text-xs text-muted">
           {COVER_LABELS[spec.coverType]} · {FINISHING_LABELS[spec.finishing]}
         </p>
       </div>
@@ -1422,15 +1422,15 @@ export default function PrintBookletCanvas({
         />
       ) : (
         <>
-          <div className="relative h-[280px] w-full overflow-hidden border-2 border-[#241917] bg-[#EBE1CF]">
+          <div className="relative h-[280px] w-full overflow-hidden border border-line bg-subtle">
             <div ref={containerRef} className="h-full w-full" />
 
             <div className="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1.5">
-              <span className="border-2 border-[#241917] bg-[#241917] px-2 py-0.5 font-pixel text-[10px] text-[#FFFDF8]">
+              <span className="border border-line bg-ink px-2 py-0.5 font-display text-label text-inverse">
                 {backendLabel ?? "LOADING..."}
               </span>
               {pdfOpening ? (
-                <span className="border-2 border-[#1E4363] bg-[#DBEAFE] px-2 py-0.5 text-[10px] font-semibold text-[#1E4363]">
+                <span className="border border-accent-hover bg-selected px-2 py-0.5 text-label font-semibold text-accent-ink">
                   Đang mở PDF...
                 </span>
               ) : null}
@@ -1440,7 +1440,7 @@ export default function PrintBookletCanvas({
               type="button"
               onClick={handleResetView}
               title="Đặt lại góc nhìn 3D"
-              className="pixel-btn-sm absolute top-2.5 right-2.5 flex items-center gap-1 bg-[#FFFDF8] px-2 py-1 text-[11px] font-semibold text-[#241917] hover:bg-[#F6EFE2]"
+              className="action-sm absolute top-2.5 right-2.5 flex items-center gap-1 bg-surface px-2 py-1 text-label font-semibold text-ink hover:bg-hover"
             >
               <RotateCcw className="h-3 w-3" />
               <span>Đặt lại</span>
@@ -1459,13 +1459,13 @@ export default function PrintBookletCanvas({
       )}
 
       {spec.jobKind === "office" ? (
-        <p className="mt-1.5 text-[11px] text-[#57534E]">
+        <p className="mt-1.5 text-label text-muted">
           Mô phỏng bố cục giấy — định dạng Word/Excel không hiển thị nội dung chữ trên trình duyệt.
         </p>
       ) : null}
 
       {spec.pdfLoadError ? (
-        <p className="mt-1.5 text-[11px] text-[#B45309]">
+        <p className="mt-1.5 text-label text-warning">
           Không đọc được nội dung PDF (có mật khẩu hoặc lỗi cấu trúc) — đang xem mô phỏng giấy.
         </p>
       ) : null}

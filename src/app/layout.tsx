@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Be_Vietnam_Pro, JetBrains_Mono, Silkscreen } from "next/font/google";
+import { Be_Vietnam_Pro, JetBrains_Mono } from "next/font/google";
 import { CustomerSupportWidget } from "@/components/CustomerSupportWidget";
 import { PwaServiceWorkerRegistrar } from "@/components/PwaServiceWorkerRegistrar";
 import "./globals.css";
@@ -15,13 +15,6 @@ const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin", "vietnamese"],
   weight: ["400", "500", "600", "700"],
   variable: "--font-jetbrains-mono",
-  display: "swap",
-});
-
-const silkscreen = Silkscreen({
-  subsets: ["latin"],
-  weight: ["400", "700"],
-  variable: "--font-pixel",
   display: "swap",
 });
 
@@ -41,7 +34,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#2B5B84",
+  themeColor: "#003CC5",
 };
 
 export default function RootLayout({
@@ -52,7 +45,7 @@ export default function RootLayout({
   return (
     <html
       lang="vi"
-      className={`${beVietnamPro.variable} ${jetbrainsMono.variable} ${silkscreen.variable}`}
+      className={`${beVietnamPro.variable} ${jetbrainsMono.variable}`}
     >
       <body className="min-h-screen antialiased">
         <PwaServiceWorkerRegistrar />

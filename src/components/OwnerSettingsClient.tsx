@@ -223,12 +223,12 @@ export function OwnerSettingsClient({
       <form onSubmit={handleSave} className="space-y-6">
         {/* General & Threshold */}
         <section className="paper-card p-6">
-          <h1 className="text-lg font-semibold text-[#18181B]">
+          <h1 className="text-heading font-semibold text-ink">
             Cấu hình Cửa hàng &amp; Ngưỡng cọc
           </h1>
           <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-medium text-[#57534E]">
+              <label className="block text-xs font-medium text-muted">
                 Tên tiệm photocopy
               </label>
               <input
@@ -237,12 +237,12 @@ export function OwnerSettingsClient({
                 maxLength={80}
                 value={shopName}
                 onChange={(e) => setShopName(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-[#E6E2DA] bg-[#FAF8F4] px-3 py-2 text-sm text-[#18181B] outline-none focus:border-[#1E40AF] focus:bg-white"
+                className="mt-1 w-full rounded-control border border-line bg-paper px-3 py-2 text-sm text-ink focus:border-accent focus:bg-surface"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-[#57534E]">
+              <label className="block text-xs font-medium text-muted">
                 Giờ mở cửa hiển thị cho khách
               </label>
               <input
@@ -251,12 +251,12 @@ export function OwnerSettingsClient({
                 maxLength={120}
                 value={openingHoursText}
                 onChange={(e) => setOpeningHoursText(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-[#E6E2DA] bg-[#FAF8F4] px-3 py-2 text-sm text-[#18181B] outline-none focus:border-[#1E40AF] focus:bg-white"
+                className="mt-1 w-full rounded-control border border-line bg-paper px-3 py-2 text-sm text-ink focus:border-accent focus:bg-surface"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-[#57534E]">
+              <label className="block text-xs font-medium text-muted">
                 Ngưỡng yêu cầu đặt cọc VietQR (VND)
               </label>
               <input
@@ -269,13 +269,13 @@ export function OwnerSettingsClient({
                     Math.max(0, Number(e.target.value) || 0),
                   )
                 }
-                className="mt-1 w-full rounded-lg border border-[#E6E2DA] bg-[#FAF8F4] px-3 py-2 font-mono text-sm text-[#18181B] tabular-nums outline-none focus:border-[#1E40AF] focus:bg-white"
+                className="mt-1 w-full rounded-control border border-line bg-paper px-3 py-2 font-mono text-sm text-ink tabular-nums focus:border-accent focus:bg-surface"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-[#57534E]">
+                <label className="block text-xs font-medium text-muted">
                   Làm tròn tiền mặt
                 </label>
                 <select
@@ -283,7 +283,7 @@ export function OwnerSettingsClient({
                   onChange={(e) =>
                     setRoundingUnitVnd(Number(e.target.value) as 1 | 500 | 1000)
                   }
-                  className="mt-1 w-full rounded-lg border border-[#E6E2DA] bg-[#FAF8F4] px-3 py-2 text-sm text-[#18181B] outline-none focus:border-[#1E40AF] focus:bg-white"
+                  className="mt-1 w-full rounded-control border border-line bg-paper px-3 py-2 text-sm text-ink focus:border-accent focus:bg-surface"
                 >
                   <option value={1000}>1.000đ</option>
                   <option value={500}>500đ</option>
@@ -291,7 +291,7 @@ export function OwnerSettingsClient({
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#57534E]">
+                <label className="block text-xs font-medium text-muted">
                   Đơn tối thiểu (VND)
                 </label>
                 <input
@@ -305,7 +305,7 @@ export function OwnerSettingsClient({
                       minimumOrderVnd: Math.max(0, Number(e.target.value) || 0),
                     }))
                   }
-                  className="mt-1 w-full rounded-lg border border-[#E6E2DA] bg-[#FAF8F4] px-3 py-2 font-mono text-sm text-[#18181B] tabular-nums outline-none focus:border-[#1E40AF] focus:bg-white"
+                  className="mt-1 w-full rounded-control border border-line bg-paper px-3 py-2 font-mono text-sm text-ink tabular-nums focus:border-accent focus:bg-surface"
                 />
               </div>
             </div>
@@ -315,21 +315,21 @@ export function OwnerSettingsClient({
         {/* VietQR Config */}
         <section className="paper-card p-6">
           <div className="flex items-center gap-2">
-            <QrCode className="h-4.5 w-4.5 text-[#1E40AF]" />
-            <h2 className="text-base font-semibold text-[#18181B]">
+            <QrCode className="h-4.5 w-4.5 text-accent" />
+            <h2 className="text-base font-semibold text-ink">
               Tài khoản nhận chuyển khoản VietQR
             </h2>
           </div>
           <div className="mt-4 grid grid-cols-1 gap-6 md:grid-cols-3">
             <div className="space-y-4 md:col-span-2">
               <div>
-                <label className="block text-xs font-medium text-[#57534E]">
+                <label className="block text-xs font-medium text-muted">
                   Ngân hàng
                 </label>
                 <select
                   value={bankBin}
                   onChange={(e) => setBankBin(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-[#E6E2DA] bg-[#FAF8F4] px-3 py-2 text-sm text-[#18181B] outline-none focus:border-[#1E40AF] focus:bg-white"
+                  className="mt-1 w-full rounded-control border border-line bg-paper px-3 py-2 text-sm text-ink focus:border-accent focus:bg-surface"
                 >
                   <option value="">-- Chưa cấu hình VietQR --</option>
                   {VIETNAM_BANKS.map((bank) => (
@@ -342,7 +342,7 @@ export function OwnerSettingsClient({
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-medium text-[#57534E]">
+                  <label className="block text-xs font-medium text-muted">
                     Số tài khoản
                   </label>
                   <input
@@ -351,11 +351,11 @@ export function OwnerSettingsClient({
                     value={bankAccountNo}
                     onChange={(e) => setBankAccountNo(e.target.value)}
                     placeholder="0123456789"
-                    className="mt-1 w-full rounded-lg border border-[#E6E2DA] bg-[#FAF8F4] px-3 py-2 font-mono text-sm text-[#18181B] tabular-nums outline-none focus:border-[#1E40AF] focus:bg-white"
+                    className="mt-1 w-full rounded-control border border-line bg-paper px-3 py-2 font-mono text-sm text-ink tabular-nums focus:border-accent focus:bg-surface"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#57534E]">
+                  <label className="block text-xs font-medium text-muted">
                     Tên chủ tài khoản
                   </label>
                   <input
@@ -364,13 +364,13 @@ export function OwnerSettingsClient({
                     value={bankAccountName}
                     onChange={(e) => setBankAccountName(e.target.value)}
                     placeholder="NGUYEN VAN MINH"
-                    className="mt-1 w-full rounded-lg border border-[#E6E2DA] bg-[#FAF8F4] px-3 py-2 text-sm uppercase text-[#18181B] outline-none focus:border-[#1E40AF] focus:bg-white"
+                    className="mt-1 w-full rounded-control border border-line bg-paper px-3 py-2 text-sm uppercase text-ink focus:border-accent focus:bg-surface"
                   />
                 </div>
               </div>
             </div>
 
-            <div className="flex flex-col items-center justify-center rounded-xl border border-[#E6E2DA] bg-[#FAF8F4] p-4 text-center">
+            <div className="flex flex-col items-center justify-center rounded-control border border-line bg-paper p-4 text-center">
               {vietQrPreviewUrl ? (
                 <>
                   <img
@@ -378,14 +378,14 @@ export function OwnerSettingsClient({
                     alt="Xem trước VietQR"
                     width={140}
                     height={140}
-                    className="h-[140px] w-[140px] rounded-lg border border-[#E6E2DA] bg-white p-1"
+                    className="h-[140px] w-[140px] rounded-control border border-line bg-surface p-1"
                   />
-                  <p className="mt-2 text-xs text-[#57534E]">
+                  <p className="mt-2 text-xs text-muted">
                     Thử quét mẫu: {formatVnd(50000)} · IN A01
                   </p>
                 </>
               ) : (
-                <p className="text-xs text-[#57534E]">
+                <p className="text-xs text-muted">
                   Chọn ngân hàng và nhập số tài khoản để xem trước mã VietQR.
                 </p>
               )}
@@ -395,7 +395,7 @@ export function OwnerSettingsClient({
 
         {/* Paper Pricing Tiers */}
         <section className="paper-card p-6">
-          <h2 className="text-base font-semibold text-[#18181B]">
+          <h2 className="text-base font-semibold text-ink">
             Bảng giá giấy in &amp; Mức giảm giá số lượng
           </h2>
           <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -404,16 +404,16 @@ export function OwnerSettingsClient({
               return (
                 <div
                   key={`${size}-${mode}`}
-                  className="rounded-xl border border-[#E6E2DA] bg-[#FAF8F4] p-4"
+                  className="rounded-control border border-line bg-paper p-4"
                 >
-                  <div className="flex items-center justify-between border-b border-[#E6E2DA] pb-2">
-                    <h3 className="text-sm font-semibold text-[#18181B]">
+                  <div className="flex items-center justify-between border-b border-line pb-2">
+                    <h3 className="text-sm font-semibold text-ink">
                       {label}
                     </h3>
                     <button
                       type="button"
                       onClick={() => addTier(size, mode)}
-                      className="text-xs font-medium text-[#1E40AF] hover:underline"
+                      className="text-xs font-medium text-accent hover:underline"
                     >
                       + Thêm mức
                     </button>
@@ -425,7 +425,7 @@ export function OwnerSettingsClient({
                         className="grid grid-cols-12 items-center gap-2 text-xs"
                       >
                         <div className="col-span-3">
-                          <label className="block text-[11px] text-[#57534E]">
+                          <label className="block text-label text-muted">
                             Từ (tờ)
                           </label>
                           <input
@@ -441,11 +441,11 @@ export function OwnerSettingsClient({
                                 Math.max(1, Number(e.target.value) || 1),
                               )
                             }
-                            className="mt-0.5 w-full rounded-md border border-[#E6E2DA] bg-white px-2 py-1 font-mono tabular-nums"
+                            className="mt-0.5 w-full rounded-control border border-line bg-surface px-2 py-1 font-mono tabular-nums"
                           />
                         </div>
                         <div className="col-span-4">
-                          <label className="block text-[11px] text-[#57534E]">
+                          <label className="block text-label text-muted">
                             1 mặt (đ)
                           </label>
                           <input
@@ -462,11 +462,11 @@ export function OwnerSettingsClient({
                                 Number(e.target.value) || 0,
                               )
                             }
-                            className="mt-0.5 w-full rounded-md border border-[#E6E2DA] bg-white px-2 py-1 font-mono tabular-nums"
+                            className="mt-0.5 w-full rounded-control border border-line bg-surface px-2 py-1 font-mono tabular-nums"
                           />
                         </div>
                         <div className="col-span-4">
-                          <label className="block text-[11px] text-[#57534E]">
+                          <label className="block text-label text-muted">
                             2 mặt (đ)
                           </label>
                           <input
@@ -483,7 +483,7 @@ export function OwnerSettingsClient({
                                 Number(e.target.value) || 0,
                               )
                             }
-                            className="mt-0.5 w-full rounded-md border border-[#E6E2DA] bg-white px-2 py-1 font-mono tabular-nums"
+                            className="mt-0.5 w-full rounded-control border border-line bg-surface px-2 py-1 font-mono tabular-nums"
                           />
                         </div>
                         <div className="col-span-1 pt-4 text-right">
@@ -491,7 +491,7 @@ export function OwnerSettingsClient({
                             <button
                               type="button"
                               onClick={() => removeTier(size, mode, idx)}
-                              className="text-[#B91C1C]"
+                              className="text-danger"
                               title="Xóa mức"
                             >
                               ×
@@ -510,7 +510,7 @@ export function OwnerSettingsClient({
         {/* Cover & Finishing Fees */}
         <section className="grid grid-cols-1 gap-6 md:grid-cols-2">
           <div className="paper-card p-6">
-            <h2 className="text-base font-semibold text-[#18181B]">
+            <h2 className="text-base font-semibold text-ink">
               Phí Bìa (đ / cuốn)
             </h2>
             <div className="mt-4 space-y-3">
@@ -519,7 +519,7 @@ export function OwnerSettingsClient({
                   key={key}
                   className="flex items-center justify-between gap-4"
                 >
-                  <label className="text-sm text-[#18181B]">
+                  <label className="text-sm text-ink">
                     {COVER_LABELS[key] ?? key}
                   </label>
                   <input
@@ -536,7 +536,7 @@ export function OwnerSettingsClient({
                         },
                       }))
                     }
-                    className="w-32 rounded-lg border border-[#E6E2DA] bg-[#FAF8F4] px-2.5 py-1.5 text-right font-mono text-sm tabular-nums"
+                    className="w-32 rounded-control border border-line bg-paper px-2.5 py-1.5 text-right font-mono text-sm tabular-nums"
                   />
                 </div>
               ))}
@@ -544,7 +544,7 @@ export function OwnerSettingsClient({
           </div>
 
           <div className="paper-card p-6">
-            <h2 className="text-base font-semibold text-[#18181B]">
+            <h2 className="text-base font-semibold text-ink">
               Phí Gia công (đ / cuốn)
             </h2>
             <div className="mt-4 space-y-3">
@@ -554,7 +554,7 @@ export function OwnerSettingsClient({
                     key={key}
                     className="flex items-center justify-between gap-4"
                   >
-                    <label className="text-sm text-[#18181B]">
+                    <label className="text-sm text-ink">
                       {FINISHING_LABELS[key] ?? key}
                     </label>
                     <input
@@ -571,7 +571,7 @@ export function OwnerSettingsClient({
                           },
                         }))
                       }
-                      className="w-32 rounded-lg border border-[#E6E2DA] bg-[#FAF8F4] px-2.5 py-1.5 text-right font-mono text-sm tabular-nums"
+                      className="w-32 rounded-control border border-line bg-paper px-2.5 py-1.5 text-right font-mono text-sm tabular-nums"
                     />
                   </div>
                 ),
@@ -582,12 +582,12 @@ export function OwnerSettingsClient({
 
         {/* PIN rotation */}
         <section className="paper-card p-6">
-          <h2 className="text-base font-semibold text-[#18181B]">
+          <h2 className="text-base font-semibold text-ink">
             Đổi mã PIN bảo vệ (để trống nếu giữ nguyên)
           </h2>
           <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-medium text-[#57534E]">
+              <label className="block text-xs font-medium text-muted">
                 Mã PIN Quầy mới (4–12 chữ số)
               </label>
               <input
@@ -596,11 +596,11 @@ export function OwnerSettingsClient({
                 value={newCounterPin}
                 onChange={(e) => setNewCounterPin(e.target.value)}
                 placeholder="Để trống để giữ nguyên"
-                className="mt-1 w-full rounded-lg border border-[#E6E2DA] bg-[#FAF8F4] px-3 py-2 font-mono text-sm"
+                className="mt-1 w-full rounded-control border border-line bg-paper px-3 py-2 font-mono text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-[#57534E]">
+              <label className="block text-xs font-medium text-muted">
                 Mã PIN Chủ quán mới (4–12 chữ số)
               </label>
               <input
@@ -609,7 +609,7 @@ export function OwnerSettingsClient({
                 value={newOwnerPin}
                 onChange={(e) => setNewOwnerPin(e.target.value)}
                 placeholder="Để trống để giữ nguyên"
-                className="mt-1 w-full rounded-lg border border-[#E6E2DA] bg-[#FAF8F4] px-3 py-2 font-mono text-sm"
+                className="mt-1 w-full rounded-control border border-line bg-paper px-3 py-2 font-mono text-sm"
               />
             </div>
           </div>
@@ -618,7 +618,7 @@ export function OwnerSettingsClient({
         {saveError ? (
           <div
             role="alert"
-            className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-sm text-[#B91C1C]"
+            className="rounded-control border border-danger bg-danger-soft px-4 py-3 text-sm text-danger"
           >
             {saveError}
           </div>
@@ -627,7 +627,7 @@ export function OwnerSettingsClient({
         {saveSuccess ? (
           <div
             role="status"
-            className="rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] px-4 py-3 text-sm text-[#15803D]"
+            className="rounded-control border border-success bg-success-soft px-4 py-3 text-sm text-success"
           >
             {saveSuccess}
           </div>
@@ -637,7 +637,7 @@ export function OwnerSettingsClient({
           <button
             type="submit"
             disabled={saving}
-            className="select-none rounded-xl bg-[#1E40AF] px-6 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-[#1E3A8A] disabled:opacity-50"
+            className="select-none rounded-control bg-accent px-6 py-2.5 text-sm font-semibold text-inverse hover:bg-accent-hover"
           >
             {saving ? "Đang lưu..." : "Lưu tất cả thay đổi"}
           </button>
@@ -648,13 +648,13 @@ export function OwnerSettingsClient({
       <section className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <div className="paper-card p-6">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="text-base font-semibold text-[#18181B]">
+            <h2 className="text-base font-semibold text-ink">
               Bảng mã QR đặt tại quầy
             </h2>
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex select-none items-center gap-1.5 rounded-lg border border-[#E6E2DA] bg-[#FAF8F4] px-3.5 py-1.5 text-xs font-semibold text-[#18181B] hover:bg-[#F1EFE9]"
+              className="inline-flex select-none items-center gap-1.5 rounded-control border border-line bg-paper px-3.5 py-1.5 text-xs font-semibold text-ink hover:bg-hover"
             >
               <Printer className="h-3.5 w-3.5" />
               <span>In bảng QR quầy</span>
@@ -663,12 +663,12 @@ export function OwnerSettingsClient({
 
           <div
             id="qr-stand-printable"
-            className="mt-4 flex flex-col items-center rounded-xl border border-[#E6E2DA] bg-white p-6 text-center"
+            className="mt-4 flex flex-col items-center rounded-control border border-line bg-surface p-6 text-center"
           >
-            <p className="text-lg font-bold tracking-tight text-[#18181B]">
+            <p className="text-lg font-bold tracking-tight text-ink">
               {shopName}
             </p>
-            <p className="mt-1 text-xs text-[#57534E]">
+            <p className="mt-1 text-xs text-muted">
               Quét mã QR bằng Zalo hoặc Camera để gửi file in
             </p>
             {standQrUrl ? (
@@ -680,18 +680,18 @@ export function OwnerSettingsClient({
                 className="my-4 h-[180px] w-[180px]"
               />
             ) : null}
-            <p className="font-mono text-xs text-[#57534E]">{standUrl}</p>
-            <p className="mt-2 text-xs font-medium text-[#18181B]">
+            <p className="font-mono text-xs text-muted">{standUrl}</p>
+            <p className="mt-2 text-xs font-medium text-ink">
               Không cần kết bạn Zalo · Nhận mã lấy đơn ngay trên điện thoại
             </p>
           </div>
         </div>
 
         <div className="paper-card p-6">
-          <h2 className="text-base font-semibold text-[#18181B]">
+          <h2 className="text-base font-semibold text-ink">
             Dọn tệp định kỳ (48h / 24h)
           </h2>
-          <p className="mt-1.5 text-sm text-[#57534E]">
+          <p className="mt-1.5 text-sm text-muted">
             Hệ thống tự động hủy đơn chờ đặt cọc quá 48 giờ và xóa tệp gốc sau
             24 giờ kể từ khi đơn đã giao hoặc đã hủy. Chủ quán cũng có thể chạy
             kiểm tra dọn tệp ngay tại đây.
@@ -701,28 +701,28 @@ export function OwnerSettingsClient({
             type="button"
             disabled={cleaning}
             onClick={handleManualCleanup}
-            className="mt-4 inline-flex select-none items-center gap-1.5 rounded-lg border border-[#E6E2DA] bg-[#FAF8F4] px-4 py-2 text-xs font-semibold text-[#18181B] hover:bg-[#F1EFE9] disabled:opacity-50"
+            className="mt-4 inline-flex select-none items-center gap-1.5 rounded-control border border-line bg-paper px-4 py-2 text-xs font-semibold text-ink hover:bg-hover"
           >
             <Trash2 className="h-3.5 w-3.5" />
             <span>{cleaning ? "Đang dọn dẹp..." : "Chạy dọn tệp ngay"}</span>
           </button>
 
           {cleanupResult ? (
-            <dl className="mt-4 space-y-1.5 border-t border-[#E6E2DA] pt-3 text-xs">
+            <dl className="mt-4 space-y-1.5 border-t border-line pt-3 text-xs">
               <div className="flex justify-between">
-                <dt className="text-[#57534E]">Đơn cọc quá 48h đã hủy:</dt>
+                <dt className="text-muted">Đơn cọc quá 48h đã hủy:</dt>
                 <dd className="font-mono font-semibold tabular-nums">
                   {cleanupResult.expiredDepositOrders}
                 </dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-[#57534E]">Đơn quá 24h đã xóa tệp:</dt>
+                <dt className="text-muted">Đơn quá 24h đã xóa tệp:</dt>
                 <dd className="font-mono font-semibold tabular-nums">
                   {cleanupResult.purgedOrders}
                 </dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-[#57534E]">Số tệp đã xóa khỏi kho:</dt>
+                <dt className="text-muted">Số tệp đã xóa khỏi kho:</dt>
                 <dd className="font-mono font-semibold tabular-nums">
                   {cleanupResult.deletedFilesCount}
                 </dd>

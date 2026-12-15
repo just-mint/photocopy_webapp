@@ -492,82 +492,82 @@ export function PixelShopBanner({ isOpen, shopName }: PixelShopBannerProps) {
   }, [isOpen]);
 
   return (
-    <section className="pixel-card overflow-hidden p-0">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#241917] bg-[#E89B81] px-3 py-1.5 text-xs text-[#241917]">
+    <section className="surface-card overflow-hidden p-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface px-gutter py-3 text-xs text-ink">
         <div className="flex items-center gap-2">
           <span
-            className={`inline-block h-2.5 w-2.5 border border-[#241917] ${
-              isOpen ? "bg-[#4ADE80]" : "bg-[#FBBF24]"
+            className={`inline-block h-2.5 w-2.5 border border-line ${
+              isOpen ? "bg-success" : "bg-warning"
             }`}
           />
-          <span className="font-pixel text-[11px] font-bold tracking-wide text-[#241917]">
+          <span className="font-display text-label font-bold tracking-wide text-ink">
             {shopName.toUpperCase()} · MẶT TIỀN QUẦY IN
           </span>
         </div>
-        <span className="border-2 border-[#241917] bg-[#FFFDF8] px-2 py-0.5 font-mono text-[10px] font-bold text-[#C82829]">
+        <span className="border border-line bg-surface px-2 py-0.5 text-label font-semibold text-muted">
           A0 · A1 · A2 · ĐÓNG CUỐN
         </span>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-12">
-        <div className="bg-[#CFE6F5] md:col-span-6 lg:col-span-5">
+        <div className="flex items-center bg-subtle md:col-span-6 lg:col-span-5">
           <canvas
             ref={canvasRef}
             width={W}
             height={H}
             aria-label="Minh họa pixel toà nhà Photocopy 115"
-            className="pixelated block aspect-[384/168] w-full"
+            className="shop-illustration block aspect-[384/168] w-full"
           />
         </div>
 
-        <div className="flex flex-col justify-between gap-3 border-t-2 border-[#241917] bg-[#FFFDF8] p-4 md:col-span-6 md:border-t-0 md:border-l-2 lg:col-span-7 sm:p-5">
+        <div className="flex flex-col justify-between gap-6 border-t border-line bg-surface p-panel md:col-span-6 md:border-t-0 md:border-l lg:col-span-7">
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
-              <span className="pixel-signboard px-2.5 py-1 font-pixel text-sm font-bold text-[#C82829] sm:text-base">
+              <span className="wordmark wrap-anywhere text-display font-bold text-ink">
                 {shopName.toUpperCase()}
               </span>
               <span
-                className={`border-2 px-2 py-0.5 font-mono text-[11px] font-bold ${
+                className={`border px-2 py-0.5 font-mono text-label font-bold ${
                   isOpen
-                    ? "border-[#15803D] bg-[#DCFCE7] text-[#14532D]"
-                    : "border-[#B45309] bg-[#FEF3C7] text-[#92400E]"
+                    ? "border-success bg-success-soft text-success"
+                    : "border-warning bg-warning-soft text-warning"
                 }`}
               >
                 {isOpen ? "CỬA MỞ · LẤY NGAY" : "TẠM NGHỈ · NHẬN ĐƠN"}
               </span>
             </div>
 
-            <p className="mt-3 text-sm leading-relaxed text-[#241917]">
+            <p className="mt-4 max-w-prose text-base leading-relaxed text-ink">
               Gửi file PDF, Word, Excel hoặc gộp nhiều ảnh từ điện thoại — xem
               trước cuốn in 3D, báo giá tức thì và nhận mã lấy đơn tại quầy không
               cần chờ đợi.
             </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 border-t-2 border-dashed border-[#241917]/25 pt-3 text-xs sm:grid-cols-4">
-            <div className="border-2 border-[#241917] bg-[#F7C4B0]/55 px-2.5 py-1.5">
-              <p className="font-mono text-[10px] font-bold text-[#8F4633]">
+          <div className="grid grid-cols-2 gap-4 border-t border-line pt-4 text-xs sm:grid-cols-4 md:grid-cols-2 lg:grid-cols-4">
+            <div className="min-w-0">
+              <p className="mb-1 text-label font-semibold text-muted">
                 KHỔ GIẤY
               </p>
-              <p className="font-mono font-bold text-[#241917]">A4 · A3 · A5</p>
+              <p className="font-semibold text-ink">A4 · A3 · A5</p>
             </div>
-            <div className="border-2 border-[#241917] bg-[#E6F0F5] px-2.5 py-1.5">
-              <p className="font-mono text-[10px] font-bold text-[#2B5B84]">
+            <div className="min-w-0">
+              <p className="mb-1 text-label font-semibold text-muted">
                 CHẤT LƯỢNG
               </p>
-              <p className="font-mono font-bold text-[#241917]">Đen trắng · Màu</p>
+              <p className="font-semibold text-ink">Đen trắng · Màu</p>
             </div>
-            <div className="border-2 border-[#241917] bg-[#FEF3C7] px-2.5 py-1.5">
-              <p className="font-mono text-[10px] font-bold text-[#92400E]">
+            <div className="min-w-0">
+              <p className="mb-1 text-label font-semibold text-muted">
                 ĐÓNG CUỐN
               </p>
-              <p className="font-mono font-bold text-[#241917]">Bìa · Lò xo</p>
+              <p className="font-semibold text-ink">Bìa · Lò xo</p>
             </div>
-            <div className="border-2 border-[#241917] bg-[#F6EFE2] px-2.5 py-1.5">
-              <p className="font-mono text-[10px] font-bold text-[#63534B]">
+            <div className="min-w-0">
+              <p className="mb-1 text-label font-semibold text-muted">
                 THANH TOÁN
               </p>
-              <p className="font-mono font-bold text-[#241917]">Tiền mặt · QR</p>
+              <p className="font-semibold text-ink">Tiền mặt · QR</p>
             </div>
           </div>
         </div>

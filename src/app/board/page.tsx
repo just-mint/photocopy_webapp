@@ -34,7 +34,7 @@ export default async function PublicBoardPage() {
         rightLink={{ href: "/", label: "← Gửi file in mới" }}
       />
 
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+      <main className="mx-auto max-w-6xl px-gutter py-section">
         <PickupBoard initialData={boardData} displayMode="fullscreen" />
       </main>
     </div>

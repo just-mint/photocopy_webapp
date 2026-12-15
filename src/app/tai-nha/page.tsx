@@ -73,10 +73,10 @@ export default async function RemoteOrderPage() {
         rightLink={{ href: "/", label: "← Chọn chế độ" }}
       />
 
-      <main className="mx-auto max-w-6xl space-y-5 px-4 py-5 sm:px-6 sm:py-6">
-        <div className="pixel-panel flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-xs">
-          <div className="flex flex-wrap items-center gap-2 text-[#241917]">
-            <span className="flex h-6 w-6 items-center justify-center border-2 border-[#241917] bg-[#2B5B84] text-white">
+      <main className="mx-auto max-w-6xl space-y-section px-gutter py-section">
+        <div className="surface-panel flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-xs">
+          <div className="flex flex-wrap items-center gap-2 text-ink">
+            <span className="flex h-6 w-6 items-center justify-center border border-line bg-accent text-inverse">
               <Home className="h-3.5 w-3.5" />
             </span>
             <span>
@@ -88,7 +88,7 @@ export default async function RemoteOrderPage() {
           <div className="flex items-center gap-2.5">
             <Link
               href="/in-truc-tiep"
-              className="font-semibold text-[#63534B] underline-offset-2 hover:text-[#241917] hover:underline"
+              className="font-semibold text-muted underline-offset-2 hover:text-ink hover:underline"
             >
               Chế độ Tại quầy
             </Link>
@@ -108,18 +108,18 @@ export default async function RemoteOrderPage() {
             <>
               <CustomerPushPrompt scope="account" />
 
-              <div className="pixel-card p-5">
-                <div className="flex items-center justify-between border-b-2 border-[#241917] pb-2.5">
-                  <h2 className="text-sm font-bold text-[#241917]">
+              <div className="surface-card p-panel">
+                <div className="flex items-center justify-between border-b border-line pb-2.5">
+                  <h2 className="text-sm font-bold text-ink">
                     Đơn hàng của tôi ({orderHistory.length})
                   </h2>
-                  <span className="font-mono text-[11px] text-[#63534B]">
+                  <span className="font-mono text-label text-muted">
                     Tài khoản cá nhân
                   </span>
                 </div>
 
                 {orderHistory.length === 0 ? (
-                  <p className="mt-3 text-xs text-[#63534B]">
+                  <p className="mt-3 text-xs text-muted">
                     Bạn chưa có đơn đặt tại nhà nào. Gửi file ở khung bên trái để
                     lưu vào lịch sử tại đây.
                   </p>
@@ -131,25 +131,25 @@ export default async function RemoteOrderPage() {
                         <li key={item.id}>
                           <Link
                             href={`/orders/${item.id}`}
-                            className="flex items-center justify-between gap-2 border-2 border-[#241917] bg-[#F6EFE2] px-3 py-2 text-xs transition-colors hover:bg-[#FFFDF8]"
+                            className="flex items-center justify-between gap-2 border border-line bg-paper px-3 py-2 text-xs transition-colors hover:bg-hover"
                           >
                             <div className="min-w-0">
                               <div className="flex items-center gap-2">
-                                <span className="font-pixel font-bold text-[#C82829] tabular-nums">
+                                <span className="font-display font-bold text-brand tabular-nums">
                                   {item.pickupCode}
                                 </span>
                                 <span
-                                  className={`border px-1.5 py-0.5 text-[10px] font-bold ${meta.badgeClass}`}
+                                  className={`border px-1.5 py-0.5 text-label font-bold ${meta.badgeClass}`}
                                 >
                                   {meta.label}
                                 </span>
                               </div>
-                              <p className="mt-1 font-mono text-[11px] text-[#63534B] tabular-nums">
+                              <p className="mt-1 font-mono text-label text-muted tabular-nums">
                                 {item.businessDate} · {item.jobCount} mục ·{" "}
                                 {formatVnd(item.amountVnd)}
                               </p>
                             </div>
-                            <span className="shrink-0 font-mono font-bold text-[#2B5B84]">
+                            <span className="shrink-0 font-mono font-bold text-accent">
                               Xem →
                             </span>
                           </Link>
@@ -167,37 +167,37 @@ export default async function RemoteOrderPage() {
 
               <CustomerAccountSecurityCard initialEmail={account.email} />
 
-              <div className="pixel-card p-5">
-                <div className="flex items-center justify-between border-b-2 border-[#241917] pb-2.5">
-                  <h2 className="text-sm font-bold text-[#241917]">
+              <div className="surface-card p-panel">
+                <div className="flex items-center justify-between border-b border-line pb-2.5">
+                  <h2 className="text-sm font-bold text-ink">
                     Giá tham khảo nhanh (A4)
                   </h2>
-                  <span className="font-pixel border-2 border-[#241917] bg-[#E89B81] px-1.5 py-0.5 text-[10px] font-bold text-[#241917]">
+                  <span className="font-display border border-line bg-selected px-1.5 py-0.5 text-label font-bold text-ink">
                     VND
                   </span>
                 </div>
                 <dl className="mt-3 space-y-2 text-xs">
                   <div className="flex justify-between">
-                    <dt className="text-[#63534B]">Đen trắng 1 mặt</dt>
-                    <dd className="font-mono font-bold text-[#241917] tabular-nums">
+                    <dt className="text-muted">Đen trắng 1 mặt</dt>
+                    <dd className="font-mono font-bold text-ink tabular-nums">
                       {formatVnd(rules.paperRates.A4.bw[0].simplexRateVnd)}/tờ
                     </dd>
                   </div>
                   <div className="flex justify-between">
-                    <dt className="text-[#63534B]">Đen trắng 2 mặt</dt>
-                    <dd className="font-mono font-bold text-[#241917] tabular-nums">
+                    <dt className="text-muted">Đen trắng 2 mặt</dt>
+                    <dd className="font-mono font-bold text-ink tabular-nums">
                       {formatVnd(rules.paperRates.A4.bw[0].duplexRateVnd)}/tờ
                     </dd>
                   </div>
                   <div className="flex justify-between">
-                    <dt className="text-[#63534B]">Đóng lò xo</dt>
-                    <dd className="font-mono font-bold text-[#241917] tabular-nums">
+                    <dt className="text-muted">Đóng lò xo</dt>
+                    <dd className="font-mono font-bold text-ink tabular-nums">
                       +{formatVnd(rules.finishingFeesVnd.spiral_bind)}/cuốn
                     </dd>
                   </div>
-                  <div className="flex justify-between border-t-2 border-dashed border-[#241917]/30 pt-2">
-                    <dt className="text-[#63534B]">Đơn cọc trước từ</dt>
-                    <dd className="font-mono font-bold text-[#2B5B84] tabular-nums">
+                  <div className="flex justify-between border-t border-line pt-2">
+                    <dt className="text-muted">Đơn cọc trước từ</dt>
+                    <dd className="font-mono font-bold text-accent tabular-nums">
                       {formatVnd(depositThresholdVnd)}
                     </dd>
                   </div>

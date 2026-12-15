@@ -23,15 +23,15 @@ const IN_PROGRESS_BADGE_LABELS: Record<
 > = {
   queued: {
     label: "Chờ xử lý",
-    badgeClass: "border-[#1A1626] bg-[#F3EAD6] text-[#1A1626]",
+    badgeClass: "border-line bg-subtle text-ink",
   },
   awaiting_deposit: {
     label: "Chờ cọc",
-    badgeClass: "border-[#B45309] bg-[#FEF3C7] text-[#92400E]",
+    badgeClass: "border-warning bg-warning-soft text-warning",
   },
   printing: {
     label: "Đang in",
-    badgeClass: "border-[#1B3D8C] bg-[#DBEAFE] text-[#1B3D8C]",
+    badgeClass: "border-accent-hover bg-selected text-accent-ink",
   },
 };
 
@@ -160,35 +160,35 @@ export function PickupBoard({
 
   return (
     <div className="space-y-4">
-      <div className="pixel-card p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#1A1626] pb-3">
+      <div className="surface-card p-panel">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
           <div>
             <h2
-              className={`font-bold text-[#1A1626] ${
+              className={`font-bold text-ink ${
                 isFullscreen ? "text-xl" : "text-sm"
               }`}
             >
               Bảng theo dõi mã lấy đơn
             </h2>
-            <p className="mt-0.5 flex items-center gap-1.5 text-xs text-[#585068]">
-              <span className="h-2 w-2 border border-[#1A1626] bg-[#4ADE80]" />
+            <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted">
+              <span className="h-2 w-2 border border-line bg-success" />
               <span>Cập nhật tự động · Bấm vào mã đơn để xem chi tiết</span>
             </p>
           </div>
-          <span className="border-2 border-[#1A1626] bg-[#F3EAD6] px-2.5 py-1 font-mono text-xs font-bold text-[#1A1626] tabular-nums">
+          <span className="border border-line bg-subtle px-2.5 py-1 font-mono text-xs font-bold text-ink tabular-nums">
             {totalActive} đơn đang mở
           </span>
         </div>
 
         {showSearch ? (
           <div className="relative mt-3">
-            <Search className="pointer-events-none absolute top-2.5 left-3 h-3.5 w-3.5 text-[#585068]" />
+            <Search className="pointer-events-none absolute top-2.5 left-3 h-3.5 w-3.5 text-muted" />
             <input
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Tìm mã (#A12), tên hoặc 3 số cuối..."
-              className="pixel-inset w-full py-2 pr-3 pl-8 text-xs text-[#1A1626] outline-none"
+              className="field w-full py-2 pr-3 pl-8 text-xs text-ink"
             />
           </div>
         ) : null}
@@ -201,17 +201,17 @@ export function PickupBoard({
           {/* Ready for Pickup */}
           <section className={isFullscreen ? "order-2" : "order-1"}>
             <div className="mb-2 flex items-center justify-between">
-              <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#15803D]">
+              <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-success">
                 <CheckCircle2 className="h-3.5 w-3.5" />
                 <span>Đã in xong · Mời nhận</span>
               </h3>
-              <span className="font-mono text-xs font-semibold text-[#15803D] tabular-nums">
+              <span className="font-mono text-xs font-semibold text-success tabular-nums">
                 {filteredReady.length}
               </span>
             </div>
 
             {filteredReady.length === 0 ? (
-              <div className="border-2 border-dashed border-[#1A1626]/40 bg-[#F3EAD6] px-3 py-5 text-center text-xs text-[#585068]">
+              <div className="border border-dashed border-line bg-subtle px-3 py-5 text-center text-xs text-muted">
                 Chưa có đơn nào chờ nhận.
               </div>
             ) : (
@@ -225,23 +225,23 @@ export function PickupBoard({
                     <button
                       type="button"
                       onClick={() => handleItemClick(item)}
-                      className={`pixel-btn-sm flex w-full select-none items-center justify-between gap-3 bg-[#DCFCE7] text-left hover:bg-[#BBF7D0] ${
+                      className={`action-sm flex w-full select-none items-center justify-between gap-3 bg-success-soft text-left hover:bg-success-soft ${
                         isFullscreen ? "p-4" : "px-3.5 py-2.5"
                       }`}
                     >
                       <div className="min-w-0">
                         <span
-                          className={`font-pixel block font-bold text-[#14532D] tabular-nums ${
+                          className={`font-display block font-bold text-success tabular-nums ${
                             isFullscreen ? "text-3xl" : "text-base"
                           }`}
                         >
                           {item.pickupCode}
                         </span>
-                        <span className="mt-0.5 block truncate text-xs font-semibold text-[#1A1626]">
+                        <span className="mt-0.5 block truncate text-xs font-semibold text-ink">
                           {item.maskedCustomerName} · {item.phoneLast3}
                         </span>
                       </div>
-                      <span className="shrink-0 font-mono text-xs font-bold text-[#14532D]">
+                      <span className="shrink-0 font-mono text-xs font-bold text-success">
                         {item.isOwnOrder ? "Của bạn →" : "Mở →"}
                       </span>
                     </button>
@@ -254,21 +254,21 @@ export function PickupBoard({
           {/* In Progress */}
           <section className={isFullscreen ? "order-1" : "order-2"}>
             <div className="mb-2 flex items-center justify-between">
-              <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#57534E]">
+              <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted">
                 <Clock className="h-3.5 w-3.5" />
                 <span>Đang xử lý</span>
               </h3>
-              <span className="font-mono text-xs font-semibold text-[#57534E] tabular-nums">
+              <span className="font-mono text-xs font-semibold text-muted tabular-nums">
                 {filteredInProgress.length}
               </span>
             </div>
 
             {filteredInProgress.length === 0 ? (
-              <div className="rounded-lg border border-[#E6E2DA] bg-[#FAF8F4] px-3 py-5 text-center text-xs text-[#57534E]">
+              <div className="rounded-control border border-line bg-paper px-3 py-5 text-center text-xs text-muted">
                 Hiện chưa có đơn nào trong hàng đợi.
               </div>
             ) : (
-              <ul className="divide-y divide-[#E6E2DA] overflow-hidden rounded-xl border border-[#E6E2DA] bg-[#FAF8F4]">
+              <ul className="divide-y divide-line overflow-hidden rounded-control border border-line bg-paper">
                 {filteredInProgress.map((item) => {
                   const statusInfo =
                     IN_PROGRESS_BADGE_LABELS[
@@ -279,29 +279,29 @@ export function PickupBoard({
                       <button
                         type="button"
                         onClick={() => handleItemClick(item)}
-                        className={`flex w-full select-none items-center justify-between gap-2 bg-white text-left transition-colors hover:bg-[#FAF8F4] ${
+                        className={`flex w-full select-none items-center justify-between gap-2 bg-surface text-left transition-colors hover:bg-hover ${
                           isFullscreen ? "px-4 py-3.5" : "px-3.5 py-2.5"
                         }`}
                       >
                         <div className="min-w-0 truncate">
                           <span
-                            className={`font-mono font-semibold text-[#18181B] tabular-nums ${
+                            className={`font-mono font-semibold text-ink tabular-nums ${
                               isFullscreen ? "text-2xl" : "text-sm"
                             }`}
                           >
                             {item.pickupCode}
                           </span>
-                          <span className="ml-2.5 text-xs text-[#57534E]">
+                          <span className="ml-2.5 text-xs text-muted">
                             {item.maskedCustomerName} · {item.phoneLast3}
                           </span>
                           {item.isOwnOrder ? (
-                            <span className="ml-2 rounded border border-[#BFDBFE] bg-[#EFF6FF] px-1.5 py-0.5 text-[10px] font-medium text-[#1E40AF]">
+                            <span className="ml-2 rounded-control border border-accent bg-accent-soft px-1.5 py-0.5 text-label font-medium text-accent">
                               Của bạn
                             </span>
                           ) : null}
                         </div>
                         <span
-                          className={`shrink-0 rounded-md border px-2 py-0.5 text-[11px] font-medium ${statusInfo.badgeClass}`}
+                          className={`shrink-0 rounded-control border px-2 py-0.5 text-label font-medium ${statusInfo.badgeClass}`}
                         >
                           {statusInfo.label}
                         </span>
@@ -315,10 +315,10 @@ export function PickupBoard({
         </div>
 
         {!isFullscreen ? (
-          <div className="mt-4 border-t border-[#E6E2DA] pt-3 text-right">
+          <div className="mt-4 border-t border-line pt-3 text-right">
             <Link
               href="/board"
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#57534E] underline-offset-4 hover:text-[#18181B] hover:underline"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-muted underline-offset-4 hover:text-ink hover:underline"
             >
               <Monitor className="h-3.5 w-3.5" />
               <span>Mở chế độ màn hình quầy →</span>
@@ -330,7 +330,7 @@ export function PickupBoard({
       {/* Recent orders on this browser */}
       {!isFullscreen && recentOwnOrders.length > 0 ? (
         <div className="paper-card p-4">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-[#57534E]">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">
             Đơn gần đây trên máy này
           </h3>
           <div className="mt-2.5 flex flex-wrap gap-2">
@@ -338,12 +338,12 @@ export function PickupBoard({
               <Link
                 key={own.id}
                 href={`/orders/${own.id}`}
-                className="flex items-center gap-2 rounded-lg border border-[#E6E2DA] bg-[#FAF8F4] px-2.5 py-1.5 text-xs transition-colors hover:border-[#1E40AF] hover:bg-white"
+                className="flex items-center gap-2 rounded-control border border-line bg-paper px-2.5 py-1.5 text-xs transition-colors hover:border-accent hover:bg-surface"
               >
-                <span className="font-mono font-semibold text-[#18181B] tabular-nums">
+                <span className="font-mono font-semibold text-ink tabular-nums">
                   {own.pickupCode}
                 </span>
-                <span className="text-[#57534E]">
+                <span className="text-muted">
                   {ORDER_STATUS_META[own.status].label}
                 </span>
               </Link>
@@ -363,22 +363,22 @@ export function PickupBoard({
               setSelectedItem(null);
             }
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-scrim/50 px-4"
         >
           <div className="paper-card w-full max-w-sm p-6">
-            <div className="flex items-start justify-between gap-3 border-b border-[#E6E2DA] pb-3">
+            <div className="flex items-start justify-between gap-3 border-b border-line pb-3">
               <div className="flex items-center gap-2.5">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#EFF6FF] text-[#1E40AF]">
+                <span className="flex h-8 w-8 items-center justify-center rounded-control bg-accent-soft text-accent">
                   <Lock className="h-4 w-4" />
                 </span>
                 <div>
                   <h3
                     id="verify-modal-title"
-                    className="font-mono text-xl font-semibold text-[#18181B] tabular-nums"
+                    className="font-mono text-xl font-semibold text-ink tabular-nums"
                   >
                     {selectedItem.pickupCode}
                   </h3>
-                  <p className="text-xs text-[#57534E]">
+                  <p className="text-xs text-muted">
                     {selectedItem.maskedCustomerName} · {selectedItem.phoneLast3}
                   </p>
                 </div>
@@ -387,7 +387,7 @@ export function PickupBoard({
                 type="button"
                 onClick={() => setSelectedItem(null)}
                 aria-label="Đóng"
-                className="select-none rounded-lg px-2 py-1 text-sm text-[#57534E] hover:bg-[#F7F5F0] hover:text-[#18181B]"
+                className="select-none rounded-control px-2 py-1 text-sm text-muted hover:bg-hover hover:text-ink"
               >
                 ×
               </button>
@@ -397,7 +397,7 @@ export function PickupBoard({
               <div>
                 <label
                   htmlFor="board-verify-last4"
-                  className="block text-sm font-medium text-[#18181B]"
+                  className="block text-sm font-medium text-ink"
                 >
                   Nhập 4 số cuối điện thoại để xem giá &amp; VietQR
                 </label>
@@ -413,14 +413,14 @@ export function PickupBoard({
                     setPhoneLast4(e.target.value.replace(/\D/g, ""))
                   }
                   placeholder="4567"
-                  className="mt-1.5 w-full rounded-lg border border-[#E6E2DA] bg-[#FAF8F4] px-3 py-2.5 font-mono text-lg tracking-widest text-[#18181B] tabular-nums outline-none focus:border-[#1E40AF] focus:bg-white"
+                  className="mt-1.5 w-full rounded-control border border-line bg-paper px-3 py-2.5 font-mono text-lg tracking-widest text-ink tabular-nums focus:border-accent focus:bg-surface"
                 />
               </div>
 
               {verifyError ? (
                 <div
                   role="alert"
-                  className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs text-[#B91C1C]"
+                  className="rounded-control border border-danger bg-danger-soft px-3 py-2 text-xs text-danger"
                 >
                   {verifyError}
                 </div>
@@ -430,14 +430,14 @@ export function PickupBoard({
                 <button
                   type="submit"
                   disabled={verifying || phoneLast4.length !== 4}
-                  className="flex-1 select-none rounded-lg bg-[#1E40AF] px-4 py-2 text-sm font-medium text-white hover:bg-[#1E3A8A] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="flex-1 select-none rounded-control bg-accent px-4 py-2 text-sm font-medium text-inverse hover:bg-accent-hover disabled:cursor-not-allowed"
                 >
                   {verifying ? "Đang kiểm tra..." : "Mở chi tiết"}
                 </button>
                 <button
                   type="button"
                   onClick={() => setSelectedItem(null)}
-                  className="select-none rounded-lg border border-[#E6E2DA] bg-white px-4 py-2 text-sm text-[#57534E] hover:text-[#18181B]"
+                  className="select-none rounded-control border border-line bg-surface px-4 py-2 text-sm text-muted hover:text-ink"
                 >
                   Đóng
                 </button>

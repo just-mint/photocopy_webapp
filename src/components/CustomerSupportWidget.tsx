@@ -32,15 +32,15 @@ const BUG_STATUS_META: Record<
 > = {
   open: {
     label: "Mới",
-    badgeClass: "border-[#B45309] bg-[#FEF3C7] text-[#92400E]",
+    badgeClass: "border-warning bg-warning-soft text-warning",
   },
   in_progress: {
     label: "Đang xử lý",
-    badgeClass: "border-[#1E40AF] bg-[#DBEAFE] text-[#1E3A8A]",
+    badgeClass: "border-accent bg-selected text-accent-ink",
   },
   resolved: {
     label: "Đã sửa",
-    badgeClass: "border-[#15803D] bg-[#DCFCE7] text-[#14532D]",
+    badgeClass: "border-success bg-success-soft text-success",
   },
 };
 
@@ -343,16 +343,16 @@ export function CustomerSupportWidget() {
       {open ? (
         <section
           aria-label="Hỗ trợ và báo lỗi Photocopy 115"
-          className="pixel-card flex max-h-[min(560px,calc(100vh-8rem))] w-[calc(100vw-2rem)] flex-col overflow-hidden sm:w-[390px]"
+          className="surface-card flex max-h-[min(560px,calc(100vh-8rem))] w-[calc(100vw-2rem)] flex-col overflow-hidden sm:w-[390px]"
         >
           {/* Header */}
-          <div className="bg-[#FFFDF8]">
+          <div className="bg-surface">
             <div className="flex items-center justify-between gap-2 px-3 py-2.5">
               <div className="min-w-0">
-                <p className="font-pixel text-xs font-bold text-[#C82829] truncate">
+                <p className="font-display text-xs font-bold text-brand truncate">
                   {summary.shop.shopName} · HỖ TRỢ
                 </p>
-                <p className="font-mono text-[11px] text-[#63534B] truncate">
+                <p className="font-mono text-label text-muted truncate">
                   {summary.customer.displayName} ({summary.customer.phone})
                 </p>
               </div>
@@ -360,29 +360,29 @@ export function CustomerSupportWidget() {
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Đóng khung hỗ trợ"
-                className="pixel-btn-sm flex h-7 w-7 shrink-0 items-center justify-center bg-[#F6EFE2] text-[#241917] hover:bg-[#EBE1CF]"
+                className="action-sm flex h-7 w-7 shrink-0 items-center justify-center bg-paper text-ink hover:bg-hover"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="pixel-awning-strip w-full" aria-hidden="true" />
+            <div className="brand-rule w-full" aria-hidden="true" />
           </div>
 
           {/* 2 Tabs */}
-          <div className="grid grid-cols-2 border-b-2 border-[#241917] bg-[#EBE1CF]">
+          <div className="grid grid-cols-2 border-b border-line bg-subtle">
             <button
               type="button"
               onClick={() => setActiveTab("chat")}
               className={`flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold transition-colors ${
                 activeTab === "chat"
-                  ? "bg-[#2B5B84] text-white"
-                  : "text-[#241917] hover:bg-[#F6EFE2]"
+                  ? "bg-accent text-inverse"
+                  : "text-ink hover:bg-hover"
               }`}
             >
               <MessageSquare className="h-3.5 w-3.5" />
               <span>Nhắn tiệm</span>
               {summary.unreadChatCount > 0 ? (
-                <span className="border border-[#241917] bg-[#C82829] px-1.5 py-0.2 font-mono text-[10px] font-bold text-white">
+                <span className="border border-line bg-danger px-1.5 py-0.2 font-mono text-label font-bold text-inverse">
                   {summary.unreadChatCount}
                 </span>
               ) : null}
@@ -390,16 +390,16 @@ export function CustomerSupportWidget() {
             <button
               type="button"
               onClick={() => setActiveTab("bug")}
-              className={`flex items-center justify-center gap-1.5 border-l-2 border-[#241917] px-3 py-2 text-xs font-bold transition-colors ${
+              className={`flex items-center justify-center gap-1.5 border-l border-line px-3 py-2 text-xs font-bold transition-colors ${
                 activeTab === "bug"
-                  ? "bg-[#2B5B84] text-white"
-                  : "text-[#241917] hover:bg-[#F6EFE2]"
+                  ? "bg-accent text-inverse"
+                  : "text-ink hover:bg-hover"
               }`}
             >
               <Bug className="h-3.5 w-3.5" />
               <span>Báo lỗi</span>
               {summary.unreadBugCount > 0 ? (
-                <span className="border border-[#241917] bg-[#C82829] px-1.5 py-0.2 font-mono text-[10px] font-bold text-white">
+                <span className="border border-line bg-danger px-1.5 py-0.2 font-mono text-label font-bold text-inverse">
                   {summary.unreadBugCount}
                 </span>
               ) : null}
@@ -408,9 +408,9 @@ export function CustomerSupportWidget() {
 
           {/* Tab Body */}
           {activeTab === "chat" ? (
-            <div className="flex min-h-0 flex-1 flex-col bg-[#FFFDF8]">
+            <div className="flex min-h-0 flex-1 flex-col bg-surface">
               {!summary.shop.isOpen ? (
-                <div className="border-b-2 border-[#B45309] bg-[#FEF3C7] px-3 py-2 text-[11px] font-medium text-[#92400E]">
+                <div className="border-b border-warning bg-warning-soft px-3 py-2 text-label font-medium text-warning">
                   Tiệm đang tạm nghỉ ({summary.shop.openingHoursText}). Bạn cứ
                   nhắn trước, tiệm mở lại sẽ trả lời ngay.
                 </div>
@@ -421,13 +421,13 @@ export function CustomerSupportWidget() {
                 className="flex-1 space-y-2.5 overflow-y-auto p-3"
               >
                 {chatLoading && messages.length === 0 ? (
-                  <p className="py-6 text-center font-mono text-xs text-[#63534B]">
+                  <p className="py-6 text-center font-mono text-xs text-muted">
                     Đang tải tin nhắn...
                   </p>
                 ) : messages.length === 0 ? (
-                  <div className="pixel-panel p-3 text-xs leading-relaxed text-[#63534B]">
+                  <div className="surface-panel p-3 text-xs leading-relaxed text-muted">
                     Xin chào{" "}
-                    <strong className="text-[#241917]">
+                    <strong className="text-ink">
                       {summary.customer.displayName}
                     </strong>
                     ! Bạn cần hỏi giấy in, đóng gáy hay kiểm tra đơn hàng cứ
@@ -444,18 +444,18 @@ export function CustomerSupportWidget() {
                         }`}
                       >
                         <div
-                          className={`max-w-[85%] border-2 border-[#241917] px-2.5 py-2 text-xs shadow-[2px_2px_0px_#241917] ${
+                          className={`max-w-[85%] border border-line px-2.5 py-2 text-xs ${
                             isCustomer
-                              ? "bg-[#2B5B84] text-white"
-                              : "bg-[#F6EFE2] text-[#241917]"
+                              ? "bg-accent text-inverse"
+                              : "bg-paper text-ink"
                           }`}
                         >
                           {msg.orderPickupCode ? (
                             <span
-                              className={`mb-1 inline-flex items-center gap-1 border px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+                              className={`mb-1 inline-flex items-center gap-1 border px-1.5 py-0.5 font-mono text-label font-bold ${
                                 isCustomer
-                                  ? "border-white/50 bg-[#1E4363] text-white"
-                                  : "border-[#241917] bg-[#FFFDF8] text-[#2B5B84]"
+                                  ? "border-inverse/50 bg-accent-hover text-inverse"
+                                  : "border-line bg-surface text-accent"
                               }`}
                             >
                               <Tag className="h-2.5 w-2.5" />
@@ -477,7 +477,7 @@ export function CustomerSupportWidget() {
                                   href={url}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="block border border-[#241917] bg-white"
+                                  className="block border border-line bg-surface"
                                 >
                                   {/* eslint-disable-next-line @next/next/no-img-element */}
                                   <img
@@ -489,12 +489,12 @@ export function CustomerSupportWidget() {
                               ))}
                             </div>
                           ) : msg.attachmentsPurged ? (
-                            <p className="mt-1 font-mono text-[10px] italic opacity-80">
+                            <p className="mt-1 font-mono text-label italic">
                               (Ảnh đã tự xóa sau 14 ngày)
                             </p>
                           ) : null}
                         </div>
-                        <span className="mt-1 font-mono text-[10px] text-[#63534B]">
+                        <span className="mt-1 font-mono text-label text-muted">
                           {isCustomer ? "Bạn" : "Quầy 115"} ·{" "}
                           {formatShortTime(msg.createdAt)}
                         </span>
@@ -505,9 +505,9 @@ export function CustomerSupportWidget() {
               </div>
 
               {/* Chat composer */}
-              <div className="border-t-2 border-[#241917] bg-[#F6EFE2] p-2.5">
+              <div className="border-t border-line bg-paper p-2.5">
                 {summary.contextOrder && attachOrderContext ? (
-                  <div className="mb-2 flex items-center justify-between border border-[#241917] bg-[#FFFDF8] px-2 py-1 font-mono text-[11px] text-[#2B5B84]">
+                  <div className="mb-2 flex items-center justify-between border border-line bg-surface px-2 py-1 font-mono text-label text-accent">
                     <span className="flex items-center gap-1 font-bold">
                       <Tag className="h-3 w-3" />
                       Gắn mã đơn {summary.contextOrder.pickupCode}
@@ -515,7 +515,7 @@ export function CustomerSupportWidget() {
                     <button
                       type="button"
                       onClick={() => setAttachOrderContext(false)}
-                      className="text-[#63534B] hover:text-[#C82829]"
+                      className="text-muted hover:text-danger"
                       aria-label="Bỏ gắn mã đơn"
                     >
                       <X className="h-3.5 w-3.5" />
@@ -528,7 +528,7 @@ export function CustomerSupportWidget() {
                     {chatFiles.map((file, idx) => (
                       <div
                         key={`${file.name}-${idx}`}
-                        className="flex items-center gap-1 border border-[#241917] bg-[#FFFDF8] px-2 py-0.5 font-mono text-[10px]"
+                        className="flex items-center gap-1 border border-line bg-surface px-2 py-0.5 font-mono text-label"
                       >
                         <span className="max-w-[110px] truncate">
                           {file.name}
@@ -541,7 +541,7 @@ export function CustomerSupportWidget() {
                             )
                           }
                           aria-label="Xóa ảnh"
-                          className="text-[#C82829]"
+                          className="text-danger"
                         >
                           <X className="h-3 w-3" />
                         </button>
@@ -551,7 +551,7 @@ export function CustomerSupportWidget() {
                 ) : null}
 
                 {chatError ? (
-                  <p className="mb-1.5 text-[11px] font-semibold text-[#C82829]">
+                  <p className="mb-1.5 text-label font-semibold text-danger">
                     {chatError}
                   </p>
                 ) : null}
@@ -578,7 +578,7 @@ export function CustomerSupportWidget() {
                     disabled={chatSending || chatFiles.length >= 3}
                     onClick={() => chatFileInputRef.current?.click()}
                     title="Đính kèm tối đa 3 ảnh"
-                    className="pixel-btn-sm flex h-9 w-9 shrink-0 items-center justify-center bg-[#FFFDF8] text-[#241917] hover:bg-[#EBE1CF] disabled:opacity-50"
+                    className="action-sm flex h-9 w-9 shrink-0 items-center justify-center bg-surface text-ink hover:bg-hover"
                   >
                     <ImagePlus className="h-4 w-4" />
                   </button>
@@ -593,7 +593,7 @@ export function CustomerSupportWidget() {
                       }
                     }}
                     placeholder="Nhập tin nhắn cho tiệm..."
-                    className="max-h-24 min-h-[36px] flex-1 resize-none border-2 border-[#241917] bg-[#FFFDF8] px-2.5 py-1.5 text-xs text-[#241917] focus:outline-none"
+                    className="max-h-24 min-h-[36px] flex-1 resize-none border border-line bg-surface px-2.5 py-1.5 text-xs text-ink"
                   />
                   <button
                     type="button"
@@ -602,7 +602,7 @@ export function CustomerSupportWidget() {
                       (!chatBody.trim() && chatFiles.length === 0)
                     }
                     onClick={() => void handleSendChat()}
-                    className="pixel-btn-sm flex h-9 shrink-0 items-center gap-1 bg-[#2B5B84] px-3 text-xs font-bold text-white hover:bg-[#1E4363] disabled:opacity-50"
+                    className="action-sm flex h-9 shrink-0 items-center gap-1 bg-accent px-3 text-xs font-bold text-inverse hover:bg-accent-hover"
                   >
                     <Send className="h-3.5 w-3.5" />
                     <span>{chatSending ? "..." : "Gửi"}</span>
@@ -611,16 +611,16 @@ export function CustomerSupportWidget() {
               </div>
             </div>
           ) : (
-            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-[#FFFDF8] p-3 space-y-3">
+            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-surface p-3 space-y-3">
               <form
                 onSubmit={handleSubmitBug}
-                className="pixel-panel space-y-2.5 p-2.5"
+                className="surface-panel space-y-2.5 p-2.5"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs font-bold text-[#241917]">
+                  <p className="text-xs font-bold text-ink">
                     Gửi phiếu báo lỗi web
                   </p>
-                  <span className="border border-[#241917] bg-[#FFFDF8] px-1.5 py-0.5 font-mono text-[10px] text-[#63534B] truncate max-w-[155px]">
+                  <span className="border border-line bg-surface px-1.5 py-0.5 font-mono text-label text-muted truncate max-w-[155px]">
                     Trang: {pathname}
                   </span>
                 </div>
@@ -633,7 +633,7 @@ export function CustomerSupportWidget() {
                   value={bugTitle}
                   onChange={(e) => setBugTitle(e.target.value)}
                   placeholder="Tiêu đề ngắn gọn (vd: Không xem trước được PDF)"
-                  className="w-full border-2 border-[#241917] bg-[#FFFDF8] px-2.5 py-1.5 text-xs text-[#241917] focus:outline-none"
+                  className="w-full border border-line bg-surface px-2.5 py-1.5 text-xs text-ink"
                 />
 
                 <textarea
@@ -644,7 +644,7 @@ export function CustomerSupportWidget() {
                   value={bugDesc}
                   onChange={(e) => setBugDesc(e.target.value)}
                   placeholder="Mô tả bước bạn gặp lỗi để tiệm kiểm tra nhanh..."
-                  className="w-full resize-none border-2 border-[#241917] bg-[#FFFDF8] px-2.5 py-1.5 text-xs text-[#241917] focus:outline-none"
+                  className="w-full resize-none border border-line bg-surface px-2.5 py-1.5 text-xs text-ink"
                 />
 
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -669,7 +669,7 @@ export function CustomerSupportWidget() {
                       type="button"
                       disabled={bugSubmitting || bugFiles.length >= 3}
                       onClick={() => bugFileInputRef.current?.click()}
-                      className="pixel-btn-sm inline-flex items-center gap-1 bg-[#FFFDF8] px-2.5 py-1 text-[11px] font-semibold text-[#241917] hover:bg-[#EBE1CF] disabled:opacity-50"
+                      className="action-sm inline-flex items-center gap-1 bg-surface px-2.5 py-1 text-label font-semibold text-ink hover:bg-hover"
                     >
                       <ImagePlus className="h-3.5 w-3.5" />
                       <span>Ảnh lỗi ({bugFiles.length}/3)</span>
@@ -679,7 +679,7 @@ export function CustomerSupportWidget() {
                   <button
                     type="submit"
                     disabled={bugSubmitting}
-                    className="pixel-btn-sm bg-[#C82829] px-3 py-1 text-xs font-bold text-white hover:bg-[#A61E1F] disabled:opacity-50"
+                    className="action-sm bg-danger px-3 py-1 text-xs font-bold text-inverse hover:bg-danger-hover"
                   >
                     {bugSubmitting ? "Đang gửi..." : "Gửi báo lỗi"}
                   </button>
@@ -690,7 +690,7 @@ export function CustomerSupportWidget() {
                     {bugFiles.map((file, idx) => (
                       <div
                         key={`${file.name}-${idx}`}
-                        className="flex items-center gap-1 border border-[#241917] bg-[#FFFDF8] px-2 py-0.5 font-mono text-[10px]"
+                        className="flex items-center gap-1 border border-line bg-surface px-2 py-0.5 font-mono text-label"
                       >
                         <span className="max-w-[120px] truncate">
                           {file.name}
@@ -703,7 +703,7 @@ export function CustomerSupportWidget() {
                             )
                           }
                           aria-label="Xóa ảnh lỗi"
-                          className="text-[#C82829]"
+                          className="text-danger"
                         >
                           <X className="h-3 w-3" />
                         </button>
@@ -713,12 +713,12 @@ export function CustomerSupportWidget() {
                 ) : null}
 
                 {bugError ? (
-                  <p className="text-[11px] font-semibold text-[#C82829]">
+                  <p className="text-label font-semibold text-danger">
                     {bugError}
                   </p>
                 ) : null}
                 {bugSuccess ? (
-                  <p className="text-[11px] font-semibold text-[#15803D]">
+                  <p className="text-label font-semibold text-success">
                     {bugSuccess}
                   </p>
                 ) : null}
@@ -726,16 +726,16 @@ export function CustomerSupportWidget() {
 
               {/* Submitted bugs history */}
               <div className="space-y-2">
-                <p className="font-mono text-[11px] font-bold uppercase text-[#63534B]">
+                <p className="font-mono text-label font-bold uppercase text-muted">
                   Báo lỗi đã gửi ({bugs.length})
                 </p>
 
                 {bugsLoading && bugs.length === 0 ? (
-                  <p className="py-3 text-center font-mono text-xs text-[#63534B]">
+                  <p className="py-3 text-center font-mono text-xs text-muted">
                     Đang tải danh sách...
                   </p>
                 ) : bugs.length === 0 ? (
-                  <p className="border-2 border-dashed border-[#241917]/25 p-3 text-center text-xs text-[#63534B]">
+                  <p className="border border-dashed border-line p-3 text-center text-xs text-muted">
                     Bạn chưa gửi phiếu báo lỗi nào.
                   </p>
                 ) : (
@@ -744,19 +744,19 @@ export function CustomerSupportWidget() {
                     return (
                       <article
                         key={bug.id}
-                        className="border-2 border-[#241917] bg-[#FFFDF8] p-2.5 shadow-[2px_2px_0px_#241917]"
+                        className="border border-line bg-surface p-2.5"
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <h3 className="text-xs font-bold text-[#241917]">
+                          <h3 className="text-xs font-bold text-ink">
                             {bug.title}
                           </h3>
                           <span
-                            className={`shrink-0 border px-1.5 py-0.5 font-mono text-[10px] font-bold ${meta.badgeClass}`}
+                            className={`shrink-0 border px-1.5 py-0.5 font-mono text-label font-bold ${meta.badgeClass}`}
                           >
                             {meta.label}
                           </span>
                         </div>
-                        <p className="mt-1 whitespace-pre-wrap text-[11px] leading-relaxed text-[#63534B]">
+                        <p className="mt-1 whitespace-pre-wrap text-label leading-relaxed text-muted">
                           {bug.description}
                         </p>
                         {bug.attachmentUrls.length > 0 ? (
@@ -767,7 +767,7 @@ export function CustomerSupportWidget() {
                                 href={url}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="block border border-[#241917]"
+                                className="block border border-line"
                               >
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img
@@ -780,14 +780,14 @@ export function CustomerSupportWidget() {
                           </div>
                         ) : null}
                         {bug.shopReply ? (
-                          <div className="mt-2 border-l-4 border-[#2B5B84] bg-[#F6EFE2] px-2 py-1.5 text-[11px] text-[#241917]">
-                            <strong className="text-[#2B5B84]">
+                          <div className="mt-2 border-l-4 border-accent bg-paper px-2 py-1.5 text-label text-ink">
+                            <strong className="text-accent">
                               Quầy 115 phản hồi:
                             </strong>{" "}
                             {bug.shopReply}
                           </div>
                         ) : null}
-                        <p className="mt-1.5 font-mono text-[10px] text-[#63534B]">
+                        <p className="mt-1.5 font-mono text-label text-muted">
                           {bug.pagePath} · {formatShortTime(bug.createdAt)}
                         </p>
                       </article>
@@ -806,12 +806,12 @@ export function CustomerSupportWidget() {
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-label={open ? "Thu gọn hỗ trợ" : "Mở hỗ trợ & báo lỗi"}
-        className="pixel-btn relative flex items-center gap-2 border-2 border-[#241917] bg-[#2B5B84] px-3.5 py-2.5 text-xs font-bold text-white shadow-[3px_3px_0px_#241917] hover:bg-[#1E4363]"
+        className="action relative flex items-center gap-2 border border-line bg-accent px-3.5 py-2.5 text-xs font-bold text-inverse hover:bg-accent-hover"
       >
         <MessageSquare className="h-4 w-4 shrink-0" />
-        <span className="font-pixel text-[11px]">Hỗ trợ</span>
+        <span className="font-display text-label">Hỗ trợ</span>
         {summary.totalUnreadCount > 0 ? (
-          <span className="absolute -right-2 -top-2 flex h-5 min-w-5 items-center justify-center border-2 border-[#241917] bg-[#C82829] px-1 font-mono text-[10px] font-bold text-white">
+          <span className="absolute -right-2 -top-2 flex h-5 min-w-5 items-center justify-center border border-line bg-danger px-1 font-mono text-label font-bold text-inverse">
             {summary.totalUnreadCount}
           </span>
         ) : null}

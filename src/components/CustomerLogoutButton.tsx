@@ -21,7 +21,7 @@ export function CustomerLogoutButton() {
       type="button"
       disabled={busy}
       onClick={handleLogout}
-      className="pixel-btn-sm inline-flex select-none items-center gap-1.5 bg-[#FFFDF8] px-3 py-1.5 text-xs font-bold text-[#241917] hover:bg-[#FEE2E2] hover:text-[#991B1B] disabled:opacity-50"
+      className="action-sm inline-flex select-none items-center gap-1.5 bg-surface px-3 py-1.5 text-xs font-bold text-ink hover:bg-danger-soft hover:text-danger"
     >
       <LogOut className="h-3.5 w-3.5" />
       <span>{busy ? "Đang thoát..." : "Đăng xuất"}</span>

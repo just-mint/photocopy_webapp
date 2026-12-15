@@ -14,7 +14,7 @@ import type { PrintPreviewSpec } from "./types";
 const PrintBookletCanvas = dynamic(() => import("./PrintBookletCanvas"), {
   ssr: false,
   loading: () => (
-    <div className="flex h-[280px] items-center justify-center border-2 border-[#241917] bg-[#EBE1CF] font-mono text-xs text-[#63534B]">
+    <div className="flex h-[280px] items-center justify-center border border-line bg-subtle font-mono text-xs text-muted">
       Đang khởi tạo xem trước 3D...
     </div>
   ),
@@ -36,31 +36,31 @@ export function PrintBookletPreview({
   const showBody = !collapsibleOnMobile || mobileOpen;
 
   return (
-    <section className="pixel-card p-4 sm:p-5">
+    <section className="surface-card p-4 sm:p-5">
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[#241917] bg-[#2B5B84] text-white">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center border border-line bg-accent text-inverse">
             <Box className="h-4 w-4" />
           </span>
           <div className="min-w-0">
-            <h2 className="truncate text-sm font-bold text-[#241917]">
+            <h2 className="truncate text-sm font-bold text-ink">
               Xem trước bản in 3D
             </h2>
-            <p className="truncate font-mono text-[11px] text-[#63534B]">
+            <p className="truncate font-mono text-label text-muted">
               {spec.titleLabel || "Mẫu A4 mặc định"}
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="border-2 border-[#241917] bg-[#F6EFE2] px-2 py-0.5 font-mono text-xs font-bold text-[#241917] tabular-nums">
+          <span className="border border-line bg-paper px-2 py-0.5 font-mono text-xs font-bold text-ink tabular-nums">
             ×{spec.copies} bản
           </span>
           {collapsibleOnMobile ? (
             <button
               type="button"
               onClick={() => setMobileOpen((v) => !v)}
-              className="pixel-btn-sm flex items-center gap-1 bg-[#FFFDF8] px-2.5 py-1 text-xs font-semibold text-[#241917]"
+              className="action-sm flex items-center gap-1 bg-surface px-2.5 py-1 text-xs font-semibold text-ink"
             >
               <span>{mobileOpen ? "Thu gọn" : "Xem 3D"}</span>
               {mobileOpen ? (
@@ -78,25 +78,25 @@ export function PrintBookletPreview({
           <PrintBookletCanvas spec={spec} />
 
           <div className="mt-3 flex flex-wrap gap-1.5 text-xs">
-            <span className="border-2 border-[#241917] bg-[#241917] px-2 py-0.5 font-pixel text-[11px] text-[#FFFDF8]">
+            <span className="border border-line bg-ink px-2 py-0.5 font-display text-label text-inverse">
               {spec.paperSize}
             </span>
-            <span className="border-2 border-[#241917] bg-[#F6EFE2] px-2 py-0.5 font-medium text-[#241917]">
+            <span className="border border-line bg-paper px-2 py-0.5 font-medium text-ink">
               {COLOR_LABELS[spec.colorMode]}
             </span>
-            <span className="border-2 border-[#241917] bg-[#F6EFE2] px-2 py-0.5 font-medium text-[#241917]">
+            <span className="border border-line bg-paper px-2 py-0.5 font-medium text-ink">
               {SIDES_LABELS[spec.sides]}
             </span>
-            <span className="border-2 border-[#241917] bg-[#FFFDF8] px-2 py-0.5 font-mono font-semibold text-[#241917] tabular-nums">
+            <span className="border border-line bg-surface px-2 py-0.5 font-mono font-semibold text-ink tabular-nums">
               {spec.physicalSheets} tờ/bản
             </span>
             {spec.coverType !== "none" ? (
-              <span className="border-2 border-[#1E4363] bg-[#DBEAFE] px-2 py-0.5 font-semibold text-[#1E4363]">
+              <span className="border border-accent-hover bg-selected px-2 py-0.5 font-semibold text-accent-ink">
                 {COVER_LABELS[spec.coverType]}
               </span>
             ) : null}
             {spec.finishing !== "none" ? (
-              <span className="border-2 border-[#1E4363] bg-[#DBEAFE] px-2 py-0.5 font-semibold text-[#1E4363]">
+              <span className="border border-accent-hover bg-selected px-2 py-0.5 font-semibold text-accent-ink">
                 {FINISHING_LABELS[spec.finishing]}
               </span>
             ) : null}

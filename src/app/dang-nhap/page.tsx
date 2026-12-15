@@ -57,7 +57,7 @@ export default async function CustomerLoginPage({
         rightLink={{ href: "/", label: "← Trang chọn chế độ" }}
       />
 
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <main className="mx-auto max-w-6xl px-gutter py-section">
         <CustomerAuthForm nextPath={nextPath} />
       </main>
     </div>

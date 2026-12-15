@@ -21,7 +21,7 @@ export function LogoutButton() {
       type="button"
       onClick={handleLogout}
       disabled={loading}
-      className="inline-flex select-none items-center gap-1.5 rounded-lg border border-[#E6E2DA] bg-white px-3 py-1.5 text-xs font-medium text-[#57534E] transition-colors hover:border-[#D6D3CD] hover:text-[#18181B] disabled:opacity-50"
+      className="inline-flex select-none items-center gap-1.5 rounded-control border border-control bg-surface px-3 py-1.5 text-xs font-medium text-muted transition-colors hover:border-line hover:text-ink"
     >
       <LogOut className="h-3.5 w-3.5" />
       <span>{loading ? "Đang thoát..." : "Đăng xuất"}</span>

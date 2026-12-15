@@ -191,15 +191,15 @@ export function OrderStatusClient(props: OrderPageProps) {
     return (
       <main className="mx-auto max-w-md px-4 py-12">
         <div className="paper-card p-6">
-          <div className="flex items-center gap-3 border-b border-[#E6E2DA] pb-4">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EFF6FF] text-[#1E40AF]">
+          <div className="flex items-center gap-3 border-b border-line pb-4">
+            <span className="flex h-10 w-10 items-center justify-center rounded-control bg-accent-soft text-accent">
               <Lock className="h-5 w-5" />
             </span>
             <div>
-              <p className="font-mono text-2xl font-semibold text-[#18181B] tabular-nums">
+              <p className="font-mono text-2xl font-semibold text-ink tabular-nums">
                 {maskedCode}
               </p>
-              <p className="text-xs text-[#57534E]">
+              <p className="text-xs text-muted">
                 {maskedName} · {maskedTail}
               </p>
             </div>
@@ -209,7 +209,7 @@ export function OrderStatusClient(props: OrderPageProps) {
             <div>
               <label
                 htmlFor="phone-last4"
-                className="block text-sm font-medium text-[#18181B]"
+                className="block text-sm font-medium text-ink"
               >
                 Nhập 4 số cuối điện thoại đặt đơn để xem chi tiết
               </label>
@@ -223,14 +223,14 @@ export function OrderStatusClient(props: OrderPageProps) {
                 value={phoneLast4}
                 onChange={(e) => setPhoneLast4(e.target.value.replace(/\D/g, ""))}
                 placeholder="4567"
-                className="mt-1.5 w-full rounded-lg border border-[#E6E2DA] bg-[#FAF8F4] px-3 py-2.5 font-mono text-lg tracking-widest text-[#18181B] tabular-nums outline-none focus:border-[#1E40AF] focus:bg-white"
+                className="mt-1.5 w-full rounded-control border border-line bg-paper px-3 py-2.5 font-mono text-lg tracking-widest text-ink tabular-nums focus:border-accent focus:bg-surface"
               />
             </div>
 
             {verifyError ? (
               <div
                 role="alert"
-                className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-sm text-[#B91C1C]"
+                className="rounded-control border border-danger bg-danger-soft px-3 py-2 text-sm text-danger"
               >
                 {verifyError}
               </div>
@@ -239,16 +239,16 @@ export function OrderStatusClient(props: OrderPageProps) {
             <button
               type="submit"
               disabled={verifying || phoneLast4.length !== 4}
-              className="w-full select-none rounded-xl bg-[#1E40AF] px-4 py-2.5 text-sm font-medium text-white shadow-xs transition-colors hover:bg-[#1E3A8A] disabled:cursor-not-allowed disabled:opacity-50"
+              className="w-full select-none rounded-control bg-accent px-4 py-2.5 text-sm font-medium text-inverse transition-colors hover:bg-accent-hover disabled:cursor-not-allowed"
             >
               {verifying ? "Đang kiểm tra..." : "Mở chi tiết đơn"}
             </button>
           </form>
 
-          <div className="mt-5 border-t border-[#E6E2DA] pt-4 text-sm">
+          <div className="mt-5 border-t border-line pt-4 text-sm">
             <Link
               href="/"
-              className="text-[#57534E] underline-offset-4 hover:text-[#18181B] hover:underline"
+              className="text-muted underline-offset-4 hover:text-ink hover:underline"
             >
               ← Quay lại trang chủ
             </Link>
@@ -282,44 +282,44 @@ export function OrderStatusClient(props: OrderPageProps) {
       <div className="flex items-center justify-between text-sm">
         <Link
           href={nextOrderHref}
-          className="pixel-btn-sm bg-[#FFFBF0] px-3 py-1.5 text-xs font-semibold text-[#1A1626] hover:bg-[#F3EAD6]"
+          className="action-sm bg-warning-soft px-3 py-1.5 text-xs font-semibold text-ink hover:bg-hover"
         >
           ← Gửi thêm đơn khác
         </Link>
-        <span className="border-2 border-[#1A1626] bg-[#FFFBF0] px-2 py-0.5 font-mono text-xs font-semibold text-[#585068]">
+        <span className="border border-line bg-warning-soft px-2 py-0.5 font-mono text-xs font-semibold text-muted">
           {order.businessDate}
         </span>
       </div>
 
       {/* Receipt Header Card */}
-      <section className="pixel-card p-6">
+      <section className="surface-card p-panel">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="font-mono text-xs font-bold uppercase tracking-wider text-[#63534B]">
+            <p className="font-mono text-xs font-bold uppercase tracking-wider text-muted">
               Mã lấy đơn của bạn
             </p>
-            <h1 className="font-pixel mt-1 text-4xl font-bold tracking-tight text-[#C82829] tabular-nums">
+            <h1 className="font-display mt-1 text-display font-bold tracking-tight text-brand tabular-nums">
               {order.pickupCode}
             </h1>
-            <p className="mt-2 text-sm font-medium text-[#63534B]">
+            <p className="mt-2 text-sm font-medium text-muted">
               {order.customerName} · {order.customerPhone}
             </p>
           </div>
 
           <div className="text-left sm:text-right">
             <span
-              className={`inline-block border-2 px-3 py-1 text-xs font-bold ${statusMeta.badgeClass}`}
+              className={`inline-block border px-3 py-1 text-xs font-bold ${statusMeta.badgeClass}`}
             >
               {statusMeta.label}
             </span>
-            <p className="mt-3 text-xs text-[#63534B]">
+            <p className="mt-3 text-xs text-muted">
               {order.finalPriceVnd !== null
                 ? "Tổng tiền xác nhận"
                 : order.isPriceEstimate
                   ? "Tổng tạm tính"
                   : "Tổng tiền dự kiến"}
             </p>
-            <p className="font-mono text-2xl font-bold text-[#241917] tabular-nums">
+            <p className="font-mono text-2xl font-bold text-ink tabular-nums">
               {formatVnd(displayPrice)}
             </p>
           </div>
@@ -327,16 +327,16 @@ export function OrderStatusClient(props: OrderPageProps) {
 
         {/* 4-Step Connected Pixel Progress Track */}
         {order.status !== "cancelled" ? (
-          <div className="relative mt-5 border-t-2 border-dashed border-[#241917]/30 pt-5">
+          <div className="relative mt-5 border-t border-line pt-5">
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute top-[36px] right-[12.5%] left-[12.5%] h-1 bg-[#EBE1CF]"
+              className="pointer-events-none absolute top-[36px] right-[12.5%] left-[12.5%] h-1 bg-subtle"
             >
               <div
                 className={`h-full transition-all duration-300 ${
                   order.status === "ready" || order.status === "picked_up"
-                    ? "bg-[#15803D]"
-                    : "bg-[#2B5B84]"
+                    ? "bg-success"
+                    : "bg-accent"
                 }`}
                 style={{
                   width: `${Math.min(100, Math.max(0, (stepIndex / 3) * 100))}%`,
@@ -354,21 +354,21 @@ export function OrderStatusClient(props: OrderPageProps) {
                 return (
                   <div key={step.label} className="text-center">
                     <div
-                      className={`mx-auto flex h-8 w-8 items-center justify-center border-2 text-xs font-bold ${
+                      className={`mx-auto flex h-8 w-8 items-center justify-center border text-xs font-bold ${
                         completed
-                          ? "border-[#15803D] bg-[#DCFCE7] text-[#14532D]"
+                          ? "border-success bg-success-soft text-success"
                           : current
-                            ? "border-[#241917] bg-[#2B5B84] text-white shadow-[2px_2px_0px_#241917]"
-                            : "border-[#241917]/40 bg-[#F6EFE2] text-[#63534B]"
+                            ? "border-line bg-accent text-inverse"
+                            : "border-line bg-paper text-muted"
                       }`}
                     >
                       <Icon className="h-4 w-4" />
                     </div>
                     <p
-                      className={`mt-1.5 text-[11px] font-semibold ${
+                      className={`mt-1.5 text-label font-semibold ${
                         completed || current
-                          ? "text-[#241917]"
-                          : "text-[#63534B]"
+                          ? "text-ink"
+                          : "text-muted"
                       }`}
                     >
                       {step.label}
@@ -380,36 +380,36 @@ export function OrderStatusClient(props: OrderPageProps) {
           </div>
         ) : null}
 
-        <p className="mt-4 border-t border-[#E6E2DA] pt-4 text-sm text-[#57534E]">
+        <p className="mt-4 border-t border-line pt-4 text-sm text-muted">
           {statusMeta.description}
         </p>
 
         {order.operatorNote ? (
-          <div className="mt-4 rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] px-4 py-3 text-sm text-[#1E3A8A]">
+          <div className="mt-4 rounded-control border border-accent bg-accent-soft px-4 py-3 text-sm text-accent-ink">
             <strong>Ghi chú từ quầy:</strong> {order.operatorNote}
           </div>
         ) : null}
 
         {canCancel ? (
-          <div className="mt-5 border-t border-[#E6E2DA] pt-4">
+          <div className="mt-5 border-t border-line pt-4">
             {!confirmingCancel ? (
               <button
                 type="button"
                 onClick={() => setConfirmingCancel(true)}
-                className="select-none rounded-lg border border-[#FECACA] bg-white px-3.5 py-2 text-xs font-medium text-[#B91C1C] transition-colors hover:bg-[#FEF2F2]"
+                className="select-none rounded-control border border-danger bg-surface px-3.5 py-2 text-xs font-medium text-danger transition-colors hover:bg-danger-soft"
               >
                 Hủy đơn này
               </button>
             ) : (
               <div className="flex flex-wrap items-center gap-3">
-                <span className="text-sm text-[#18181B]">
+                <span className="text-sm text-ink">
                   Bạn chắc chắn muốn hủy đơn {order.pickupCode}?
                 </span>
                 <button
                   type="button"
                   disabled={cancelling}
                   onClick={handleCancel}
-                  className="select-none rounded-lg bg-[#B91C1C] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#991B1B] disabled:opacity-50"
+                  className="select-none rounded-control bg-danger px-3.5 py-1.5 text-xs font-medium text-inverse hover:bg-danger-hover"
                 >
                   {cancelling ? "Đang hủy..." : "Xác nhận hủy đơn"}
                 </button>
@@ -417,14 +417,14 @@ export function OrderStatusClient(props: OrderPageProps) {
                   type="button"
                   disabled={cancelling}
                   onClick={() => setConfirmingCancel(false)}
-                  className="select-none rounded-lg border border-[#E6E2DA] bg-white px-3.5 py-1.5 text-xs font-medium text-[#57534E]"
+                  className="select-none rounded-control border border-line bg-surface px-3.5 py-1.5 text-xs font-medium text-muted"
                 >
                   Giữ lại
                 </button>
               </div>
             )}
             {cancelError ? (
-              <p className="mt-2 text-xs text-[#B91C1C]">{cancelError}</p>
+              <p className="mt-2 text-xs text-danger">{cancelError}</p>
             ) : null}
           </div>
         ) : null}
@@ -443,43 +443,43 @@ export function OrderStatusClient(props: OrderPageProps) {
       {isUnpaid ? (
         <section className="paper-card p-6">
           <div className="flex items-center gap-2">
-            <QrCode className="h-4.5 w-4.5 text-[#1E40AF]" />
-            <h2 className="text-base font-semibold text-[#18181B]">
+            <QrCode className="h-4.5 w-4.5 text-accent" />
+            <h2 className="text-base font-semibold text-ink">
               Thanh toán chuyển khoản VietQR
             </h2>
           </div>
 
           {payment.hasBankConfigured && payment.vietQrDataUrl ? (
             <div className="mt-4 flex flex-col items-start gap-6 sm:flex-row sm:items-center">
-              <div className="rounded-xl border border-[#E6E2DA] bg-white p-2.5 shadow-xs">
+              <div className="rounded-control border border-line bg-surface p-2.5">
                 <img
                   src={payment.vietQrDataUrl}
                   alt={`Mã VietQR thanh toán ${order.pickupCode}`}
                   width={220}
                   height={220}
-                  className="h-[220px] w-[220px]"
+                  className="aspect-square h-auto w-full max-w-[220px]"
                 />
               </div>
 
               <dl className="flex-1 space-y-2.5 text-sm">
                 <div>
-                  <dt className="text-xs text-[#57534E]">Ngân hàng</dt>
-                  <dd className="font-medium text-[#18181B]">
+                  <dt className="text-xs text-muted">Ngân hàng</dt>
+                  <dd className="font-medium text-ink">
                     {payment.bankShortName}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-[#57534E]">Số tài khoản</dt>
-                  <dd className="flex items-center gap-2 font-mono font-semibold text-[#18181B] tabular-nums">
+                  <dt className="text-xs text-muted">Số tài khoản</dt>
+                  <dd className="flex items-center gap-2 font-mono font-semibold text-ink tabular-nums">
                     <span>{payment.bankAccountNo}</span>
                     <button
                       type="button"
                       onClick={() => copyText("account", payment.bankAccountNo)}
-                      className="inline-flex items-center gap-1 rounded-md border border-[#E6E2DA] bg-[#FAF8F4] px-2 py-0.5 font-sans text-xs font-normal text-[#57534E] hover:text-[#18181B]"
+                      className="inline-flex items-center gap-1 rounded-control border border-line bg-paper px-2 py-0.5 font-sans text-xs font-normal text-muted hover:text-ink"
                     >
                       {copiedField === "account" ? (
                         <>
-                          <Check className="h-3 w-3 text-[#15803D]" />
+                          <Check className="h-3 w-3 text-success" />
                           <span>Đã chép</span>
                         </>
                       ) : (
@@ -493,30 +493,30 @@ export function OrderStatusClient(props: OrderPageProps) {
                 </div>
                 {payment.bankAccountName ? (
                   <div>
-                    <dt className="text-xs text-[#57534E]">Chủ tài khoản</dt>
-                    <dd className="font-medium text-[#18181B]">
+                    <dt className="text-xs text-muted">Chủ tài khoản</dt>
+                    <dd className="font-medium text-ink">
                       {payment.bankAccountName}
                     </dd>
                   </div>
                 ) : null}
                 <div>
-                  <dt className="text-xs text-[#57534E]">Số tiền</dt>
-                  <dd className="font-mono font-semibold text-[#18181B] tabular-nums">
+                  <dt className="text-xs text-muted">Số tiền</dt>
+                  <dd className="font-mono font-semibold text-ink tabular-nums">
                     {formatVnd(payment.amountVnd)}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-[#57534E]">Nội dung chuyển khoản</dt>
-                  <dd className="flex items-center gap-2 font-mono font-semibold text-[#1E40AF]">
+                  <dt className="text-xs text-muted">Nội dung chuyển khoản</dt>
+                  <dd className="flex items-center gap-2 font-mono font-semibold text-accent">
                     <span>{payment.transferMemo}</span>
                     <button
                       type="button"
                       onClick={() => copyText("memo", payment.transferMemo)}
-                      className="inline-flex items-center gap-1 rounded-md border border-[#E6E2DA] bg-[#FAF8F4] px-2 py-0.5 font-sans text-xs font-normal text-[#57534E] hover:text-[#18181B]"
+                      className="inline-flex items-center gap-1 rounded-control border border-line bg-paper px-2 py-0.5 font-sans text-xs font-normal text-muted hover:text-ink"
                     >
                       {copiedField === "memo" ? (
                         <>
-                          <Check className="h-3 w-3 text-[#15803D]" />
+                          <Check className="h-3 w-3 text-success" />
                           <span>Đã chép</span>
                         </>
                       ) : (
@@ -531,7 +531,7 @@ export function OrderStatusClient(props: OrderPageProps) {
               </dl>
             </div>
           ) : (
-            <p className="mt-2 text-sm text-[#57534E]">
+            <p className="mt-2 text-sm text-muted">
               Thanh toán tiền mặt hoặc quét mã QR trực tiếp tại quầy khi nhận
               đơn (quầy chưa cấu hình VietQR trực tuyến).
             </p>
@@ -541,39 +541,39 @@ export function OrderStatusClient(props: OrderPageProps) {
 
       {/* Print jobs list */}
       <section className="paper-card p-6">
-        <h2 className="text-base font-semibold text-[#18181B]">
+        <h2 className="text-base font-semibold text-ink">
           Chi tiết tài liệu ({printJobs.length} mục)
         </h2>
-        <div className="mt-4 divide-y divide-[#E6E2DA]">
+        <div className="mt-4 divide-y divide-line">
           {printJobs.map((job, idx) => (
             <div key={job.id} className="py-3.5 first:pt-0 last:pb-0">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <p className="text-sm font-medium text-[#18181B]">
+                <p className="text-sm font-medium text-ink">
                   {idx + 1}.{" "}
                   {job.jobKind === "image_bundle"
                     ? `Bộ ${job.originalFilenames.length} ảnh (${job.originalFilenames.join(", ")})`
                     : job.originalFilenames[0]}
                 </p>
-                <span className="font-mono text-sm font-semibold text-[#18181B] tabular-nums">
+                <span className="font-mono text-sm font-semibold text-ink tabular-nums">
                   {formatVnd(job.jobPriceVnd)}
                 </span>
               </div>
 
-              <div className="mt-2 flex flex-wrap gap-1.5 text-xs text-[#57534E]">
-                <span className="rounded-md border border-[#E6E2DA] bg-[#FAF8F4] px-2 py-0.5 font-mono tabular-nums">
+              <div className="mt-2 flex flex-wrap gap-1.5 text-xs text-muted">
+                <span className="rounded-control border border-line bg-paper px-2 py-0.5 font-mono tabular-nums">
                   {job.copies} bản
                 </span>
-                <span className="rounded-md border border-[#E6E2DA] bg-[#FAF8F4] px-2 py-0.5">
+                <span className="rounded-control border border-line bg-paper px-2 py-0.5">
                   {job.paperSize}
                 </span>
-                <span className="rounded-md border border-[#E6E2DA] bg-[#FAF8F4] px-2 py-0.5">
+                <span className="rounded-control border border-line bg-paper px-2 py-0.5">
                   {COLOR_LABELS[job.colorMode] ?? job.colorMode}
                 </span>
-                <span className="rounded-md border border-[#E6E2DA] bg-[#FAF8F4] px-2 py-0.5">
+                <span className="rounded-control border border-line bg-paper px-2 py-0.5">
                   {SIDES_LABELS[job.sides] ?? job.sides}
                 </span>
                 {job.detectedPages !== null ? (
-                  <span className="rounded-md border border-[#E6E2DA] bg-[#FAF8F4] px-2 py-0.5 font-mono tabular-nums">
+                  <span className="rounded-control border border-line bg-paper px-2 py-0.5 font-mono tabular-nums">
                     {job.detectedPages}{" "}
                     {job.originalFilenames[0]?.toLowerCase().endsWith(".pptx")
                       ? "slide"
@@ -581,34 +581,34 @@ export function OrderStatusClient(props: OrderPageProps) {
                   </span>
                 ) : null}
                 {job.coverType !== "none" ? (
-                  <span className="rounded-md border border-[#E6E2DA] bg-[#FAF8F4] px-2 py-0.5">
+                  <span className="rounded-control border border-line bg-paper px-2 py-0.5">
                     {COVER_LABELS[job.coverType] ?? job.coverType}
                   </span>
                 ) : null}
                 {job.finishing !== "none" ? (
-                  <span className="rounded-md border border-[#E6E2DA] bg-[#FAF8F4] px-2 py-0.5">
+                  <span className="rounded-control border border-line bg-paper px-2 py-0.5">
                     {FINISHING_LABELS[job.finishing] ?? job.finishing}
                   </span>
                 ) : null}
                 {job.bindingGutter ? (
-                  <span className="rounded-md border border-[#F59E0B] bg-[#FFFBEB] px-2 py-0.5 font-medium text-[#92400E]">
+                  <span className="rounded-control border border-warning bg-warning-soft px-2 py-0.5 font-medium text-warning">
                     Chừa lề đóng cuốn
                   </span>
                 ) : null}
                 {job.pagesPerSide === 2 ? (
-                  <span className="rounded-md border border-[#E6E2DA] bg-[#FAF8F4] px-2 py-0.5">
+                  <span className="rounded-control border border-line bg-paper px-2 py-0.5">
                     2 trang/mặt
                   </span>
                 ) : null}
                 {job.pageRange !== "all" ? (
-                  <span className="rounded-md border border-[#E6E2DA] bg-[#FAF8F4] px-2 py-0.5 font-mono">
+                  <span className="rounded-control border border-line bg-paper px-2 py-0.5 font-mono">
                     Trang: {job.pageRange}
                   </span>
                 ) : null}
               </div>
 
               {job.customerNote ? (
-                <p className="mt-2 text-xs text-[#57534E]">
+                <p className="mt-2 text-xs text-muted">
                   Ghi chú: {job.customerNote}
                 </p>
               ) : null}

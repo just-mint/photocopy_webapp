@@ -47,12 +47,12 @@ type StatusFilter =
   | "ready";
 
 const STATUS_BORDER_ACCENT: Record<OrderStatus, string> = {
-  awaiting_deposit: "border-l-4 border-l-[#D97706]",
-  queued: "border-l-4 border-l-[#A8A29E]",
-  printing: "border-l-4 border-l-[#1E40AF]",
-  ready: "border-l-4 border-l-[#15803D]",
-  picked_up: "border-l-4 border-l-[#D6D3CD]",
-  cancelled: "border-l-4 border-l-[#DC2626]",
+  awaiting_deposit: "border-l-4 border-l-warning",
+  queued: "border-l-4 border-l-line",
+  printing: "border-l-4 border-l-accent",
+  ready: "border-l-4 border-l-success",
+  picked_up: "border-l-4 border-l-line",
+  cancelled: "border-l-4 border-l-danger",
 };
 
 function playNewOrderChime() {
@@ -386,10 +386,10 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
       {/* Top operational control bar */}
       <div className="paper-card flex flex-wrap items-center justify-between gap-4 p-4 sm:p-5">
         <div>
-          <h1 className="text-lg font-semibold tracking-tight text-[#18181B]">
+          <h1 className="text-heading font-semibold tracking-tight text-ink">
             Hàng đợi quầy in
           </h1>
-          <p className="mt-0.5 text-xs text-[#57534E]">
+          <p className="mt-0.5 text-xs text-muted">
             Tự động làm mới mỗi 5 giây · Giờ mở cửa: {queue.openingHoursText}
           </p>
         </div>
@@ -402,10 +402,10 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
               setMuted(nextMuted);
               if (!nextMuted) playNewOrderChime();
             }}
-            className={`inline-flex select-none items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+            className={`inline-flex select-none items-center gap-1.5 rounded-control border px-3 py-1.5 text-xs font-medium transition-colors ${
               muted
-                ? "border-[#E6E2DA] bg-[#FAF8F4] text-[#57534E]"
-                : "border-[#BFDBFE] bg-[#EFF6FF] text-[#1E40AF]"
+                ? "border-line bg-paper text-muted"
+                : "border-accent bg-accent-soft text-accent"
             }`}
           >
             {muted ? (
@@ -419,7 +419,7 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
           <button
             type="button"
             onClick={playNewOrderChime}
-            className="inline-flex select-none items-center gap-1.5 rounded-lg border border-[#E6E2DA] bg-white px-3 py-1.5 text-xs font-medium text-[#57534E] hover:text-[#18181B]"
+            className="inline-flex select-none items-center gap-1.5 rounded-control border border-control bg-surface px-3 py-1.5 text-xs font-medium text-muted hover:text-ink"
           >
             <Volume2 className="h-3.5 w-3.5" />
             <span>Thử chuông</span>
@@ -431,10 +431,10 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
             type="button"
             disabled={togglingOpen}
             onClick={toggleShopOpen}
-            className={`select-none rounded-lg border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+            className={`select-none rounded-control border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
               queue.isOpen
-                ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D] hover:bg-[#DCFCE7]"
-                : "border-[#FDE68A] bg-[#FFFBEB] text-[#B45309] hover:bg-[#FEF3C7]"
+                ? "border-success bg-success-soft text-success hover:bg-success-soft"
+                : "border-warning bg-warning-soft text-warning hover:bg-warning-soft"
             }`}
           >
             {queue.isOpen
@@ -447,14 +447,14 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
       {/* Tabs, Search & Status Filter */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-1 border-2 border-[#241917] bg-[#EBE1CF] p-0.5">
+          <div className="flex items-center gap-1 border border-line bg-subtle p-0.5">
             <button
               type="button"
               onClick={() => setTab("active")}
               className={`select-none px-3 py-1.5 text-xs font-bold transition-colors ${
                 tab === "active"
-                  ? "bg-[#2B5B84] text-white"
-                  : "text-[#241917] hover:bg-[#F6EFE2]"
+                  ? "bg-accent text-inverse"
+                  : "text-ink hover:bg-hover"
               }`}
             >
               Đang mở ({queue.activeOrders.length})
@@ -464,16 +464,16 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
               onClick={() => setTab("closed")}
               className={`select-none px-3 py-1.5 text-xs font-bold transition-colors ${
                 tab === "closed"
-                  ? "bg-[#2B5B84] text-white"
-                  : "text-[#241917] hover:bg-[#F6EFE2]"
+                  ? "bg-accent text-inverse"
+                  : "text-ink hover:bg-hover"
               }`}
             >
               Đã đóng hôm nay ({queue.closedTodayOrders.length})
             </button>
           </div>
 
-          <div className="relative min-w-[240px] flex-1 sm:max-w-xs">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#63534B]" />
+          <div className="relative min-w-0 flex-1 sm:min-w-[240px] sm:max-w-xs">
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
             <input
               ref={searchInputRef}
               type="text"
@@ -490,19 +490,19 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
               }}
               placeholder="Tìm mã, tên, SĐT, tên file..."
               aria-label="Tìm nhanh đơn hàng"
-              className="pixel-inset w-full py-1.5 pr-12 pl-8.5 text-xs text-[#241917] placeholder:text-[#63534B] outline-none"
+              className="field w-full py-1.5 pr-12 pl-8.5 text-xs text-ink placeholder:text-muted"
             />
             {searchQuery ? (
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
                 aria-label="Xóa tìm kiếm"
-                className="absolute top-1/2 right-2 -translate-y-1/2 p-0.5 text-[#63534B] hover:bg-[#EBE1CF] hover:text-[#241917]"
+                className="absolute top-1/2 right-2 -translate-y-1/2 p-0.5 text-muted hover:bg-hover hover:text-ink"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
             ) : (
-              <kbd className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 border-2 border-[#241917] bg-[#F6EFE2] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#241917]">
+              <kbd className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 border border-line bg-paper px-1.5 py-0.5 font-mono text-label font-bold text-ink">
                 /
               </kbd>
             )}
@@ -524,10 +524,10 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                 key={pill.id}
                 type="button"
                 onClick={() => setFilter(pill.id)}
-                className={`pixel-btn-sm select-none px-2.5 py-1 text-xs font-bold tabular-nums ${
+                className={`action-sm select-none px-2.5 py-1 text-xs font-bold tabular-nums ${
                   filter === pill.id
-                    ? "bg-[#2B5B84] text-white"
-                    : "bg-[#FFFDF8] text-[#241917] hover:bg-[#F6EFE2]"
+                    ? "bg-accent text-inverse"
+                    : "bg-surface text-ink hover:bg-hover"
                 }`}
               >
                 {pill.label} ({countsByStatus[pill.id]})
@@ -540,7 +540,7 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
       {actionError ? (
         <div
           role="alert"
-          className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-2.5 text-sm text-[#B91C1C]"
+          className="rounded-control border border-danger bg-danger-soft px-4 py-2.5 text-sm text-danger"
         >
           {actionError}
         </div>
@@ -548,7 +548,7 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
 
       {/* Order list */}
       {displayedOrders.length === 0 ? (
-        <div className="paper-card px-6 py-12 text-center text-sm text-[#57534E]">
+        <div className="paper-card px-6 py-12 text-center text-sm text-muted">
           {searchQuery.trim() ? (
             <div className="space-y-2">
               <p>
@@ -557,7 +557,7 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
-                className="rounded-lg border border-[#E6E2DA] bg-white px-3 py-1.5 text-xs font-medium text-[#1E40AF] hover:bg-[#FAF8F4]"
+                className="rounded-control border border-control bg-surface px-3 py-1.5 text-xs font-medium text-accent hover:bg-hover"
               >
                 Xóa tìm kiếm (Esc)
               </button>
@@ -593,19 +593,19 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                 className={`paper-card p-5 ${STATUS_BORDER_ACCENT[order.status as OrderStatus]}`}
               >
                 {/* Card Header */}
-                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E6E2DA] pb-3.5">
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-3.5">
                   <div className="flex flex-wrap items-center gap-3">
-                    <span className="font-pixel text-2xl font-bold tracking-tight text-[#C82829] tabular-nums">
+                    <span className="font-display text-2xl font-bold tracking-tight text-brand tabular-nums">
                       {order.pickupCode}
                     </span>
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-semibold text-[#18181B]">
+                        <span className="text-sm font-semibold text-ink">
                           {order.customerName}
                         </span>
                         <a
                           href={`tel:${order.customerPhone}`}
-                          className="inline-flex items-center gap-1 font-mono text-xs text-[#1E40AF] hover:underline tabular-nums"
+                          className="inline-flex items-center gap-1 font-mono text-xs text-accent hover:underline tabular-nums"
                         >
                           <Phone className="h-3 w-3" />
                           <span>{order.customerPhone}</span>
@@ -615,11 +615,11 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                           onClick={() =>
                             copyPhone(order.id, order.customerPhone)
                           }
-                          className="inline-flex items-center gap-1 rounded-md border border-[#E6E2DA] bg-[#FAF8F4] px-2 py-0.5 text-[11px] text-[#57534E] hover:text-[#18181B]"
+                          className="inline-flex items-center gap-1 rounded-control border border-line bg-paper px-2 py-0.5 text-label text-muted hover:text-ink"
                         >
                           {copiedPhoneId === order.id ? (
                             <>
-                              <Check className="h-3 w-3 text-[#15803D]" />
+                              <Check className="h-3 w-3 text-success" />
                               <span>Đã chép</span>
                             </>
                           ) : (
@@ -630,17 +630,17 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                           )}
                         </button>
                       </div>
-                      <div className="mt-1 flex flex-wrap items-center gap-1.5 font-mono text-xs text-[#57534E] tabular-nums">
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5 font-mono text-xs text-muted tabular-nums">
                         <span>
                           Gửi lúc {formatTimeHhMm(order.createdAt)} ·{" "}
                           {order.jobs.length} mục in
                         </span>
                         {!isClosed && waitStatus.label ? (
                           <span
-                            className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] ${
+                            className={`inline-flex items-center gap-1 rounded-control border px-1.5 py-0.5 text-label ${
                               waitStatus.isOverdue
-                                ? "border-[#F59E0B] bg-[#FEF3C7] font-semibold text-[#B45309]"
-                                : "border-[#E6E2DA] bg-[#FAF8F4] text-[#57534E]"
+                                ? "border-warning bg-warning-soft font-semibold text-warning"
+                                : "border-line bg-paper text-muted"
                             }`}
                           >
                             <Clock className="h-3 w-3" />
@@ -653,10 +653,10 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                         {!isClosed &&
                         (order.jobs.length > 1 || printedCount > 0) ? (
                           <span
-                            className={`rounded-md border px-1.5 py-0.5 text-[11px] font-medium ${
+                            className={`rounded-control border px-1.5 py-0.5 text-label font-medium ${
                               printedCount === order.jobs.length
-                                ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]"
-                                : "border-[#E6E2DA] bg-[#FAF8F4] text-[#57534E]"
+                                ? "border-success bg-success-soft text-success"
+                                : "border-line bg-paper text-muted"
                             }`}
                           >
                             Đã in {printedCount}/{order.jobs.length} mục
@@ -668,10 +668,10 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
 
                   <div className="flex flex-wrap items-center gap-2">
                     <span
-                      className={`border-2 px-2 py-0.5 text-[11px] font-bold ${
+                      className={`border px-2 py-0.5 text-label font-bold ${
                         order.orderChannel === "direct"
-                          ? "border-[#8F4633] bg-[#F7C4B0]/65 text-[#733526]"
-                          : "border-[#1E4363] bg-[#DBEAFE] text-[#1E4363]"
+                          ? "border-accent-ink bg-accent-soft text-accent-ink"
+                          : "border-accent-hover bg-selected text-accent-ink"
                       }`}
                     >
                       {order.orderChannel === "direct"
@@ -681,34 +681,34 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                     <button
                       type="button"
                       onClick={() => copyOrderSummary(order)}
-                      className="pixel-btn-sm inline-flex min-w-[122px] select-none items-center justify-center gap-1 bg-[#F6EFE2] px-2.5 py-1 text-xs font-bold text-[#241917] hover:bg-[#FFFDF8]"
+                      className="action-sm inline-flex min-w-[122px] select-none items-center justify-center gap-1 bg-paper px-2.5 py-1 text-xs font-bold text-ink hover:bg-hover"
                     >
                       {copiedSummaryId === order.id ? (
                         <>
-                          <Check className="h-3.5 w-3.5 text-[#15803D]" />
-                          <span className="text-[#15803D]">Đã chép</span>
+                          <Check className="h-3.5 w-3.5 text-success" />
+                          <span className="text-success">Đã chép</span>
                         </>
                       ) : (
                         <>
-                          <ClipboardList className="h-3.5 w-3.5 text-[#63534B]" />
+                          <ClipboardList className="h-3.5 w-3.5 text-muted" />
                           <span>Copy tóm tắt</span>
                         </>
                       )}
                     </button>
                     {order.depositPaid ? (
-                      <span className="rounded-lg border border-[#BBF7D0] bg-[#F0FDF4] px-2.5 py-1 text-xs font-medium text-[#15803D]">
+                      <span className="rounded-control border border-success bg-success-soft px-2.5 py-1 text-xs font-medium text-success">
                         Đã nhận cọc
                       </span>
                     ) : null}
                     {order.paymentMethod !== "none" ? (
-                      <span className="rounded-lg border border-[#E6E2DA] bg-[#FAF8F4] px-2.5 py-1 text-xs font-medium text-[#18181B]">
+                      <span className="rounded-control border border-line bg-paper px-2.5 py-1 text-xs font-medium text-ink">
                         {order.paymentMethod === "cash"
                           ? "Đã thu Tiền mặt"
                           : "Đã thu VietQR"}
                       </span>
                     ) : null}
                     <span
-                      className={`rounded-lg border px-2.5 py-1 text-xs font-semibold ${statusMeta.badgeClass}`}
+                      className={`rounded-control border px-2.5 py-1 text-xs font-semibold ${statusMeta.badgeClass}`}
                     >
                       {statusMeta.label}
                     </span>
@@ -722,10 +722,10 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                     return (
                       <div
                         key={job.id}
-                        className={`rounded-xl border p-3.5 transition-colors ${
+                        className={`rounded-control border p-3.5 transition-colors ${
                           jobPrinted && !isClosed
-                            ? "border-[#BBF7D0] bg-[#F0FDF4]/60"
-                            : "border-[#E6E2DA] bg-[#FAF8F4]"
+                            ? "border-success bg-success-soft"
+                            : "border-line bg-paper"
                         }`}
                       >
                         <div className="flex flex-wrap items-start justify-between gap-2">
@@ -738,10 +738,10 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                                     toggleJobPrinted(order.businessDate, job.id)
                                   }
                                   aria-pressed={jobPrinted}
-                                  className={`inline-flex select-none items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                                  className={`inline-flex select-none items-center gap-1 rounded-control border px-2 py-0.5 text-label font-medium transition-colors ${
                                     jobPrinted
-                                      ? "border-[#BBF7D0] bg-[#DCFCE7] text-[#15803D]"
-                                      : "border-[#E6E2DA] bg-white text-[#57534E] hover:text-[#18181B]"
+                                      ? "border-success bg-success-soft text-success"
+                                      : "border-line bg-surface text-muted hover:text-ink"
                                   }`}
                                 >
                                   {jobPrinted ? (
@@ -752,79 +752,79 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                                   <span>{jobPrinted ? "Đã in" : "Chưa in"}</span>
                                 </button>
                               ) : null}
-                              <p className="text-sm font-medium text-[#18181B]">
+                              <p className="text-sm font-medium text-ink">
                                 {idx + 1}.{" "}
                                 {job.jobKind === "image_bundle"
                                   ? `Bộ ${job.originalFilenames.length} ảnh (${job.originalFilenames.join(", ")})`
                                   : job.originalFilenames[0]}{" "}
-                                <span className="font-mono text-xs text-[#57534E] tabular-nums">
+                                <span className="font-mono text-xs text-muted tabular-nums">
                                   ({formatBytes(job.totalSizeBytes)})
                                 </span>
                               </p>
                             </div>
 
                           <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
-                            <span className="rounded-md bg-[#18181B] px-2 py-0.5 font-mono font-semibold text-white tabular-nums">
+                            <span className="rounded-control bg-ink px-2 py-0.5 font-mono font-semibold text-inverse tabular-nums">
                               {job.copies} BẢN
                             </span>
-                            <span className="rounded-md border border-[#E6E2DA] bg-white px-2 py-0.5 font-semibold text-[#18181B]">
+                            <span className="rounded-control border border-line bg-surface px-2 py-0.5 font-semibold text-ink">
                               {job.paperSize}
                             </span>
                             <span
-                              className={`rounded-md border px-2 py-0.5 font-semibold ${
+                              className={`rounded-control border px-2 py-0.5 font-semibold ${
                                 job.colorMode === "color"
-                                  ? "border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]"
-                                  : "border-[#E6E2DA] bg-white text-[#18181B]"
+                                  ? "border-warning bg-warning-soft text-warning"
+                                  : "border-line bg-surface text-ink"
                               }`}
                             >
                               {(
                                 COLOR_LABELS[job.colorMode] ?? job.colorMode
                               ).toUpperCase()}
                             </span>
-                            <span className="rounded-md border border-[#E6E2DA] bg-white px-2 py-0.5 font-semibold text-[#18181B]">
+                            <span className="rounded-control border border-line bg-surface px-2 py-0.5 font-semibold text-ink">
                               {(
                                 SIDES_LABELS[job.sides] ?? job.sides
                               ).toUpperCase()}
                             </span>
                             {job.detectedPages !== null ? (
-                              <span className="rounded-md border border-[#E6E2DA] bg-white px-2 py-0.5 font-mono text-[#18181B] tabular-nums">
+                              <span className="rounded-control border border-line bg-surface px-2 py-0.5 font-mono text-ink tabular-nums">
                                 {job.detectedPages} trang
                               </span>
                             ) : (
-                              <span className="rounded-md border border-[#FDE68A] bg-[#FFFBEB] px-2 py-0.5 text-[#B45309]">
+                              <span className="rounded-control border border-warning bg-warning-soft px-2 py-0.5 text-warning">
                                 Chưa rõ số trang
                               </span>
                             )}
                             {job.coverType !== "none" ? (
-                              <span className="rounded-md border border-[#BFDBFE] bg-[#EFF6FF] px-2 py-0.5 font-medium text-[#1E40AF]">
+                              <span className="rounded-control border border-accent bg-accent-soft px-2 py-0.5 font-medium text-accent">
                                 {COVER_LABELS[job.coverType] ?? job.coverType}
                               </span>
                             ) : null}
                             {job.finishing !== "none" ? (
-                              <span className="rounded-md border border-[#BFDBFE] bg-[#EFF6FF] px-2 py-0.5 font-semibold text-[#1E40AF]">
+                              <span className="rounded-control border border-accent bg-accent-soft px-2 py-0.5 font-semibold text-accent">
                                 {FINISHING_LABELS[job.finishing] ??
                                   job.finishing}
                               </span>
                             ) : null}
                             {job.bindingGutter ? (
-                              <span className="rounded-md border border-[#F59E0B] bg-[#FFFBEB] px-2 py-0.5 font-semibold text-[#92400E]">
+                              <span className="rounded-control border border-warning bg-warning-soft px-2 py-0.5 font-semibold text-warning">
                                 Chừa lề đóng cuốn
                               </span>
                             ) : null}
                             {job.pagesPerSide === 2 ? (
-                              <span className="rounded-md border border-[#E6E2DA] bg-white px-2 py-0.5 font-medium text-[#18181B]">
+                              <span className="rounded-control border border-line bg-surface px-2 py-0.5 font-medium text-ink">
                                 2 trang/mặt
                               </span>
                             ) : null}
                             {job.pageRange !== "all" ? (
-                              <span className="rounded-md border border-[#E6E2DA] bg-white px-2 py-0.5 font-mono text-[#18181B]">
+                              <span className="rounded-control border border-line bg-surface px-2 py-0.5 font-mono text-ink">
                                 Trang: {job.pageRange}
                               </span>
                             ) : null}
                           </div>
 
                           {job.customerNote ? (
-                            <p className="mt-2 border-l-2 border-[#1E40AF] pl-2.5 text-xs text-[#18181B]">
+                            <p className="mt-2 border-l border-accent pl-2.5 text-xs text-ink">
                               <strong>Khách dặn:</strong> {job.customerNote}
                             </p>
                           ) : null}
@@ -833,7 +833,7 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                         {/* File action buttons */}
                         <div className="flex shrink-0 flex-wrap items-center gap-2">
                           {order.filesPurgedAt ? (
-                            <span className="text-xs text-[#57534E]">
+                            <span className="text-xs text-muted">
                               Tệp đã tự động xóa sau 24h
                             </span>
                           ) : (
@@ -843,7 +843,7 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                                   href={`/api/counter/orders/${order.id}/jobs/${job.id}/file?kind=print_pdf`}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="inline-flex select-none items-center gap-1.5 rounded-lg bg-[#1E40AF] px-3 py-1.5 text-xs font-medium text-white shadow-xs hover:bg-[#1E3A8A]"
+                                  className="inline-flex select-none items-center gap-1.5 rounded-control bg-accent px-3 py-1.5 text-xs font-medium text-inverse hover:bg-accent-hover"
                                 >
                                   <FileText className="h-3.5 w-3.5" />
                                   <span>
@@ -863,7 +863,7 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                                   href={`/api/counter/orders/${order.id}/jobs/${job.id}/file?kind=original&index=0`}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="inline-flex select-none items-center gap-1.5 rounded-lg border border-[#E6E2DA] bg-white px-3 py-1.5 text-xs font-medium text-[#18181B] hover:bg-[#F7F5F0]"
+                                  className="inline-flex select-none items-center gap-1.5 rounded-control border border-control bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-hover"
                                 >
                                   <FileText className="h-3.5 w-3.5" />
                                   <span>Tải PDF gốc</span>
@@ -873,7 +873,7 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                               {job.jobKind === "image_bundle" ? (
                                 <a
                                   href={`/api/counter/orders/${order.id}/jobs/${job.id}/originals.zip`}
-                                  className="inline-flex select-none items-center gap-1.5 rounded-lg border border-[#E6E2DA] bg-white px-3 py-1.5 text-xs font-medium text-[#18181B] hover:bg-[#F7F5F0]"
+                                  className="inline-flex select-none items-center gap-1.5 rounded-control border border-control bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-hover"
                                 >
                                   <Archive className="h-3.5 w-3.5" />
                                   <span>Tải ảnh gốc (.zip)</span>
@@ -885,8 +885,8 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                                   rel="noopener noreferrer"
                                   className={
                                     job.hasPrintPdf
-                                      ? "inline-flex select-none items-center gap-1.5 rounded-lg border border-[#E6E2DA] bg-white px-3 py-1.5 text-xs font-medium text-[#18181B] hover:bg-[#F7F5F0]"
-                                      : "inline-flex select-none items-center gap-1.5 rounded-lg bg-[#1E40AF] px-3 py-1.5 text-xs font-medium text-white shadow-xs hover:bg-[#1E3A8A]"
+                                      ? "inline-flex select-none items-center gap-1.5 rounded-control border border-control bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-hover"
+                                      : "inline-flex select-none items-center gap-1.5 rounded-control bg-accent px-3 py-1.5 text-xs font-medium text-inverse hover:bg-accent-hover"
                                   }
                                 >
                                   <FileText className="h-3.5 w-3.5" />
@@ -903,10 +903,10 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                 </div>
 
                 {/* Price & Note + Workflow Controls */}
-                <div className="mt-4 border-t border-[#E6E2DA] pt-4">
+                <div className="mt-4 border-t border-line pt-4">
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-12 sm:items-end">
                     <div className="sm:col-span-3">
-                      <label className="block text-xs font-medium text-[#57534E]">
+                      <label className="block text-xs font-medium text-muted">
                         {order.isPriceEstimate
                           ? `Giá cuối (Tạm tính: ${formatVnd(order.estimatedPriceVnd)})`
                           : "Giá cuối (VND)"}
@@ -923,12 +923,12 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                             [order.id]: e.target.value,
                           }))
                         }
-                        className="mt-1 w-full rounded-lg border border-[#E6E2DA] bg-[#FAF8F4] px-2.5 py-1.5 font-mono text-sm font-semibold text-[#18181B] tabular-nums outline-none focus:border-[#1E40AF] focus:bg-white disabled:opacity-60"
+                        className="mt-1 w-full rounded-control border border-line bg-paper px-2.5 py-1.5 font-mono text-sm font-semibold text-ink tabular-nums focus:border-accent focus:bg-surface"
                       />
                     </div>
 
                     <div className="sm:col-span-7">
-                      <label className="block text-xs font-medium text-[#57534E]">
+                      <label className="block text-xs font-medium text-muted">
                         Ghi chú gửi khách (hiện trên trang đơn)
                       </label>
                       <input
@@ -943,7 +943,7 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                           }))
                         }
                         placeholder="Ví dụ: Đã chỉnh lề lại, tiền in màu 15.000đ..."
-                        className="mt-1 w-full rounded-lg border border-[#E6E2DA] bg-[#FAF8F4] px-2.5 py-1.5 text-sm text-[#18181B] outline-none focus:border-[#1E40AF] focus:bg-white disabled:opacity-60"
+                        className="mt-1 w-full rounded-control border border-line bg-paper px-2.5 py-1.5 text-sm text-ink focus:border-accent focus:bg-surface"
                       />
                     </div>
 
@@ -959,7 +959,7 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                               operatorNote: getOrderNoteValue(order) || null,
                             })
                           }
-                          className="w-full select-none rounded-lg border border-[#E6E2DA] bg-white px-3 py-1.5 text-xs font-medium text-[#18181B] hover:bg-[#FAF8F4] disabled:opacity-50"
+                          className="w-full select-none rounded-control border border-control bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-hover"
                         >
                           Lưu giá
                         </button>
@@ -980,7 +980,7 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                                   action: "confirm_deposit",
                                 })
                               }
-                              className="select-none rounded-lg border border-[#BBF7D0] bg-[#F0FDF4] px-3.5 py-2 text-xs font-semibold text-[#15803D] hover:bg-[#DCFCE7] disabled:opacity-50"
+                              className="select-none rounded-control border border-success bg-success-soft px-3.5 py-2 text-xs font-semibold text-success hover:bg-success-soft"
                             >
                               Xác nhận đã cọc
                             </button>
@@ -994,7 +994,7 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                                   operatorNote: getOrderNoteValue(order) || null,
                                 })
                               }
-                              className="select-none rounded-lg bg-[#1E40AF] px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#1E3A8A] disabled:opacity-50"
+                              className="select-none rounded-control bg-accent px-3.5 py-2 text-xs font-semibold text-inverse hover:bg-accent-hover"
                             >
                               Bắt đầu in ngay (Khách tại quầy)
                             </button>
@@ -1012,7 +1012,7 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                                 operatorNote: getOrderNoteValue(order) || null,
                               })
                             }
-                            className="select-none rounded-lg bg-[#1E40AF] px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#1E3A8A] disabled:opacity-50"
+                            className="select-none rounded-control bg-accent px-3.5 py-2 text-xs font-semibold text-inverse hover:bg-accent-hover"
                           >
                             Bắt đầu in
                           </button>
@@ -1029,7 +1029,7 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                                 operatorNote: getOrderNoteValue(order) || null,
                               })
                             }
-                            className="select-none rounded-lg bg-[#15803D] px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#166534] disabled:opacity-50"
+                            className="select-none rounded-control bg-success px-3.5 py-2 text-xs font-semibold text-inverse hover:bg-success-hover"
                           >
                             Đã in xong · Lên bảng nhận
                           </button>
@@ -1047,7 +1047,7 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                                   finalPriceVnd: getOrderPriceNumber(order),
                                 })
                               }
-                              className="select-none rounded-lg bg-[#18181B] px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#27272A] disabled:opacity-50"
+                              className="select-none rounded-control bg-ink px-3.5 py-2 text-xs font-semibold text-inverse hover:bg-accent-hover"
                             >
                               Đã thu Tiền mặt &amp; Giao đơn
                             </button>
@@ -1061,7 +1061,7 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                                   finalPriceVnd: getOrderPriceNumber(order),
                                 })
                               }
-                              className="select-none rounded-lg bg-[#1E40AF] px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#1E3A8A] disabled:opacity-50"
+                              className="select-none rounded-control bg-accent px-3.5 py-2 text-xs font-semibold text-inverse hover:bg-accent-hover"
                             >
                               Đã thu VietQR &amp; Giao đơn
                             </button>
@@ -1076,7 +1076,7 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                             type="button"
                             disabled={isBusy}
                             onClick={() => setCancelConfirmId(order.id)}
-                            className="select-none rounded-lg border border-[#FECACA] bg-white px-3 py-1.5 text-xs font-medium text-[#B91C1C] hover:bg-[#FEF2F2] disabled:opacity-50"
+                            className="select-none rounded-control border border-danger bg-surface px-3 py-1.5 text-xs font-medium text-danger hover:bg-danger-soft"
                           >
                             Hủy đơn
                           </button>
@@ -1092,7 +1092,7 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                                     getOrderNoteValue(order) || null,
                                 })
                               }
-                              className="select-none rounded-lg bg-[#B91C1C] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#991B1B]"
+                              className="select-none rounded-control bg-danger px-3 py-1.5 text-xs font-medium text-inverse hover:bg-danger-hover"
                             >
                               Xác nhận hủy
                             </button>
@@ -1100,7 +1100,7 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                               type="button"
                               disabled={isBusy}
                               onClick={() => setCancelConfirmId(null)}
-                              className="select-none rounded-lg border border-[#E6E2DA] bg-white px-2.5 py-1.5 text-xs text-[#57534E]"
+                              className="select-none rounded-control border border-line bg-surface px-2.5 py-1.5 text-xs text-muted"
                             >
                               Thôi
                             </button>

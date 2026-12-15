@@ -73,41 +73,41 @@ export function CustomerAccountSecurityCard({
   }
 
   return (
-    <div className="pixel-card p-5">
+    <div className="surface-card p-panel">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         className="flex w-full items-center justify-between gap-2 text-left"
       >
         <div className="flex items-center gap-2">
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center border-2 border-[#241917] bg-[#F6EFE2] text-[#2B5B84]">
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center border border-line bg-paper text-accent">
             <ShieldCheck className="h-3.5 w-3.5" />
           </span>
           <div>
-            <h2 className="text-sm font-bold text-[#241917]">
+            <h2 className="text-sm font-bold text-ink">
               Bảo mật &amp; Email khôi phục
             </h2>
-            <p className="font-mono text-[11px] text-[#63534B]">
+            <p className="font-mono text-label text-muted">
               {savedEmail ? savedEmail : "Chưa có Email khôi phục — thêm ngay"}
             </p>
           </div>
         </div>
         {open ? (
-          <ChevronUp className="h-4 w-4 shrink-0 text-[#63534B]" />
+          <ChevronUp className="h-4 w-4 shrink-0 text-muted" />
         ) : (
-          <ChevronDown className="h-4 w-4 shrink-0 text-[#63534B]" />
+          <ChevronDown className="h-4 w-4 shrink-0 text-muted" />
         )}
       </button>
 
       {open ? (
         <form
           onSubmit={handleSave}
-          className="mt-4 space-y-3 border-t-2 border-dashed border-[#241917]/25 pt-3 text-xs"
+          className="mt-4 space-y-3 border-t border-line pt-3 text-xs"
         >
           <div>
             <label
               htmlFor="sec-email"
-              className="block font-semibold text-[#241917]"
+              className="block font-semibold text-ink"
             >
               Email nhận mã OTP khi quên mật khẩu
             </label>
@@ -118,14 +118,14 @@ export function CustomerAccountSecurityCard({
               value={emailInput}
               onChange={(e) => setEmailInput(e.target.value)}
               placeholder="email@gmail.com"
-              className="pixel-inset mt-1 w-full px-2.5 py-1.5 text-xs text-[#241917] outline-none"
+              className="field mt-1 w-full px-2.5 py-1.5 text-xs text-ink"
             />
           </div>
 
           <div>
             <label
               htmlFor="sec-new-password"
-              className="block font-semibold text-[#241917]"
+              className="block font-semibold text-ink"
             >
               Mật khẩu mới (bỏ trống nếu chỉ đổi Email)
             </label>
@@ -138,14 +138,14 @@ export function CustomerAccountSecurityCard({
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="Tối thiểu 6 ký tự"
-              className="pixel-inset mt-1 w-full px-2.5 py-1.5 font-mono text-xs text-[#241917] outline-none"
+              className="field mt-1 w-full px-2.5 py-1.5 font-mono text-xs text-ink"
             />
           </div>
 
           <div>
             <label
               htmlFor="sec-current-password"
-              className="block font-semibold text-[#241917]"
+              className="block font-semibold text-ink"
             >
               Mật khẩu hiện tại (bắt buộc để lưu)
             </label>
@@ -157,17 +157,17 @@ export function CustomerAccountSecurityCard({
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
               placeholder="••••••"
-              className="pixel-inset mt-1 w-full px-2.5 py-1.5 font-mono text-xs text-[#241917] outline-none"
+              className="field mt-1 w-full px-2.5 py-1.5 font-mono text-xs text-ink"
             />
           </div>
 
           {error ? (
-            <p className="border-2 border-[#C82829] bg-[#FEE2E2] px-2.5 py-1.5 font-medium text-[#991B1B]">
+            <p className="border border-danger bg-danger-soft px-2.5 py-1.5 font-medium text-danger">
               {error}
             </p>
           ) : null}
           {success ? (
-            <p className="border-2 border-[#15803D] bg-[#DCFCE7] px-2.5 py-1.5 font-medium text-[#14532D]">
+            <p className="border border-success bg-success-soft px-2.5 py-1.5 font-medium text-success">
               {success}
             </p>
           ) : null}
@@ -175,7 +175,7 @@ export function CustomerAccountSecurityCard({
           <button
             type="submit"
             disabled={busy}
-            className="pixel-btn w-full bg-[#2B5B84] px-3 py-2 text-xs font-bold text-white hover:bg-[#1E4363] disabled:opacity-50"
+            className="action w-full bg-accent px-3 py-2 text-xs font-bold text-inverse hover:bg-accent-hover"
           >
             {busy ? "Đang lưu..." : "Lưu thay đổi bảo mật"}
           </button>
