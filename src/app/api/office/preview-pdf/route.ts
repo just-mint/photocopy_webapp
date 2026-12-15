@@ -75,6 +75,15 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // A compact Office file can expand beyond the function response limit.
+  // Keep the original available for the regular order and counter workflow.
+  if (process.env.VERCEL === "1" && converted.pdfBytes.byteLength > MAX_PREVIEW_OFFICE_BYTES) {
+    return NextResponse.json(
+      { error: "Bản PDF xem trước quá lớn. Bạn vẫn có thể gửi tệp gốc để in." },
+      { status: 413 },
+    );
+  }
+
   return new NextResponse(new Uint8Array(converted.pdfBytes), {
     status: 200,
     headers: {

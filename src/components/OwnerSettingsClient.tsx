@@ -64,6 +64,7 @@ export function OwnerSettingsClient({
   const [standUrl, setStandUrl] = useState("");
   const [standQrUrl, setStandQrUrl] = useState<string | null>(null);
 
+  const [cleanupError, setCleanupError] = useState("");
   const [cleaning, setCleaning] = useState(false);
   const [cleanupResult, setCleanupResult] = useState<CleanupResult | null>(
     null,
@@ -208,11 +209,21 @@ export function OwnerSettingsClient({
   async function handleManualCleanup() {
     if (cleaning) return;
     setCleaning(true);
+    setCleanupResult(null);
+    setCleanupError("");
     try {
       const res = await fetch("/api/cron/cleanup", { method: "POST" });
-      if (res.ok) {
-        setCleanupResult((await res.json()) as CleanupResult);
+      if (!res.ok) {
+        setCleanupError("Không thể dọn tệp. Kiểm tra phiên đăng nhập và thử lại.");
+        return;
       }
+      const result = (await res.json()) as CleanupResult;
+      setCleanupResult(result);
+      if (result.failedPurgeGroups) {
+        setCleanupError(`Còn ${result.failedPurgeGroups} nhóm tệp chưa xóa được. Hệ thống sẽ thử lại trong lần dọn tiếp theo.`);
+      }
+    } catch {
+      setCleanupError("Chưa nhận được kết quả dọn tệp. Vui lòng kiểm tra kết nối và thử lại.");
     } finally {
       setCleaning(false);
     }
@@ -707,6 +718,11 @@ export function OwnerSettingsClient({
             <span>{cleaning ? "Đang dọn dẹp..." : "Chạy dọn tệp ngay"}</span>
           </button>
 
+          {cleanupError && (
+            <p role="alert" className="mt-3 text-sm text-[#991B1B]">
+              {cleanupError}
+            </p>
+          )}
           {cleanupResult ? (
             <dl className="mt-4 space-y-1.5 border-t border-[#E6E2DA] pt-3 text-xs">
               <div className="flex justify-between">
@@ -722,7 +738,7 @@ export function OwnerSettingsClient({
                 </dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-[#57534E]">Số tệp đã xóa khỏi kho:</dt>
+                <dt className="text-[#57534E]">Số tệp đơn in đã xóa:</dt>
                 <dd className="font-mono font-semibold tabular-nums">
                   {cleanupResult.deletedFilesCount}
                 </dd>
