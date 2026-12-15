@@ -7,8 +7,8 @@
 | Điều kiện | Bằng chứng hoặc bước tiếp theo |
 | --- | --- |
 | Bản dựng và kiểm thử | [Lần chạy trên nền b438474](https://github.com/just-mint/photocopy_webapp/actions/runs/49549330260) đạt TypeScript, 72 kiểm thử Vitest và bản dựng. Kiểm tra lại toàn bộ sau khi hợp nhất các PR |
-| Không còn lỗi nghiêm trọng | [PR xử lý lỗi vận hành](https://github.com/just-mint/photocopy_webapp/pull/4) sửa kết quả dọn tệp bị cũ và bản xem trước Office quá lớn. Dừng nghiệm thu khi mất tệp, trùng đơn, thu sai hoặc không thể giao đơn |
-| Trình duyệt | [PR Playwright](https://github.com/just-mint/photocopy_webapp/pull/3) dùng Chromium giả lập điện thoại và phiên quầy riêng. Đối chiếu kết quả lần chạy mới nhất |
+| Không còn lỗi nghiêm trọng | [PR xử lý lỗi vận hành](https://github.com/just-mint/photocopy_webapp/pull/4) sửa kết quả dọn tệp bị cũ và bản xem trước Office quá lớn. [73 kiểm thử và bản dựng đạt trên nhánh sửa lỗi](https://github.com/just-mint/photocopy_webapp/actions/runs/49550154403). Dừng nghiệm thu khi mất tệp, trùng đơn, thu sai hoặc không thể giao đơn |
+| Trình duyệt | [PR Playwright](https://github.com/just-mint/photocopy_webapp/pull/3) dùng Chromium giả lập điện thoại và phiên quầy riêng. [Kiểm tra 10 đơn trên giao diện](https://github.com/just-mint/photocopy_webapp/actions/runs/49551742825) |
 | Điện thoại, định dạng, thanh toán | Dùng [bảng M1–M10](TEST_PLAN.md) trên iPhone và Android. Đối chiếu PDF, DOCX, PPTX, XLSX, ảnh, bản in, tiền mặt và VietQR |
 | Khôi phục, dọn tệp | Kiểm tra bản sao độc lập, khôi phục trên nơi thử, ghi thời gian và dữ liệu bị thiếu. Kiểm tra xóa thật bằng tệp thử trong kho riêng |
 | 10 đơn hoàn tất | Ghi đủ 10 lượt liên tục đến khi đã giao và đối soát, gồm cả hai kênh. Chưa có chữ ký nghiệm thu của chủ tiệm |
