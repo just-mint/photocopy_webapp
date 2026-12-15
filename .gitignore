@@ -6,5 +6,6 @@ node_modules/
 coverage/
 next-env.d.ts
 tsconfig.tsbuildinfo
-.env*.local
-
+.vercel/
+.env*
+!.env.example
