@@ -41,15 +41,27 @@ async function send(page: Page) {
   return data;
 }
 
+async function openCounter(counter: Page) {
+  await counter.goto("/counter");
+  await counter.locator("#pin-input").fill("3741");
+  await counter.getByRole("button", { name: "Mở màn hình quầy" }).click();
+  await expect(counter).toHaveURL(/\/counter$/);
+}
+
+async function openReports(counter: Page) {
+  await counter.goto("/counter/reports");
+  await counter.locator("#pin-input").fill("8562");
+  await counter.getByRole("button", { name: "Xác nhận quyền chủ quán" }).click();
+  await expect(counter).toHaveURL(/\/counter\/reports$/);
+}
+
 test("mobile order, counter printing, pickup board and cash report", async ({ page, browser, baseURL }) => {
   await direct(page, "0900000001");
   const order = await send(page);
   expect(order).toMatchObject({ status: "queued", estimatedPriceVnd: 1000 });
   const counter = await browser.newPage({ baseURL, viewport: { width: 1366, height: 900 } });
   try {
-    await counter.goto("/counter");
-    await counter.locator("#pin-input").fill("3741");
-    await counter.getByRole("button", { name: "Mở màn hình quầy" }).click();
+    await openCounter(counter);
     const card = counter.getByRole("article").filter({ hasText: order.pickupCode });
     await card.getByRole("button", { name: "Bắt đầu in", exact: true }).click();
     await expect(page.getByText("Đang in & gia công", { exact: true })).toBeVisible();
@@ -61,9 +73,7 @@ test("mobile order, counter printing, pickup board and cash report", async ({ pa
     await board.close();
     await card.getByRole("button", { name: /Đã thu Tiền mặt/ }).click();
     await expect(page.getByText("Đã giao & thanh toán", { exact: true })).toBeVisible();
-    await counter.goto("/counter/reports");
-    await counter.locator("#pin-input").fill("8562");
-    await counter.getByRole("button", { name: "Xác nhận quyền chủ quán" }).click();
+    await openReports(counter);
     const row = counter.getByRole("row").filter({ hasText: order.pickupCode });
     await expect(row).toContainText("Tiền mặt");
     await expect(row).toContainText("1.000đ");
@@ -115,17 +125,43 @@ test("remote signup and deposit threshold", async ({ page }) => {
   });
 });
 
-test("ten consecutive mobile orders have unique IDs and pickup codes", async ({ page }) => {
+test("ten consecutive mobile orders reach pickup and reconcile", async ({ page, browser, baseURL }) => {
   test.setTimeout(180_000);
   const codes = new Set<string>();
   const ids = new Set<string>();
-  for (let index = 0; index < 10; index++) {
-    await direct(page, "090000001" + index);
-    const order = await send(page);
-    expect(order.status).toBe("queued");
-    codes.add(order.pickupCode);
-    ids.add(order.orderId);
+  const counter = await browser.newPage({ baseURL });
+  try {
+    await openCounter(counter);
+    for (let index = 0; index < 10; index++) {
+      await direct(page, "090000001" + index);
+      const order = await send(page);
+      expect(order.status).toBe("queued");
+      codes.add(order.pickupCode);
+      ids.add(order.orderId);
+      const method = index % 2 === 0 ? "cash" : "vietqr";
+      for (const action of ["start_printing", "mark_ready", "mark_picked_up"]) {
+        const result = await counter.request.patch("/api/counter/orders/" + order.orderId, {
+          data: action === "mark_picked_up" ? { action, paymentMethod: method } : { action },
+        });
+        expect(result.ok()).toBeTruthy();
+      }
+      await page.reload();
+      await expect(page.getByText("Đã giao & thanh toán", { exact: true })).toBeVisible();
+    }
+    expect(codes.size).toBe(10);
+    expect(ids.size).toBe(10);
+    await openReports(counter);
+    const report = await counter.request.get("/api/owner/reports");
+    const data = await report.json();
+    const completed = data.orders.filter((order: { id: string }) => ids.has(order.id));
+    expect(completed).toHaveLength(10);
+    for (const method of ["cash", "vietqr"]) {
+      const amounts = completed
+        .filter((order: { paymentMethod: string }) => order.paymentMethod === method)
+        .map((order: { amountVnd: number }) => order.amountVnd);
+      expect(amounts).toEqual([1000, 1000, 1000, 1000, 1000]);
+    }
+  } finally {
+    await counter.close();
   }
-  expect(codes.size).toBe(10);
-  expect(ids.size).toBe(10);
 });
