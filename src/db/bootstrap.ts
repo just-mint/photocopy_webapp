@@ -218,6 +218,71 @@ export async function ensureDatabaseReady(db: AppDatabase): Promise<void> {
       ON rate_limit_buckets (expires_at);
   `);
 
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS support_conversations (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      customer_account_id UUID NOT NULL UNIQUE REFERENCES customer_accounts(id) ON DELETE CASCADE,
+      unread_for_customer INTEGER NOT NULL DEFAULT 0,
+      unread_for_counter INTEGER NOT NULL DEFAULT 0,
+      last_message_preview TEXT NOT NULL DEFAULT '',
+      last_message_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `);
+
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS support_conversations_last_msg_idx
+      ON support_conversations (last_message_at);
+  `);
+
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS support_messages (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      conversation_id UUID NOT NULL REFERENCES support_conversations(id) ON DELETE CASCADE,
+      sender_role TEXT NOT NULL,
+      body TEXT NOT NULL DEFAULT '',
+      order_id UUID REFERENCES orders(id) ON DELETE SET NULL,
+      order_pickup_code TEXT,
+      attachment_keys TEXT[] NOT NULL DEFAULT '{}',
+      attachments_purged_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `);
+
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS support_messages_conv_created_idx
+      ON support_messages (conversation_id, created_at);
+  `);
+
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS bug_reports (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      customer_account_id UUID NOT NULL REFERENCES customer_accounts(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      description TEXT NOT NULL,
+      page_path TEXT NOT NULL DEFAULT '/',
+      device_info TEXT NOT NULL DEFAULT '',
+      attachment_keys TEXT[] NOT NULL DEFAULT '{}',
+      attachments_purged_at TIMESTAMPTZ,
+      status TEXT NOT NULL DEFAULT 'open',
+      shop_reply TEXT,
+      unread_for_customer BOOLEAN NOT NULL DEFAULT FALSE,
+      unread_for_counter BOOLEAN NOT NULL DEFAULT TRUE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `);
+
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS bug_reports_account_created_idx
+      ON bug_reports (customer_account_id, created_at);
+  `);
+
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS bug_reports_status_created_idx
+      ON bug_reports (status, created_at);
+  `);
+
   const counterPin = process.env.INITIAL_COUNTER_PIN?.trim() || "1234";
   const ownerPin = process.env.INITIAL_OWNER_PIN?.trim() || "9999";
   const seedVapid = generateVapidKeys();

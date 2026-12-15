@@ -46,3 +46,7 @@ export interface PrintJobSpec {
   finishing: FinishingType;
   bindingGutter?: boolean;
 }
+
+export type SupportSenderRole = "customer" | "counter";
+
+export type BugReportStatus = "open" | "in_progress" | "resolved";

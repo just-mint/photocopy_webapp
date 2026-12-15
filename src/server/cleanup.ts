@@ -1,20 +1,24 @@
 import { and, eq, inArray, isNull, lte } from "drizzle-orm";
 import type { AppDatabase } from "@/db/bootstrap";
 import {
+  bugReports,
   orders,
   passwordResetOtps,
   printJobs,
   rateLimitBuckets,
+  supportMessages,
 } from "@/db/schema";
 import type { FileStorage } from "@/storage";
 
 const DEPOSIT_EXPIRY_MS = 48 * 60 * 60 * 1000;
 const POST_CLOSURE_PURGE_MS = 24 * 60 * 60 * 1000;
+const SUPPORT_ATTACHMENT_RETENTION_MS = 14 * 24 * 60 * 60 * 1000;
 
 export interface CleanupResult {
   expiredDepositOrders: number;
   purgedOrders: number;
   deletedFilesCount: number;
+  purgedSupportAttachmentsCount?: number;
   ranAt: string;
 }
 
@@ -103,7 +107,80 @@ export async function runCleanup(
       .where(inArray(orders.id, candidateIds));
   }
 
-  // 3. Purge expired rate limit buckets & OTP records
+  // 3. Purge support chat & bug report image attachments older than 14 days
+  const supportCutoff = new Date(
+    now.getTime() - SUPPORT_ATTACHMENT_RETENTION_MS,
+  );
+  const [oldChatMsgs, oldBugs] = await Promise.all([
+    deps.db
+      .select({
+        id: supportMessages.id,
+        attachmentKeys: supportMessages.attachmentKeys,
+      })
+      .from(supportMessages)
+      .where(
+        and(
+          lte(supportMessages.createdAt, supportCutoff),
+          isNull(supportMessages.attachmentsPurgedAt),
+        ),
+      ),
+    deps.db
+      .select({
+        id: bugReports.id,
+        attachmentKeys: bugReports.attachmentKeys,
+      })
+      .from(bugReports)
+      .where(
+        and(
+          lte(bugReports.createdAt, supportCutoff),
+          isNull(bugReports.attachmentsPurgedAt),
+        ),
+      ),
+  ]);
+
+  const supportKeySet = new Set<string>();
+  for (const row of oldChatMsgs) {
+    for (const k of row.attachmentKeys) {
+      if (k) supportKeySet.add(k);
+    }
+  }
+  for (const row of oldBugs) {
+    for (const k of row.attachmentKeys) {
+      if (k) supportKeySet.add(k);
+    }
+  }
+
+  const supportKeysToDelete = Array.from(supportKeySet);
+  if (supportKeysToDelete.length > 0) {
+    await deps.storage.deleteObjects(supportKeysToDelete);
+  }
+
+  await Promise.all([
+    oldChatMsgs.length > 0
+      ? deps.db
+          .update(supportMessages)
+          .set({ attachmentsPurgedAt: now })
+          .where(
+            inArray(
+              supportMessages.id,
+              oldChatMsgs.map((r) => r.id),
+            ),
+          )
+      : Promise.resolve(),
+    oldBugs.length > 0
+      ? deps.db
+          .update(bugReports)
+          .set({ attachmentsPurgedAt: now })
+          .where(
+            inArray(
+              bugReports.id,
+              oldBugs.map((r) => r.id),
+            ),
+          )
+      : Promise.resolve(),
+  ]);
+
+  // 4. Purge expired rate limit buckets & OTP records
   await Promise.all([
     deps.db
       .delete(rateLimitBuckets)
@@ -117,6 +194,7 @@ export async function runCleanup(
     expiredDepositOrders: staleDepositOrders.length,
     purgedOrders: purgeCandidates.length,
     deletedFilesCount,
+    purgedSupportAttachmentsCount: supportKeysToDelete.length,
     ranAt: now.toISOString(),
   };
 }

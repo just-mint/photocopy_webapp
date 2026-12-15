@@ -13,6 +13,7 @@ import {
 } from "drizzle-orm/pg-core";
 import type { PricingRulesConfig } from "@/domain/pricing";
 import type {
+  BugReportStatus,
   ColorMode,
   CoverType,
   FinishingType,
@@ -23,6 +24,7 @@ import type {
   PaymentMethod,
   PrintJobKind,
   SidesMode,
+  SupportSenderRole,
 } from "@/domain/types";
 
 export const shopSettings = pgTable("shop_settings", {
@@ -214,4 +216,91 @@ export const rateLimitBuckets = pgTable(
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   },
   (table) => [index("rate_limit_buckets_expires_at_idx").on(table.expiresAt)],
+);
+
+export const supportConversations = pgTable(
+  "support_conversations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    customerAccountId: uuid("customer_account_id")
+      .notNull()
+      .unique()
+      .references(() => customerAccounts.id, { onDelete: "cascade" }),
+    unreadForCustomer: integer("unread_for_customer").notNull().default(0),
+    unreadForCounter: integer("unread_for_counter").notNull().default(0),
+    lastMessagePreview: text("last_message_preview").notNull().default(""),
+    lastMessageAt: timestamp("last_message_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("support_conversations_last_msg_idx").on(table.lastMessageAt),
+  ],
+);
+
+export const supportMessages = pgTable(
+  "support_messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    conversationId: uuid("conversation_id")
+      .notNull()
+      .references(() => supportConversations.id, { onDelete: "cascade" }),
+    senderRole: text("sender_role").$type<SupportSenderRole>().notNull(),
+    body: text("body").notNull().default(""),
+    orderId: uuid("order_id").references(() => orders.id, {
+      onDelete: "set null",
+    }),
+    orderPickupCode: text("order_pickup_code"),
+    attachmentKeys: text("attachment_keys").array().notNull(),
+    attachmentsPurgedAt: timestamp("attachments_purged_at", {
+      withTimezone: true,
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("support_messages_conv_created_idx").on(
+      table.conversationId,
+      table.createdAt,
+    ),
+  ],
+);
+
+export const bugReports = pgTable(
+  "bug_reports",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    customerAccountId: uuid("customer_account_id")
+      .notNull()
+      .references(() => customerAccounts.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    description: text("description").notNull(),
+    pagePath: text("page_path").notNull().default("/"),
+    deviceInfo: text("device_info").notNull().default(""),
+    attachmentKeys: text("attachment_keys").array().notNull(),
+    attachmentsPurgedAt: timestamp("attachments_purged_at", {
+      withTimezone: true,
+    }),
+    status: text("status").$type<BugReportStatus>().notNull().default("open"),
+    shopReply: text("shop_reply"),
+    unreadForCustomer: boolean("unread_for_customer").notNull().default(false),
+    unreadForCounter: boolean("unread_for_counter").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("bug_reports_account_created_idx").on(
+      table.customerAccountId,
+      table.createdAt,
+    ),
+    index("bug_reports_status_created_idx").on(table.status, table.createdAt),
+  ],
 );

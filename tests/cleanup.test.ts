@@ -4,7 +4,14 @@ import path from "node:path";
 import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it } from "vitest";
 import { createInMemoryTestDb } from "@/db";
-import { orders, printJobs } from "@/db/schema";
+import {
+  bugReports,
+  customerAccounts,
+  orders,
+  printJobs,
+  supportConversations,
+  supportMessages,
+} from "@/db/schema";
 import type { OrderStatus } from "@/domain/types";
 import { runCleanup } from "@/server/cleanup";
 import { LocalFileStorage } from "@/storage";
@@ -141,6 +148,135 @@ describe("Weekend-safe cleanup (48h deposit expiry + 24h post-closure purge)", (
       const [o5Row] = await db.select().from(orders).where(eq(orders.id, o5.id));
       expect(o5Row.estimatedPriceVnd).toBe(60000);
       expect(o5Row.filesPurgedAt).not.toBeNull();
+    } finally {
+      await client.close();
+    }
+  });
+
+  it("purges support chat and bug report image attachments >= 14 days old while keeping text intact", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "photocopy-support-cleanup-"));
+    tempDirs.push(dir);
+    const storage = new LocalFileStorage(dir);
+    const { db, client } = await createInMemoryTestDb();
+
+    const now = new Date("2026-12-15T12:00:00Z");
+    const daysAgo = (d: number) => new Date(now.getTime() - d * 24 * 3600 * 1000);
+
+    try {
+      const [customer] = await db
+        .insert(customerAccounts)
+        .values({
+          phone: "0912345678",
+          email: "khach@example.com",
+          displayName: "Khách Test",
+          passwordHash: "hash",
+        })
+        .returning();
+
+      const [conv] = await db
+        .insert(supportConversations)
+        .values({
+          customerAccountId: customer.id,
+          lastMessagePreview: "Mới",
+          lastMessageAt: daysAgo(2),
+        })
+        .returning();
+
+      const oldChatKey = "support/customer/old-chat.webp";
+      const freshChatKey = "support/customer/fresh-chat.webp";
+      const oldBugKey = "support/customer/old-bug.png";
+      const freshBugKey = "support/customer/fresh-bug.png";
+
+      await Promise.all([
+        storage.putObject(oldChatKey, new TextEncoder().encode("img1"), "image/webp"),
+        storage.putObject(freshChatKey, new TextEncoder().encode("img2"), "image/webp"),
+        storage.putObject(oldBugKey, new TextEncoder().encode("img3"), "image/png"),
+        storage.putObject(freshBugKey, new TextEncoder().encode("img4"), "image/png"),
+      ]);
+
+      const [oldMsg] = await db
+        .insert(supportMessages)
+        .values({
+          conversationId: conv.id,
+          senderRole: "customer",
+          body: "Tin nhắn cũ có ảnh",
+          attachmentKeys: [oldChatKey],
+          createdAt: daysAgo(15),
+        })
+        .returning();
+
+      const [freshMsg] = await db
+        .insert(supportMessages)
+        .values({
+          conversationId: conv.id,
+          senderRole: "counter",
+          body: "Tin nhắn mới có ảnh",
+          attachmentKeys: [freshChatKey],
+          createdAt: daysAgo(3),
+        })
+        .returning();
+
+      const [oldBug] = await db
+        .insert(bugReports)
+        .values({
+          customerAccountId: customer.id,
+          title: "Lỗi cũ",
+          description: "Mô tả lỗi cũ",
+          pagePath: "/tai-nha",
+          deviceInfo: "Chrome",
+          attachmentKeys: [oldBugKey],
+          createdAt: daysAgo(14),
+          updatedAt: daysAgo(14),
+        })
+        .returning();
+
+      const [freshBug] = await db
+        .insert(bugReports)
+        .values({
+          customerAccountId: customer.id,
+          title: "Lỗi mới",
+          description: "Mô tả lỗi mới",
+          pagePath: "/",
+          deviceInfo: "Safari",
+          attachmentKeys: [freshBugKey],
+          createdAt: daysAgo(5),
+          updatedAt: daysAgo(5),
+        })
+        .returning();
+
+      const res = await runCleanup({ db, storage }, now);
+      expect(res.purgedSupportAttachmentsCount).toBe(2);
+
+      expect(await storage.exists(oldChatKey)).toBe(false);
+      expect(await storage.exists(oldBugKey)).toBe(false);
+      expect(await storage.exists(freshChatKey)).toBe(true);
+      expect(await storage.exists(freshBugKey)).toBe(true);
+
+      const [oldMsgRow] = await db
+        .select()
+        .from(supportMessages)
+        .where(eq(supportMessages.id, oldMsg.id));
+      expect(oldMsgRow.body).toBe("Tin nhắn cũ có ảnh");
+      expect(oldMsgRow.attachmentsPurgedAt).not.toBeNull();
+
+      const [freshMsgRow] = await db
+        .select()
+        .from(supportMessages)
+        .where(eq(supportMessages.id, freshMsg.id));
+      expect(freshMsgRow.attachmentsPurgedAt).toBeNull();
+
+      const [oldBugRow] = await db
+        .select()
+        .from(bugReports)
+        .where(eq(bugReports.id, oldBug.id));
+      expect(oldBugRow.title).toBe("Lỗi cũ");
+      expect(oldBugRow.attachmentsPurgedAt).not.toBeNull();
+
+      const [freshBugRow] = await db
+        .select()
+        .from(bugReports)
+        .where(eq(bugReports.id, freshBug.id));
+      expect(freshBugRow.attachmentsPurgedAt).toBeNull();
     } finally {
       await client.close();
     }
