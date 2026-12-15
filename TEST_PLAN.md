@@ -23,11 +23,11 @@ npm run test:e2e
 | Khách tự hủy | Hủy trước khi in, trạng thái cuối là Đã hủy |
 | Mất phản hồi | Sau khi máy chủ ghi đơn, ngắt phản hồi. Gửi lại trong cùng biểu mẫu trả đúng mã nội bộ và chỉ xin đường dẫn tải lên một lần |
 | Đặt từ nhà | Tạo tài khoản thử. PDF 250 trang hai mặt tương ứng 125 tờ × 400đ, đạt ngưỡng cọc 50.000đ |
-| 10 lượt liên tiếp | Mười lần gửi thành công có mười mã đơn và mười mã lấy đơn khác nhau |
+| 10 lượt liên tiếp | Mười mã đơn và mã lấy đơn riêng biệt. Quầy dùng API để xác nhận in và giao. Báo cáo có 5 đơn tiền mặt và 5 đơn VietQR, mỗi đơn 1.000đ |
 
 ## Nghiệm thu tại tiệm
 
-Dùng môi trường thử riêng, tệp tự tạo, tài khoản thử và dữ liệu thanh toán mô phỏng. Ghi kết quả độc lập cho Safari trên iPhone và Chrome trên Android. Mười lượt gửi tự động chỉ kiểm tra bước vào hàng đợi. Đợt nghiệm thu cần đi hết các bước đến khi giao và đối soát.
+Dùng môi trường thử riêng, tệp tự tạo, tài khoản thử và dữ liệu thanh toán mô phỏng. Ghi kết quả độc lập cho Safari trên iPhone và Chrome trên Android. Chuỗi tự động dùng PDF tạo sẵn, các bước ở quầy qua API và thanh toán mô phỏng. Đợt nghiệm thu cần có bản in vật lý, nhân viên thao tác trên giao diện và đối soát thực tế bằng đơn thử.
 
 | Mã | Cách thử | Kết quả cần thấy |
 | --- | --- | --- |
