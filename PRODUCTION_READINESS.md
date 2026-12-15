@@ -20,11 +20,18 @@
 | Phương án | Mức phù hợp và rủi ro |
 | --- | --- |
 | Vercel Hobby | Next.js đang chạy trên đây. Mục 4 giới hạn gói Hobby cho mục đích cá nhân hoặc phi thương mại. Cần giải quyết điều kiện này trước khi nhận đơn trả tiền. [Điều khoản Vercel](https://vercel.com/legal/terms) |
+| Netlify Free | Cho phép dự án thương mại và hỗ trợ Next.js App Router. Gói miễn phí có 300 tín dụng/tháng, không tự nạp. Hết hạn mức có thể khiến mọi trang trong nhóm bị tạm dừng. Ưu tiên thử bằng dữ liệu giả trước khi cân nhắc chuyển. [Quyền thương mại](https://www.netlify.com/platform/) · [Hạn mức](https://docs.netlify.com/manage/billing/billing-for-credit-based-plans/credit-based-pricing-plans/) · [Next.js](https://docs.netlify.com/build/frameworks/framework-setup-guides/nextjs/overview/) |
 | Render Free | Có thể thử ứng dụng Node.js với Neon và R2. Sau 15 phút không có yêu cầu, dịch vụ ngủ và có thể mất khoảng một phút để khởi động. Nhà cung cấp khuyến cáo tránh dùng cho sản xuất. Chưa xác minh quyền chạy dịch vụ thương mại miễn phí. [Render Free](https://render.com/docs/free) |
 | Cloudflare Workers Free | 100.000 yêu cầu/ngày, 10 ms CPU mỗi lần và 128 MB bộ nhớ. Cần thử bộ chuyển đổi Next.js, Sharp, PGlite, xử lý PDF và tác vụ định kỳ. Chưa có bằng chứng phù hợp với tải in hoặc điều khoản áp dụng cho tiệm. [Giới hạn Workers](https://developers.cloudflare.com/workers/platform/limits/) |
 | Máy tính sẵn có tại quầy | Có thể thử Node.js trong mạng nội bộ nếu máy hoạt động suốt giờ mở cửa. Phải tính điện, sao lưu và thời gian bảo trì. Đặt từ nhà cần đường truy cập ổn định và phương án dự phòng riêng |
 
 **Giữ nguyên nơi triển khai trong lúc thử.** Chưa có lựa chọn miễn phí nào ở trên được xác minh đáp ứng đồng thời điều kiện thương mại, tốc độ và chức năng hiện có. Chỉ chuyển khi so sánh cùng bộ tệp và số đơn, xác minh điều khoản, thử khôi phục và được chủ tiệm duyệt.
+
+### Cách đánh giá Netlify Free
+
+Với 3.000 đơn/tháng, nếu mỗi khách mở trạng thái 15 phút, chu kỳ 5 giây tạo khoảng 540.000 lượt hỏi trạng thái. Riêng phần đó dùng 108 tín dụng. Bốn lần triển khai chính thức dùng thêm 60, còn 132 cho các trang khác, hàm máy chủ, băng thông, quầy và bảng nhận. Ví dụ 5 GB băng thông và 4 GB-giờ hàm tiêu thêm 140 tín dụng, vượt mức 300. Đây là kịch bản giả định, chưa phải số đo. [Cách tính tín dụng](https://docs.netlify.com/manage/billing/billing-for-credit-based-plans/credit-based-pricing-plans/)
+
+Trước khi chuyển, đo ít nhất một ca với cả quầy và bảng nhận mở. Quy đổi ra tháng, tính cả giờ cao điểm và đặt ngưỡng thử 240/300 tín dụng để chừa 20% dự phòng. Kiểm tra tải thẳng R2, xử lý Sharp, liên kết tệp, đăng nhập, callback và lịch dọn. Cần cấu hình lại tác vụ định kỳ vì lịch hiện nằm trong `vercel.json`. Giữ khả năng quay về bản thử nếu dữ liệu không khớp. [Tác vụ định kỳ Netlify](https://docs.netlify.com/build/functions/scheduled-functions/)
 
 ## Ước tính tải
 
@@ -46,5 +53,5 @@
 1. Nhân viên dừng gửi lại nếu chưa rõ đơn đã ghi hay chưa. Tra mã trên quầy, đối chiếu tệp, trạng thái và khoản đã nhận. Gửi lại từ cùng biểu mẫu trong thời hạn một giờ khi cần.
 2. Nếu không thể truy cập, ghi tạm mã, thời điểm, quy cách, số tiền và trạng thái giao trên sổ tại quầy. Chủ tiệm đối soát từng dòng trước khi nhập lại để tránh in hoặc thu hai lần.
 3. Khi lỗi xuất hiện sau một lần triển khai, quay về bản đã kiểm tra gần nhất sau khi xác nhận tương thích dữ liệu. Khôi phục bản sao cơ sở dữ liệu vào nơi riêng và đối chiếu với kho tệp trước khi chuyển. Tệp đã xóa theo lịch cần được khách gửi lại nếu cần in thêm.
-4. Lịch hiện tại chạy 03:00 giờ Việt Nam mỗi ngày. Đơn chờ cọc chưa trả đủ 48 giờ bị hủy trong lần chạy kế tiếp. Tệp đủ 24 giờ sau khi đóng đơn và ảnh hỗ trợ đủ 14 ngày mới tới hạn xóa. Kiểm tra các nhóm xóa lỗi và chạy lại. Không xóa tệp của đơn đang in để giải phóng dung lượng.
+4. Lịch hiện tại chạy 03:00 giờ Việt Nam mỗi ngày. Đơn chưa thanh toán cọc sau 48 giờ bị hủy trong lần chạy kế tiếp. Tệp đủ 24 giờ sau khi đóng đơn và ảnh hỗ trợ đủ 14 ngày mới tới hạn xóa. Kiểm tra các nhóm xóa lỗi và chạy lại. Không xóa tệp của đơn đang in để giải phóng dung lượng.
 5. Chỉ mở lại sau khi kiểm tra một đơn thử từ tải tệp đến đối soát và toàn bộ đơn tồn đã có người phụ trách.
