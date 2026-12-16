@@ -1,3 +1,4 @@
+import { recordFailure } from "@/server/monitoring";
 import { NextResponse, type NextRequest } from "next/server";
 import { consumeDbRateLimit } from "@/auth/db-rate-limit";
 import { getClientIp, isHttpsRequest } from "@/auth/http";
@@ -114,6 +115,7 @@ export async function POST(request: NextRequest) {
         : "Dữ liệu đơn hàng chưa hợp lệ. Vui lòng kiểm tra lại.";
       return NextResponse.json({ error }, { status: 400 });
     }
+    recordFailure("orders", err);
     return NextResponse.json(
       { error: "Máy chủ tạm thời gặp lỗi. Vui lòng gửi lại đơn sau ít phút." },
       { status: 503 },
