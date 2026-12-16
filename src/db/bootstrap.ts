@@ -141,6 +141,13 @@ export async function ensureDatabaseReady(db: AppDatabase): Promise<void> {
   `);
 
   await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS submission_failures (
+      day DATE PRIMARY KEY,
+      attempts INTEGER NOT NULL DEFAULT 0
+    );
+  `);
+
+  await db.execute(sql`
     CREATE TABLE IF NOT EXISTS print_jobs (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       order_id UUID NOT NULL REFERENCES orders(id) ON DELETE CASCADE,

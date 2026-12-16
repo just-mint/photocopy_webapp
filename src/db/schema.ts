@@ -316,3 +316,8 @@ export const bugReports = pgTable(
     index("bug_reports_status_created_idx").on(table.status, table.createdAt),
   ],
 );
+
+export const submissionFailures = pgTable("submission_failures", {
+  day: date("day", { mode: "string" }).primaryKey(),
+  attempts: integer("attempts").notNull().default(0),
+});
