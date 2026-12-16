@@ -33,6 +33,16 @@ export async function canReadOrder(
     return true;
   }
 
+  return hasCustomerOrderAccess(cookieStore, orderId, orderAccessTokenHash, orderCustomerAccountId);
+}
+
+export async function hasCustomerOrderAccess(
+  cookieStore: CookieReader,
+  orderId: string,
+  orderAccessTokenHash: string,
+  orderCustomerAccountId?: string | null,
+): Promise<boolean> {
+  const secret = getSessionSecret();
   if (orderCustomerAccountId) {
     const customerSessionToken = cookieStore.get(
       CUSTOMER_SESSION_COOKIE_NAME,

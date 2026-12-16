@@ -315,3 +315,10 @@ export const bugReports = pgTable(
     index("bug_reports_status_created_idx").on(table.status, table.createdAt),
   ],
 );
+
+export const orderFeedback = pgTable("order_feedback", {
+  orderId: uuid("order_id").primaryKey().references(() => orders.id, { onDelete: "cascade" }),
+  stars: integer("stars").notNull(),
+  comment: text("comment").notNull().default(""),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
