@@ -99,6 +99,9 @@ export async function POST(request: NextRequest) {
 
     return response;
   } catch (err) {
+    if (!(err instanceof OrderQuotaError || err instanceof OrderInputError || err instanceof ZodError)) {
+      recordFailure("orders", err);
+    }
     if (err instanceof OrderQuotaError) {
       return NextResponse.json({ error: err.message }, {
         status: 429,
@@ -115,7 +118,6 @@ export async function POST(request: NextRequest) {
         : "Dữ liệu đơn hàng chưa hợp lệ. Vui lòng kiểm tra lại.";
       return NextResponse.json({ error }, { status: 400 });
     }
-    recordFailure("orders", err);
     return NextResponse.json(
       { error: "Máy chủ tạm thời gặp lỗi. Vui lòng gửi lại đơn sau ít phút." },
       { status: 503 },
