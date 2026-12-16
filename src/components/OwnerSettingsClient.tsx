@@ -628,6 +628,17 @@ export function OwnerSettingsClient({
           </div>
         </section>
 
+        <section className="paper-card p-6">
+          <h2 className="font-bold">Lưu tệp sau khi giao hoặc hủy</h2>
+          <p className="text-sm">Rút ngắn thời gian sẽ áp dụng cả cho đơn cũ trong lần dọn tiếp theo.</p>
+          <label className="mt-3 block text-sm">
+            Thời gian lưu tệp sau khi đóng đơn (1–168 giờ)
+            <input className="mt-1 block w-full rounded-lg border p-2"
+              type="number" min={1} max={168} step={1} required
+              value={retentionHours} onChange={(e) => setRetentionHours(e.target.value)} />
+          </label>
+        </section>
+
         {saveError ? (
           <div
             role="alert"
@@ -709,12 +720,7 @@ export function OwnerSettingsClient({
             mọi đơn đã giao hoặc đã hủy đủ thời gian lưu, kể cả đơn cũ.
             Dọn thủ công dùng cấu hình đã lưu.
           </p>
-          <label className="mt-3 block text-sm">
-            Thời gian lưu tệp sau khi đóng đơn (1–168 giờ)
-            <input className="mt-1 block w-full rounded-lg border p-2"
-              type="number" min={1} max={168} step={1} required
-              value={retentionHours} onChange={(e) => setRetentionHours(e.target.value)} />
-          </label>
+
 
           <button
             type="button"
