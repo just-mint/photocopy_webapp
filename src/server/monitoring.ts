@@ -1,4 +1,4 @@
-type Area = "orders" | "cleanup" | "health" | "api" | "page" | "render";
+type Area = "orders" | "cleanup" | "health" | "api" | "page";
 
 // Only emit closed categories. Request paths, payloads and error messages
 // may contain customer data, so they never cross this boundary.
