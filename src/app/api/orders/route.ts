@@ -1,3 +1,4 @@
+import { recordFailure } from "@/server/monitoring";
 import { NextResponse, type NextRequest } from "next/server";
 import { consumeDbRateLimit } from "@/auth/db-rate-limit";
 import { getClientIp, isHttpsRequest } from "@/auth/http";
@@ -98,6 +99,9 @@ export async function POST(request: NextRequest) {
 
     return response;
   } catch (err) {
+    if (!(err instanceof OrderQuotaError || err instanceof OrderInputError || err instanceof ZodError)) {
+      recordFailure("orders", err);
+    }
     if (err instanceof OrderQuotaError) {
       return NextResponse.json({ error: err.message }, {
         status: 429,

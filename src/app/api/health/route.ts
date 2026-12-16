@@ -1,3 +1,4 @@
+import { recordFailure } from "@/server/monitoring";
 import { NextResponse } from "next/server";
 import { getReadyDb } from "@/db";
 import { isGmailSmtpConfigured } from "@/server/gmail-smtp";
@@ -51,12 +52,13 @@ export async function GET() {
       warnings,
     });
   } catch (err) {
+    recordFailure("health", err);
     return NextResponse.json(
       {
         ok: false,
         environment: isVercel ? "vercel" : "local",
         error:
-          err instanceof Error ? err.message : "Database healthcheck failed.",
+          "Database healthcheck failed.",
       },
       { status: 503 },
     );

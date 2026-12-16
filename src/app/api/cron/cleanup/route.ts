@@ -1,3 +1,4 @@
+import { recordFailure } from "@/server/monitoring";
 import { NextResponse, type NextRequest } from "next/server";
 import { timingSafeEqualAscii } from "@/auth/order-access";
 import {
@@ -46,6 +47,7 @@ async function handleCleanup(request: NextRequest) {
   const { db } = await getReadyDb();
   const { storage } = getFileStorage();
   const result = await runCleanup({ db, storage });
+  if (result.failedPurgeGroups) recordFailure("cleanup");
   return NextResponse.json(result);
 }
 
