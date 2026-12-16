@@ -9,6 +9,7 @@ import {
   customerAccounts,
   orders,
   printJobs,
+  shopSettings,
   supportConversations,
   supportMessages,
 } from "@/db/schema";
@@ -296,6 +297,77 @@ describe("Weekend-safe cleanup (48h deposit expiry + 24h post-closure purge)", (
         .from(bugReports)
         .where(eq(bugReports.id, freshBug.id));
       expect(freshBugRow.attachmentsPurgedAt).toBeNull();
+    } finally {
+      await client.close();
+    }
+  });
+
+  it("applies owner-configured retentionHours (e.g. 6h and 72h) to closed orders", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "photocopy-retention-"));
+    tempDirs.push(dir);
+    const storage = new LocalFileStorage(dir);
+    const { db, client } = await createInMemoryTestDb();
+
+    const now = new Date("2026-12-16T10:00:00Z");
+    const hoursAgo = (h: number) => new Date(now.getTime() - h * 3600 * 1000);
+
+    try {
+      async function seedClosed(code: string, closedHoursAgo: number) {
+        const origKey = `uploads/${code}.pdf`;
+        await storage.putObject(origKey, new TextEncoder().encode("pdf"), "application/pdf");
+        const [orderRow] = await db
+          .insert(orders)
+          .values({
+            pickupCode: code,
+            businessDate: "2026-12-15",
+            customerName: "Minh",
+            customerPhone: "0901234567",
+            phoneLast4: "4567",
+            accessTokenHash: `hash-${code}`,
+            status: "picked_up",
+            isPriceEstimate: false,
+            estimatedPriceVnd: 10000,
+            createdAt: hoursAgo(closedHoursAgo + 1),
+            closedAt: hoursAgo(closedHoursAgo),
+          })
+          .returning();
+        await db.insert(printJobs).values({
+          orderId: orderRow.id,
+          sortOrder: 0,
+          jobKind: "pdf",
+          originalFilenames: [`${code}.pdf`],
+          r2OriginalKeys: [origKey],
+          r2PrintPdfKey: origKey,
+          totalSizeBytes: 3,
+          detectedPages: 1,
+          jobPriceVnd: 10000,
+        });
+        return { id: orderRow.id, origKey };
+      }
+
+      const closed7h = await seedClosed("#R01", 7);
+      const closed4h = await seedClosed("#R02", 4);
+      const closed30h = await seedClosed("#R03", 30);
+
+      // With retentionHours = 72, all three (7h, 4h, 30h) stay preserved
+      await db
+        .update(shopSettings)
+        .set({ retentionHours: 72 })
+        .where(eq(shopSettings.id, 1));
+      const keepAll = await runCleanup({ db, storage }, now);
+      expect(keepAll.purgedOrders).toBe(0);
+      expect(await storage.exists(closed30h.origKey)).toBe(true);
+
+      // Lower retentionHours to 6 -> 30h and 7h purge, 4h stays preserved
+      await db
+        .update(shopSettings)
+        .set({ retentionHours: 6 })
+        .where(eq(shopSettings.id, 1));
+      const purgeTwo = await runCleanup({ db, storage }, now);
+      expect(purgeTwo.purgedOrders).toBe(2);
+      expect(await storage.exists(closed30h.origKey)).toBe(false);
+      expect(await storage.exists(closed7h.origKey)).toBe(false);
+      expect(await storage.exists(closed4h.origKey)).toBe(true);
     } finally {
       await client.close();
     }

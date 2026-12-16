@@ -34,6 +34,7 @@ export const shopSettings = pgTable("shop_settings", {
   openingHoursText: text("opening_hours_text")
     .notNull()
     .default("07:00 – 21:00 (Thứ 2 – Chủ nhật)"),
+  retentionHours: integer("retention_hours").notNull().default(24),
   depositThresholdVnd: integer("deposit_threshold_vnd")
     .notNull()
     .default(50000),
