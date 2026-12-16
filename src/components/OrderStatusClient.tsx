@@ -22,6 +22,7 @@ import {
 import { formatVnd } from "@/domain/pricing";
 import type { OrderStatus } from "@/domain/types";
 import type { AuthorizedOrderDetails } from "@/server/orders";
+import { OrderFeedback } from "./OrderFeedback";
 import { CustomerPushPrompt } from "./CustomerPushPrompt";
 
 export type OrderPageProps =
@@ -389,6 +390,8 @@ export function OrderStatusClient(props: OrderPageProps) {
             <strong>Ghi chú từ quầy:</strong> {order.operatorNote}
           </div>
         ) : null}
+
+        {order.status === "picked_up" && <OrderFeedback key={order.id} orderId={order.id} />}
 
         {canCancel ? (
           <div className="mt-5 border-t border-[#E6E2DA] pt-4">
