@@ -8,6 +8,7 @@ import {
 } from "@/auth/order-access";
 import { getReadyDb } from "@/db";
 import { OrderInputError } from "@/server/upload-batch";
+import { sql } from "drizzle-orm";
 import { ZodError } from "zod";
 import { getCurrentCustomerAccount } from "@/server/customer-auth";
 import { submitUploadedOrder } from "@/server/orders";
@@ -113,6 +114,17 @@ export async function POST(request: NextRequest) {
         ? issue.message
         : "Dữ liệu đơn hàng chưa hợp lệ. Vui lòng kiểm tra lại.";
       return NextResponse.json({ error }, { status: 400 });
+    }
+    // Keep a daily count only. A failed attempt can be retried successfully.
+    try {
+      const { db } = await getReadyDb();
+      await db.execute(sql`
+        INSERT INTO submission_failures (day, attempts)
+        VALUES ((now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date, 1)
+        ON CONFLICT (day) DO UPDATE SET attempts = submission_failures.attempts + 1
+      `);
+    } catch {
+      // Metrics are best effort when the database itself is unavailable.
     }
     return NextResponse.json(
       { error: "Máy chủ tạm thời gặp lỗi. Vui lòng gửi lại đơn sau ít phút." },
