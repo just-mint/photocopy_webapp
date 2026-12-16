@@ -14,6 +14,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
+import { QuoteBreakdown } from "./QuoteBreakdown";
 import { useRouter } from "next/navigation";
 import { PDFDocument } from "pdf-lib";
 import {
@@ -1648,6 +1649,11 @@ export function OrderUploadForm({
                   {quoteResult ? formatVnd(quoteResult.estimatedPriceVnd) : "0đ"}
                 </div>
               </div>
+
+              {quoteResult && !hasRangeErrors && (
+                <QuoteBreakdown quote={quoteResult} jobs={jobs} rules={pricingRules}
+                  remote={orderChannel === "remote"} />
+              )}
 
               {submitting ? (
                 <div className="mt-4">
