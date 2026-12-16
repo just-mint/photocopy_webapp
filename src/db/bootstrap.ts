@@ -315,6 +315,15 @@ export async function ensureDatabaseReady(db: AppDatabase): Promise<void> {
       ON bug_reports (status, created_at);
   `);
 
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS order_feedback (
+      order_id UUID PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE,
+      stars INTEGER NOT NULL CHECK (stars BETWEEN 1 AND 5),
+      comment TEXT NOT NULL DEFAULT '' CHECK (char_length(comment) <= 500),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `);
+
   const counterPin = process.env.INITIAL_COUNTER_PIN?.trim() || "1234";
   const ownerPin = process.env.INITIAL_OWNER_PIN?.trim() || "9999";
   const seedVapid = generateVapidKeys();

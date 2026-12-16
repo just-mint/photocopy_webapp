@@ -321,3 +321,14 @@ export const submissionFailures = pgTable("submission_failures", {
   day: date("day", { mode: "string" }).primaryKey(),
   attempts: integer("attempts").notNull().default(0),
 });
+
+export const orderFeedback = pgTable("order_feedback", {
+  orderId: uuid("order_id")
+    .primaryKey()
+    .references(() => orders.id, { onDelete: "cascade" }),
+  stars: integer("stars").notNull(),
+  comment: text("comment").notNull().default(""),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
