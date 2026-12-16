@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { ShopOverview } from "@/components/ShopOverview";
 import { CounterShell } from "@/components/CounterShell";
 import { OwnerReportsClient } from "@/components/OwnerReportsClient";
 import { getReadyDb } from "@/db";
@@ -23,6 +24,7 @@ export default async function OwnerReportsPage() {
       activeTab="reports"
       shopName={settings?.shopName ?? "Photocopy 115"}
     >
+      <ShopOverview />
       <OwnerReportsClient initialReport={initialReport} />
     </CounterShell>
   );
