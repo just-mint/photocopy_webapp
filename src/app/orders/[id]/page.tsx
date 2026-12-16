@@ -6,7 +6,7 @@ import { maskCustomerName, maskPhoneLast3 } from "@/auth/order-access";
 import { OrderStatusClient } from "@/components/OrderStatusClient";
 import { getReadyDb } from "@/db";
 import { orders } from "@/db/schema";
-import { canReadOrder } from "@/server/order-auth";
+import { canReadOrder, hasCustomerOrderAccess } from "@/server/order-auth";
 import { getAuthorizedOrderDetails } from "@/server/orders";
 
 export const dynamic = "force-dynamic";
@@ -63,14 +63,26 @@ export default async function OrderDetailPage({
     );
   }
 
-  const details = await getAuthorizedOrderDetails(db, orderRow.id);
+  const [details, canSubmitFeedback] = await Promise.all([
+    getAuthorizedOrderDetails(db, orderRow.id),
+    hasCustomerOrderAccess(
+      cookieStore,
+      orderRow.id,
+      orderRow.accessTokenHash,
+      orderRow.customerAccountId,
+    ),
+  ]);
   if (!details) {
     notFound();
   }
 
   return (
     <div className="min-h-screen">
-      <OrderStatusClient authorized={true} data={details} />
+      <OrderStatusClient
+        authorized={true}
+        data={details}
+        canSubmitFeedback={canSubmitFeedback}
+      />
     </div>
   );
 }

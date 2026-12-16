@@ -29,6 +29,7 @@ export type OrderPageProps =
   | {
       authorized: true;
       data: AuthorizedOrderDetails;
+      canSubmitFeedback?: boolean;
     }
   | {
       authorized: false;
@@ -391,7 +392,9 @@ export function OrderStatusClient(props: OrderPageProps) {
           </div>
         ) : null}
 
-        {order.status === "picked_up" && <OrderFeedback key={order.id} orderId={order.id} />}
+        {order.status === "picked_up" && props.canSubmitFeedback ? (
+          <OrderFeedback key={order.id} orderId={order.id} />
+        ) : null}
 
         {canCancel ? (
           <div className="mt-5 border-t border-[#E6E2DA] pt-4">
