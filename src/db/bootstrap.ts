@@ -29,6 +29,11 @@ export async function ensureDatabaseReady(db: AppDatabase): Promise<void> {
 
   await db.execute(sql`
     ALTER TABLE shop_settings
+      ADD COLUMN IF NOT EXISTS retention_hours INTEGER NOT NULL DEFAULT 24;
+  `);
+
+  await db.execute(sql`
+    ALTER TABLE shop_settings
       ADD COLUMN IF NOT EXISTS vapid_public_key TEXT NOT NULL DEFAULT '';
   `);
 

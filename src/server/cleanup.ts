@@ -4,6 +4,7 @@ import {
   bugReports,
   orders,
   passwordResetOtps,
+  shopSettings,
   printJobs,
   rateLimitBuckets,
   supportMessages,
@@ -12,7 +13,6 @@ import {
 import type { FileStorage } from "@/storage";
 
 const DEPOSIT_EXPIRY_MS = 48 * 60 * 60 * 1000;
-const POST_CLOSURE_PURGE_MS = 24 * 60 * 60 * 1000;
 const SUPPORT_ATTACHMENT_RETENTION_MS = 14 * 24 * 60 * 60 * 1000;
 
 export interface CleanupResult {
@@ -27,7 +27,7 @@ export interface CleanupResult {
 /**
  * Weekend-safe cleanup:
  * 1. Auto-cancels unpaid `awaiting_deposit` orders older than 48 hours.
- * 2. Deletes R2/local files 24 hours AFTER an order reaches `picked_up` or `cancelled`,
+ * 2. Deletes R2/local files after the configured retention period once an order reaches `picked_up` or `cancelled`,
  *    preserving unprinted weekend pre-orders until fulfilled or cancelled.
  */
 export async function runCleanup(
@@ -35,7 +35,11 @@ export async function runCleanup(
   now: Date = new Date(),
 ): Promise<CleanupResult> {
   const depositCutoff = new Date(now.getTime() - DEPOSIT_EXPIRY_MS);
-  const purgeCutoff = new Date(now.getTime() - POST_CLOSURE_PURGE_MS);
+  const [settings] = await deps.db.select({ hours: shopSettings.retentionHours })
+    .from(shopSettings).where(eq(shopSettings.id, 1)).limit(1);
+  const hours = settings?.hours ?? 24;
+  if (hours < 1 || hours > 168) throw new Error("Invalid retention period");
+  const purgeCutoff = new Date(now.getTime() - hours * 60 * 60 * 1000);
 
   // 1. Expire unpaid deposit holds > 48h old
   const staleDepositOrders = await deps.db
