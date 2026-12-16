@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { CustomerAccountSecurityCard } from "@/components/CustomerAccountSecurityCard";
 import { CustomerLogoutButton } from "@/components/CustomerLogoutButton";
 import { CustomerPushPrompt } from "@/components/CustomerPushPrompt";
+import { recentPreferences } from "@/server/reorder";
 import { OrderUploadForm } from "@/components/OrderUploadForm";
 import { PickupBoard } from "@/components/PickupBoard";
 import { ShopPublicHeader } from "@/components/ShopPublicHeader";
@@ -33,7 +34,7 @@ export default async function RemoteOrderPage() {
     redirect("/dang-nhap?next=/tai-nha");
   }
 
-  const [[settings], [rulesRow], boardData, recentOwnOrders, orderHistory] =
+  const [[settings], [rulesRow], boardData, recentOwnOrders, orderHistory, preferences] =
     await Promise.all([
       db
         .select({
@@ -54,6 +55,7 @@ export default async function RemoteOrderPage() {
       getPickupBoardData(db, cookieStore),
       getRecentAuthorizedOrders(db, cookieStore),
       getCustomerOrdersHistory(db, account.id),
+      recentPreferences(db, account.id),
     ]);
 
   const shopName = settings?.shopName ?? "Photocopy 115";
@@ -97,6 +99,7 @@ export default async function RemoteOrderPage() {
         </div>
 
         <OrderUploadForm
+          preferences={preferences}
           pricingRules={rules}
           depositThresholdVnd={depositThresholdVnd}
           roundingUnitVnd={roundingUnitVnd}

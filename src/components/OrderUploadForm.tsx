@@ -61,6 +61,7 @@ import type {
   PrintJobKind,
   SidesMode,
 } from "@/domain/types";
+import type { RecentPreference } from "@/server/reorder";
 import { PrintBookletPreview } from "./print-preview/PrintBookletPreview";
 import { scanPdfPreflightInBrowser } from "./print-preview/pdf-preflight";
 import type { PrintPreviewSpec } from "./print-preview/types";
@@ -92,6 +93,7 @@ interface DraftJob {
 }
 
 interface OrderUploadFormProps {
+  preferences?: RecentPreference[];
   pricingRules: PricingRulesConfig;
   depositThresholdVnd: number;
   roundingUnitVnd: number;
@@ -195,6 +197,7 @@ function SegmentedOption<T extends string>({
 }
 
 export function OrderUploadForm({
+  preferences = [],
   pricingRules,
   depositThresholdVnd,
   roundingUnitVnd,
@@ -1243,6 +1246,36 @@ export function OrderUploadForm({
                           ))}
                         </div>
                       ) : null}
+
+                      {preferences.length > 0 && (
+                        <label className="mt-3 block text-xs font-bold">
+                          Dùng lại cài đặt từ đơn đã giao
+                          <select
+                            className="mt-1 block w-full max-w-full border-2 bg-white p-2 text-sm"
+                            value=""
+                            disabled={submitting}
+                            onChange={(event) => {
+                              if (!event.target.value) return;
+                              const choice = preferences[Number(event.target.value)];
+                              if (choice) updateJob(job.localId, { ...choice.settings, showAdvanced: true });
+                            }}
+                          >
+                            <option value="">Chọn để áp dụng cho mục này…</option>
+                            {preferences.map(({ date, code, settings }, index) => (
+                              <option key={index} value={index}>
+                                {date} · {code} · {index + 1} · {settings.paperSize} ·{" "}
+                                {settings.colorMode === "bw" ? "Đen trắng" : "Màu"} ·{" "}
+                                {settings.sides === "simplex" ? "1 mặt" : "2 mặt"} ·{" "}
+                                {settings.copies} bản · {COVER_LABELS[settings.coverType]} ·{" "}
+                                {FINISHING_LABELS[settings.finishing]}
+                              </option>
+                            ))}
+                          </select>
+                          <span className="mt-1 block font-normal">
+                            Giữ tệp, phạm vi trang và ghi chú hiện tại. Kiểm tra số bản và giá mới trước khi gửi.
+                          </span>
+                        </label>
+                      )}
 
                       {/* 1-Tap Segmented Controls */}
                       <div className="mt-3.5 grid grid-cols-1 gap-3 sm:grid-cols-3">
