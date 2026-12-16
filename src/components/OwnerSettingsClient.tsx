@@ -34,6 +34,7 @@ export function OwnerSettingsClient({
   const [openingHoursText, setOpeningHoursText] = useState(
     initialSettings.openingHoursText,
   );
+  const [retentionHours, setRetentionHours] = useState(String(initialSettings.retentionHours));
   const [depositThresholdVnd, setDepositThresholdVnd] = useState(
     initialSettings.depositThresholdVnd,
   );
@@ -175,6 +176,7 @@ export function OwnerSettingsClient({
         body: JSON.stringify({
           shopName: shopName.trim(),
           openingHoursText: openingHoursText.trim(),
+          retentionHours: Number(retentionHours),
           depositThresholdVnd,
           roundingUnitVnd,
           bankBin: bankBin.trim(),
@@ -700,13 +702,19 @@ export function OwnerSettingsClient({
 
         <div className="paper-card p-6">
           <h2 className="text-base font-semibold text-[#18181B]">
-            Dọn tệp định kỳ (48h / 24h)
+            Dọn tệp định kỳ
           </h2>
           <p className="mt-1.5 text-sm text-[#57534E]">
-            Hệ thống tự động hủy đơn chờ đặt cọc quá 48 giờ và xóa tệp gốc sau
-            24 giờ kể từ khi đơn đã giao hoặc đã hủy. Chủ quán cũng có thể chạy
-            kiểm tra dọn tệp ngay tại đây.
+            Đơn chờ cọc quá 48 giờ sẽ tự hủy. Lần dọn tiếp theo sẽ xóa tệp của
+            mọi đơn đã giao hoặc đã hủy đủ thời gian lưu, kể cả đơn cũ.
+            Dọn thủ công dùng cấu hình đã lưu.
           </p>
+          <label className="mt-3 block text-sm">
+            Thời gian lưu tệp sau khi đóng đơn (1–168 giờ)
+            <input className="mt-1 block w-full rounded-lg border p-2"
+              type="number" min={1} max={168} step={1} required
+              value={retentionHours} onChange={(e) => setRetentionHours(e.target.value)} />
+          </label>
 
           <button
             type="button"
