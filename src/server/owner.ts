@@ -21,7 +21,14 @@ const pinOptionalSchema = z
   );
 
 export const updateOwnerSettingsSchema = z.object({
-  retentionHours: z.number().int().min(1).max(168).optional(),
+  retentionHours: z
+    .number({
+      invalid_type_error: "Thời gian lưu tệp phải là số nguyên từ 1 đến 168 giờ.",
+    })
+    .int("Thời gian lưu tệp phải là số nguyên giờ.")
+    .min(1, "Thời gian lưu tệp tối thiểu 1 giờ.")
+    .max(168, "Thời gian lưu tệp tối đa 168 giờ (7 ngày).")
+    .optional(),
   shopName: z.string().trim().min(1).max(80),
   openingHoursText: z.string().trim().min(1).max(120),
   depositThresholdVnd: z.number().int().min(0).max(100_000_000),

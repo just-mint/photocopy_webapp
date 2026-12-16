@@ -38,7 +38,9 @@ export async function runCleanup(
   const [settings] = await deps.db.select({ hours: shopSettings.retentionHours })
     .from(shopSettings).where(eq(shopSettings.id, 1)).limit(1);
   const hours = settings?.hours ?? 24;
-  if (hours < 1 || hours > 168) throw new Error("Invalid retention period");
+  if (hours < 1 || hours > 168) {
+    throw new Error("Thời gian lưu tệp không hợp lệ (chỉ nhận 1–168 giờ).");
+  }
   const purgeCutoff = new Date(now.getTime() - hours * 60 * 60 * 1000);
 
   // 1. Expire unpaid deposit holds > 48h old
