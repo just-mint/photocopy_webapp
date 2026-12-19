@@ -30,6 +30,7 @@ import {
   SIDES_LABELS,
   formatBytes,
 } from "@/domain/labels";
+import { balanceFor } from "@/domain/balance";
 import { formatVnd } from "@/domain/pricing";
 import type { OrderStatus } from "@/domain/types";
 import type { CounterOrderItem, CounterQueueData } from "@/server/counter";
@@ -155,6 +156,7 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
     Record<string, string[]>
   >({});
 
+  const [transfers, setTransfers] = useState<Record<string, string>>({});
   const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({});
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
 
@@ -578,6 +580,11 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
             const displayedPrice =
               priceDrafts[order.id] ??
               String(order.finalPriceVnd ?? order.estimatedPriceVnd);
+            const balance = balanceFor(getOrderPriceNumber(order), order);
+            const transfer = transfers[order.id] ?? "";
+            const pendingPrice = order.finalPriceVnd === null && order.jobs.some(job => job.detectedPages === null);
+            const invalidPrice = !/^\d+$/.test(displayedPrice) || Number(displayedPrice) > 100_000_000;
+            const needsPrice = invalidPrice || (pendingPrice && !priceDrafts[order.id]);
             const waitStatus = computeOrderWaitStatus(
               order.createdAt,
               order.status,
@@ -916,7 +923,8 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                         min={0}
                         step={500}
                         disabled={isClosed || isBusy}
-                        value={displayedPrice}
+                        placeholder="Nhập giá sau khi kiểm tra"
+                        value={pendingPrice && priceDrafts[order.id] === undefined ? "" : displayedPrice}
                         onChange={(e) =>
                           setPriceDrafts((prev) => ({
                             ...prev,
@@ -951,7 +959,7 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                       {!isClosed ? (
                         <button
                           type="button"
-                          disabled={isBusy}
+                          disabled={isBusy || needsPrice || balance.needsReview}
                           onClick={() =>
                             runOrderAction(order.id, {
                               action: "confirm_price",
@@ -967,26 +975,46 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                     </div>
                   </div>
 
+                  {order.depositPaid && order.status !== "picked_up" && (
+                    <p className="mt-3 text-sm font-semibold" role="status">
+                      {balance.needsReview ? "Cần đối soát số tiền cọc cũ." : (
+                        <>
+                          Đã nhận VietQR {formatVnd(order.depositAmountVnd ?? 0)} ·{" "}
+                          {order.status === "cancelled" ? "Kiểm tra việc hoàn cọc"
+                            : needsPrice ? "Chờ chốt giá"
+                            : balance.refundVnd ? "Cần hoàn " + formatVnd(balance.refundVnd)
+                            : balance.dueVnd ? "Còn thu " + formatVnd(balance.dueVnd) : "Đã đủ tiền"}
+                        </>
+                      )}
+                    </p>
+                  )}
                   {!isClosed ? (
                     <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                       <div className="flex flex-wrap items-center gap-2">
+                        {(order.status === "awaiting_deposit" || balance.needsReview) && (
+                          <>
+                            <label className="text-xs font-semibold">
+                              Số tiền VietQR thực nhận (VND)
+                              <input type="number" min={1} max={100_000_000} step={1}
+                                className="mt-1 block w-full rounded-lg border p-2 font-mono"
+                                disabled={isBusy} value={transfer}
+                                onChange={event => setTransfers({ ...transfers, [order.id]: event.target.value })} />
+                            </label>
+                            <button type="button"
+                              disabled={isBusy || !/^\d+$/.test(transfer) || Number(transfer) < 1 || Number(transfer) > 100_000_000}
+                              onClick={() => runOrderAction(order.id, {
+                                action: "confirm_deposit", depositAmountVnd: Number(transfer),
+                              })}
+                              className="rounded-lg border px-3 py-2 text-xs font-semibold disabled:opacity-50">
+                              Xác nhận đã cọc {transfer && formatVnd(Number(transfer))}
+                            </button>
+                          </>
+                        )}
                         {order.status === "awaiting_deposit" ? (
                           <>
                             <button
                               type="button"
-                              disabled={isBusy}
-                              onClick={() =>
-                                runOrderAction(order.id, {
-                                  action: "confirm_deposit",
-                                })
-                              }
-                              className="select-none rounded-lg border border-[#BBF7D0] bg-[#F0FDF4] px-3.5 py-2 text-xs font-semibold text-[#15803D] hover:bg-[#DCFCE7] disabled:opacity-50"
-                            >
-                              Xác nhận đã cọc
-                            </button>
-                            <button
-                              type="button"
-                              disabled={isBusy}
+                              disabled={isBusy || needsPrice || balance.needsReview}
                               onClick={() =>
                                 runOrderAction(order.id, {
                                   action: "start_printing",
@@ -1004,7 +1032,7 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                         {order.status === "queued" ? (
                           <button
                             type="button"
-                            disabled={isBusy}
+                            disabled={isBusy || needsPrice || balance.needsReview}
                             onClick={() =>
                               runOrderAction(order.id, {
                                 action: "start_printing",
@@ -1021,7 +1049,7 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                         {order.status === "printing" ? (
                           <button
                             type="button"
-                            disabled={isBusy}
+                            disabled={isBusy || needsPrice || balance.needsReview}
                             onClick={() =>
                               runOrderAction(order.id, {
                                 action: "mark_ready",
@@ -1035,14 +1063,26 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                           </button>
                         ) : null}
 
-                        {order.status === "ready" ? (
+                        {order.status === "ready" && !balance.needsReview && !needsPrice && balance.dueVnd === 0 ? (
+                          <button type="button" disabled={isBusy}
+                            className="rounded-lg bg-[#15803D] px-3 py-2 text-xs font-bold text-white disabled:opacity-50"
+                            onClick={() => runOrderAction(order.id, {
+                              action: "mark_picked_up", paymentMethod: "vietqr",
+                              expectedDepositVnd: order.depositAmountVnd ?? 0,
+                              refundConfirmedVnd: balance.refundVnd,
+                              finalPriceVnd: getOrderPriceNumber(order),
+                            })}>
+                            {balance.refundVnd ? "Đã hoàn VietQR " + formatVnd(balance.refundVnd) : "Không thu thêm"} · Giao đơn
+                          </button>
+                        ) : order.status === "ready" && !balance.needsReview ? (
                           <>
                             <button
                               type="button"
-                              disabled={isBusy}
+                              disabled={isBusy || needsPrice || balance.needsReview}
                               onClick={() =>
                                 runOrderAction(order.id, {
                                   action: "mark_picked_up",
+                                  expectedDepositVnd: order.depositAmountVnd ?? 0,
                                   paymentMethod: "cash",
                                   finalPriceVnd: getOrderPriceNumber(order),
                                 })
@@ -1050,13 +1090,15 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                               className="select-none rounded-lg bg-[#18181B] px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#27272A] disabled:opacity-50"
                             >
                               Đã thu Tiền mặt &amp; Giao đơn
+                              {order.depositPaid && " · " + formatVnd(balance.dueVnd)}
                             </button>
                             <button
                               type="button"
-                              disabled={isBusy}
+                              disabled={isBusy || needsPrice || balance.needsReview}
                               onClick={() =>
                                 runOrderAction(order.id, {
                                   action: "mark_picked_up",
+                                  expectedDepositVnd: order.depositAmountVnd ?? 0,
                                   paymentMethod: "vietqr",
                                   finalPriceVnd: getOrderPriceNumber(order),
                                 })
@@ -1064,6 +1106,7 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                               className="select-none rounded-lg bg-[#1E40AF] px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#1E3A8A] disabled:opacity-50"
                             >
                               Đã thu VietQR &amp; Giao đơn
+                              {order.depositPaid && " · " + formatVnd(balance.dueVnd)}
                             </button>
                           </>
                         ) : null}

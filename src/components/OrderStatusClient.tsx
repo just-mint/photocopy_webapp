@@ -583,7 +583,7 @@ export function OrderStatusClient(props: OrderPageProps) {
                     : job.originalFilenames[0]}
                 </p>
                 <span className="font-mono text-sm font-semibold text-[#18181B] tabular-nums">
-                  {formatVnd(job.jobPriceVnd)}
+                  {job.detectedPages === null ? "Quầy kiểm tra" : formatVnd(job.jobPriceVnd)}
                 </span>
               </div>
 
