@@ -1,0 +1,42 @@
+name: Database backup
+on:
+  schedule:
+    - cron: '37 21 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    if: vars.BACKUPS_ENABLED == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Load the owner's public encryption key
+        env:
+          PUBLIC_KEY: ${{ vars.BACKUP_PUBLIC_KEY }}
+        run: |
+          set -euo pipefail
+          printf '%s\n' "$PUBLIC_KEY" | gpg --batch --import
+          fingerprint=$(gpg --batch --list-keys --with-colons | awk -F: '$1=="fpr" {print $10; exit}')
+          test -n "$fingerprint"
+          echo "RECIPIENT=$fingerprint" >> "$GITHUB_ENV"
+      - name: Stream PostgreSQL archive into encryption
+        env:
+          PGDATABASE: ${{ secrets.BACKUP_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          test -n "$PGDATABASE"
+          docker run --rm -e PGDATABASE postgres:18-alpine \
+            sh -c 'exec pg_dump --no-password --format=custom --dbname="$PGDATABASE"' \
+            2>/dev/null | gpg --batch --trust-model always \
+              --encrypt --recipient "$RECIPIENT" --output shop.dump.gpg
+          test -s shop.dump.gpg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shop-db-${{ github.run_id }}-${{ github.run_attempt }}
+          path: shop.dump.gpg
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
