@@ -209,7 +209,9 @@ export function OwnerReportsClient({ initialReport }: OwnerReportsClientProps) {
                       </td>
                       <td className="py-2.5 pr-4 text-xs text-[#57534E]">
                         {item.paymentMethod === "cash"
-                          ? "Tiền mặt"
+                          ? item.depositAmountVnd
+                            ? `VietQR ${formatVnd(item.depositAmountVnd)} + Tiền mặt ${formatVnd(item.amountVnd - item.depositAmountVnd)}`
+                            : "Tiền mặt"
                           : item.paymentMethod === "vietqr"
                             ? "VietQR"
                             : "—"}

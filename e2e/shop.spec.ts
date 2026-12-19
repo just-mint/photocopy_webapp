@@ -109,7 +109,7 @@ test("a lost response recovers the same order without another upload", async ({ 
   expect(batches).toBe(1);
 });
 
-test("remote signup and deposit threshold", async ({ page }) => {
+test("remote signup, deposit threshold and fully paid pickup", async ({ page, browser, baseURL }) => {
   await page.goto("/tai-nha");
   await page.getByRole("button", { name: "Tạo tài khoản mới" }).click();
   await page.getByPlaceholder("Ví dụ: Minh, Chị Lan").fill("QA Remote");
@@ -120,9 +120,27 @@ test("remote signup and deposit threshold", async ({ page }) => {
   await expect(page).toHaveURL(/\/tai-nha$/);
   await selectPdf(page, 250);
   await expect(page.locator("#customer-phone")).toHaveValue("0900000004");
-  expect(await send(page)).toMatchObject({
+  await expect(page.getByText(/Cọc dự kiến · 50.000đ/)).toBeVisible();
+  const order = await send(page);
+  expect(order).toMatchObject({
     status: "awaiting_deposit", requiresDeposit: true, estimatedPriceVnd: 50000,
   });
+  const counter = await browser.newPage({ baseURL });
+  try {
+    await openCounter(counter);
+    const card = counter.getByRole("article").filter({ hasText: order.pickupCode });
+    await card.getByLabel(/Số tiền VietQR thực nhận/).fill("50000");
+    await card.getByRole("button", { name: /Xác nhận đã cọc/ }).click();
+    await expect(page.getByText(/Không cần chuyển thêm/)).toBeVisible();
+    await expect(page.getByText("Thanh toán chuyển khoản VietQR")).toHaveCount(0);
+    await card.getByRole("button", { name: "Bắt đầu in", exact: true }).click();
+    await card.getByRole("button", { name: /Đã in xong · Lên bảng nhận/ }).click();
+    await expect(card.getByRole("button", { name: /Đã thu/ })).toHaveCount(0);
+    await card.getByRole("button", { name: /Không thu thêm/ }).click();
+    await expect(page.getByText("Đã giao & thanh toán", { exact: true })).toBeVisible();
+  } finally {
+    await counter.close();
+  }
 });
 
 test("ten consecutive mobile orders reach pickup and reconcile", async ({ page, browser, baseURL }) => {
