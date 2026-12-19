@@ -186,7 +186,10 @@ export const operatorOrderActionSchema = z.discriminatedUnion("action", [
   }),
   z.object({
     action: z.literal("confirm_deposit"),
-    depositAmountVnd: priceSchema.min(1),
+    depositAmountVnd: priceSchema.min(
+      1,
+      "Số tiền cọc thực nhận phải lớn hơn 0đ.",
+    ),
   }),
   z.object({
     action: z.literal("start_printing"),

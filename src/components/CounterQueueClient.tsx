@@ -994,25 +994,73 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                   {!isClosed ? (
                     <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                       <div className="flex flex-wrap items-center gap-2">
-                        {(order.status === "awaiting_deposit" || balance.needsReview) && (
-                          <>
-                            <label className="text-xs font-semibold">
-                              Số tiền VietQR thực nhận (VND)
-                              <input type="number" min={1} max={100_000_000} step={1}
-                                className="mt-1 block w-full rounded-lg border p-2 font-mono"
-                                disabled={isBusy} value={transfer}
-                                onChange={event => setTransfers({ ...transfers, [order.id]: event.target.value })} />
-                            </label>
-                            <button type="button"
-                              disabled={isBusy || pendingPrice || !/^\d+$/.test(transfer) || Number(transfer) < 1 || Number(transfer) > 100_000_000}
-                              onClick={() => runOrderAction(order.id, {
-                                action: "confirm_deposit", depositAmountVnd: Number(transfer),
-                              })}
-                              className="rounded-lg border px-3 py-2 text-xs font-semibold disabled:opacity-50">
-                              Xác nhận đã cọc {transfer && formatVnd(Number(transfer))}
-                            </button>
-                          </>
-                        )}
+                        {(order.status === "awaiting_deposit" || balance.needsReview) && (() => {
+                          const transferValid =
+                            /^\d+$/.test(transfer) &&
+                            Number(transfer) >= 1 &&
+                            Number(transfer) <= 100_000_000;
+                          const expectedDeposit = getOrderPriceNumber(order);
+                          return (
+                            <div className="flex flex-wrap items-end gap-2">
+                              <label className="text-xs font-semibold text-[#57534E]">
+                                Số tiền VietQR thực nhận (VND)
+                                <input
+                                  type="number"
+                                  min={1}
+                                  max={100_000_000}
+                                  step={1}
+                                  placeholder={
+                                    expectedDeposit > 0
+                                      ? String(expectedDeposit)
+                                      : "VD: 50000"
+                                  }
+                                  className="mt-1 block w-44 rounded-lg border border-[#E6E2DA] bg-[#FAF8F4] px-2.5 py-1.5 font-mono text-sm text-[#18181B] tabular-nums outline-none focus:border-[#1E40AF] focus:bg-white disabled:opacity-60"
+                                  disabled={isBusy}
+                                  value={transfer}
+                                  onChange={(event) =>
+                                    setTransfers((prev) => ({
+                                      ...prev,
+                                      [order.id]: event.target.value,
+                                    }))
+                                  }
+                                />
+                              </label>
+                              {expectedDeposit > 0 &&
+                              !pendingPrice &&
+                              transfer !== String(expectedDeposit) ? (
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() =>
+                                    setTransfers((prev) => ({
+                                      ...prev,
+                                      [order.id]: String(expectedDeposit),
+                                    }))
+                                  }
+                                  className="select-none rounded-lg border border-[#E6E2DA] bg-white px-2.5 py-2 text-xs font-medium text-[#57534E] hover:bg-[#FAF8F4] disabled:opacity-50"
+                                >
+                                  Điền {formatVnd(expectedDeposit)}
+                                </button>
+                              ) : null}
+                              <button
+                                type="button"
+                                disabled={isBusy || pendingPrice || !transferValid}
+                                onClick={() =>
+                                  runOrderAction(order.id, {
+                                    action: "confirm_deposit",
+                                    depositAmountVnd: Number(transfer),
+                                  })
+                                }
+                                className="select-none rounded-lg border border-[#BBF7D0] bg-[#F0FDF4] px-3.5 py-2 text-xs font-semibold text-[#15803D] hover:bg-[#DCFCE7] disabled:opacity-50"
+                              >
+                                Xác nhận đã cọc
+                                {transferValid
+                                  ? ` ${formatVnd(Number(transfer))}`
+                                  : ""}
+                              </button>
+                            </div>
+                          );
+                        })()}
                         {order.status === "awaiting_deposit" ? (
                           <>
                             <button

@@ -774,7 +774,10 @@ export function OrderUploadForm({
     };
   }, [activeJob, activeJobIndex, activeJobQuote, activeSelectedPages]);
 
-  const incompleteQuote = !quoteResult || quoteResult.jobQuotes.some(line => line.totalSheets === null);
+  const incompleteQuote =
+    jobs.length > 0 &&
+    (!quoteResult ||
+      quoteResult.jobQuotes.some((line) => line.totalSheets === null));
   const hasRangeErrors = jobValidations.some((v) => v.rangeError !== null);
 
   async function uploadOrderFiles(flatFiles: Array<{ file: File }>) {
@@ -1645,7 +1648,13 @@ export function OrderUploadForm({
                   ) : null}
                 </div>
                 <div className="font-mono text-2xl font-bold text-[#241917] tabular-nums">
-                  {hasRangeErrors ? "Kiểm tra trang" : incompleteQuote ? "Chờ báo giá" : formatVnd(quoteResult.estimatedPriceVnd)}
+                  {hasRangeErrors
+                    ? "Kiểm tra trang"
+                    : incompleteQuote
+                      ? "Chờ báo giá"
+                      : quoteResult
+                        ? formatVnd(quoteResult.estimatedPriceVnd)
+                        : "0đ"}
                 </div>
               </div>
 
@@ -1708,7 +1717,13 @@ export function OrderUploadForm({
                 {quoteResult?.isPriceEstimate ? "Tạm tính" : "Dự kiến"}
               </p>
               <p className="font-mono text-lg font-bold text-[#241917] tabular-nums">
-                {hasRangeErrors ? "Kiểm tra trang" : incompleteQuote ? "Chờ báo giá" : formatVnd(quoteResult.estimatedPriceVnd)}
+                {hasRangeErrors
+                  ? "Kiểm tra trang"
+                  : incompleteQuote
+                    ? "Chờ báo giá"
+                    : quoteResult
+                      ? formatVnd(quoteResult.estimatedPriceVnd)
+                      : "0đ"}
               </p>
             </div>
             <button

@@ -24,7 +24,11 @@ describe("VietQR deposits", () => {
       const payment = async (id = order.id) => (await getAuthorizedOrderDetails(db, id))!.payment;
       const act = (action: unknown) => applyOperatorOrderAction(db, order.id, action);
       expect((await payment()).vietQrPayload).toContain("540550000");
-      expect((await act({ action: "confirm_deposit", depositAmountVnd: 0 })).ok).toBe(false);
+      expect(await act({ action: "confirm_deposit", depositAmountVnd: 0 })).toMatchObject({
+        ok: false,
+        statusCode: 400,
+        error: "Số tiền cọc thực nhận phải lớn hơn 0đ.",
+      });
       const confirm = { action: "confirm_deposit", depositAmountVnd: 50000 };
       expect((await act(confirm)).ok).toBe(true);
       expect((await act(confirm)).ok).toBe(false);
