@@ -1099,9 +1099,7 @@ export function OrderUploadForm({
                         <div className="flex items-center gap-3">
                           <span className="font-mono text-sm font-semibold text-[#18181B] tabular-nums">
                             {jobQuote
-                              ? jobQuote.isEstimate &&
-                                job.detectedPages === null &&
-                                jobQuote.jobPriceVnd === 0
+                              ? jobQuote.totalSheets === null
                                 ? "Quầy báo giá"
                                 : formatVnd(jobQuote.jobPriceVnd)
                               : "—"}
@@ -1638,7 +1636,7 @@ export function OrderUploadForm({
                       ? "Tổng tạm tính (quầy xác nhận lại)"
                       : "Tổng tiền dự kiến"}
                   </span>
-                  {orderChannel === "remote" && !incompleteQuote && !hasRangeErrors && quoteResult?.requiresDeposit ? (
+                  {orderChannel === "remote" && !incompleteQuote && !hasRangeErrors && quoteResult?.requiresDeposit && quoteResult.estimatedPriceVnd > 0 ? (
                     <p className="mt-1 text-xs font-medium text-[#B45309]">
                       Đơn đặt từ xa từ {formatVnd(depositThresholdVnd)} trở lên
                       cần chuyển khoản đặt cọc qua VietQR ở bước sau (hoặc nếu

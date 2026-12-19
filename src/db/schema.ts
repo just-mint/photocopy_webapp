@@ -111,7 +111,7 @@ export const orders = pgTable(
       .notNull()
       .default("none"),
     depositAmountVnd: integer("deposit_amount_vnd"),
-  depositPaid: boolean("deposit_paid").notNull().default(false),
+    depositPaid: boolean("deposit_paid").notNull().default(false),
     operatorNote: text("operator_note"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()

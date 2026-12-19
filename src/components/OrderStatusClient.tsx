@@ -71,6 +71,7 @@ export function OrderStatusClient(props: OrderPageProps) {
   const [details, setDetails] = useState<AuthorizedOrderDetails | null>(
     props.authorized ? props.data : null,
   );
+  const [paymentStale, setPaymentStale] = useState(false);
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
@@ -89,15 +90,24 @@ export function OrderStatusClient(props: OrderPageProps) {
     if (!orderId || !currentStatus || !ACTIVE_STATUSES.has(currentStatus)) {
       return;
     }
+    let latest = 0;
     const fetchLatest = async () => {
+      const request = ++latest;
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 4500);
       try {
-        const res = await fetch(`/api/orders/${orderId}`, { cache: "no-store" });
-        if (res.ok) {
-          const fresh = (await res.json()) as AuthorizedOrderDetails;
-          setDetails(fresh);
-        }
+        const res = await fetch(`/api/orders/${orderId}`, {
+          cache: "no-store", signal: controller.signal,
+        });
+        if (!res.ok) throw new Error("Order refresh failed");
+        const fresh = (await res.json()) as AuthorizedOrderDetails;
+        if (request !== latest) return;
+        setDetails(fresh);
+        setPaymentStale(false);
       } catch {
-        // Ignore transient poll failure
+        if (request === latest) setPaymentStale(true);
+      } finally {
+        clearTimeout(timeout);
       }
     };
 
@@ -114,6 +124,7 @@ export function OrderStatusClient(props: OrderPageProps) {
     sw?.addEventListener("message", onSwMessage);
 
     return () => {
+      latest++;
       clearInterval(timer);
       sw?.removeEventListener("message", onSwMessage);
     };
@@ -383,7 +394,9 @@ export function OrderStatusClient(props: OrderPageProps) {
         ) : null}
 
         <p className="mt-4 border-t border-[#E6E2DA] pt-4 text-sm text-[#57534E]">
-          {statusMeta.description}
+          {payment.pendingPrice && order.status === "awaiting_deposit"
+            ? "Quầy sẽ kiểm tra số trang trước khi yêu cầu đặt cọc."
+            : statusMeta.description}
         </p>
 
         {order.operatorNote ? (
@@ -467,7 +480,10 @@ export function OrderStatusClient(props: OrderPageProps) {
       )}
 
       {/* VietQR Payment Card */}
-      {isUnpaid ? (
+      {isUnpaid && paymentStale && (
+        <p role="alert" className="paper-card p-4">Chưa cập nhật được số dư. Tạm ngừng chuyển tiền đến khi kết nối lại.</p>
+      )}
+      {isUnpaid && !paymentStale && !cancelling ? (
         <section className="paper-card p-6">
           <div className="flex items-center gap-2">
             <QrCode className="h-4.5 w-4.5 text-[#1E40AF]" />
@@ -476,6 +492,7 @@ export function OrderStatusClient(props: OrderPageProps) {
             </h2>
           </div>
 
+          <p className="mt-2 text-sm">Nếu đã chuyển khoản, hãy chờ quầy xác nhận. Không chuyển lại.</p>
           {payment.hasBankConfigured && payment.vietQrDataUrl ? (
             <div className="mt-4 flex flex-col items-start gap-6 sm:flex-row sm:items-center">
               <div className="rounded-xl border border-[#E6E2DA] bg-white p-2.5 shadow-xs">
