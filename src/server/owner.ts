@@ -21,6 +21,14 @@ const pinOptionalSchema = z
   );
 
 export const updateOwnerSettingsSchema = z.object({
+  retentionHours: z
+    .number({
+      invalid_type_error: "Thời gian lưu tệp phải là số nguyên từ 1 đến 168 giờ.",
+    })
+    .int("Thời gian lưu tệp phải là số nguyên giờ.")
+    .min(1, "Thời gian lưu tệp tối thiểu 1 giờ.")
+    .max(168, "Thời gian lưu tệp tối đa 168 giờ (7 ngày).")
+    .optional(),
   shopName: z.string().trim().min(1).max(80),
   openingHoursText: z.string().trim().min(1).max(120),
   depositThresholdVnd: z.number().int().min(0).max(100_000_000),
@@ -38,6 +46,7 @@ export type UpdateOwnerSettingsInput = z.infer<
 >;
 
 export interface OwnerSettingsData {
+  retentionHours: number;
   shopName: string;
   isOpen: boolean;
   openingHoursText: string;
@@ -78,6 +87,7 @@ export async function getOwnerSettings(
   const [[settings], [rulesRow]] = await Promise.all([
     db
       .select({
+        retentionHours: shopSettings.retentionHours,
         shopName: shopSettings.shopName,
         isOpen: shopSettings.isOpen,
         openingHoursText: shopSettings.openingHoursText,
@@ -98,6 +108,7 @@ export async function getOwnerSettings(
   ]);
 
   return {
+    retentionHours: settings?.retentionHours ?? 24,
     shopName: settings?.shopName ?? "Photocopy 115",
     isOpen: settings?.isOpen ?? true,
     openingHoursText:
@@ -120,6 +131,7 @@ export async function updateOwnerSettings(
 
   await db.transaction(async (tx) => {
     const settingsPatch: Partial<typeof shopSettings.$inferInsert> = {
+      retentionHours: input.retentionHours,
       shopName: input.shopName,
       openingHoursText: input.openingHoursText,
       depositThresholdVnd: input.depositThresholdVnd,

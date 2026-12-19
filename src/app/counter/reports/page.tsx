@@ -1,8 +1,10 @@
 import { eq } from "drizzle-orm";
+import { ShopOverview } from "@/components/ShopOverview";
 import { CounterShell } from "@/components/CounterShell";
 import { OwnerReportsClient } from "@/components/OwnerReportsClient";
 import { getReadyDb } from "@/db";
 import { shopSettings } from "@/db/schema";
+import Link from "next/link";
 import { getDailyReport } from "@/server/owner";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +25,14 @@ export default async function OwnerReportsPage() {
       activeTab="reports"
       shopName={settings?.shopName ?? "Photocopy 115"}
     >
+      <ShopOverview />
       <OwnerReportsClient initialReport={initialReport} />
+      <Link
+        href="/counter/reports/feedback"
+        className="pixel-btn-sm mt-4 inline-flex items-center bg-[#FFFDF8] px-4 py-2 text-xs font-bold text-[#241917] hover:bg-[#F6EFE2]"
+      >
+        Xem đánh giá của khách →
+      </Link>
     </CounterShell>
   );
 }

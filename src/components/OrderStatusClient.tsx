@@ -22,12 +22,14 @@ import {
 import { formatVnd } from "@/domain/pricing";
 import type { OrderStatus } from "@/domain/types";
 import type { AuthorizedOrderDetails } from "@/server/orders";
+import { OrderFeedback } from "./OrderFeedback";
 import { CustomerPushPrompt } from "./CustomerPushPrompt";
 
 export type OrderPageProps =
   | {
       authorized: true;
       data: AuthorizedOrderDetails;
+      canSubmitFeedback?: boolean;
     }
   | {
       authorized: false;
@@ -388,6 +390,10 @@ export function OrderStatusClient(props: OrderPageProps) {
           <div className="mt-4 rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] px-4 py-3 text-sm text-[#1E3A8A]">
             <strong>Ghi chú từ quầy:</strong> {order.operatorNote}
           </div>
+        ) : null}
+
+        {order.status === "picked_up" && props.canSubmitFeedback ? (
+          <OrderFeedback key={order.id} orderId={order.id} />
         ) : null}
 
         {canCancel ? (

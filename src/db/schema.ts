@@ -34,6 +34,7 @@ export const shopSettings = pgTable("shop_settings", {
   openingHoursText: text("opening_hours_text")
     .notNull()
     .default("07:00 – 21:00 (Thứ 2 – Chủ nhật)"),
+  retentionHours: integer("retention_hours").notNull().default(24),
   depositThresholdVnd: integer("deposit_threshold_vnd")
     .notNull()
     .default(50000),
@@ -315,3 +316,19 @@ export const bugReports = pgTable(
     index("bug_reports_status_created_idx").on(table.status, table.createdAt),
   ],
 );
+
+export const submissionFailures = pgTable("submission_failures", {
+  day: date("day", { mode: "string" }).primaryKey(),
+  attempts: integer("attempts").notNull().default(0),
+});
+
+export const orderFeedback = pgTable("order_feedback", {
+  orderId: uuid("order_id")
+    .primaryKey()
+    .references(() => orders.id, { onDelete: "cascade" }),
+  stars: integer("stars").notNull(),
+  comment: text("comment").notNull().default(""),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});

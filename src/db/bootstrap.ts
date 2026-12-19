@@ -29,6 +29,11 @@ export async function ensureDatabaseReady(db: AppDatabase): Promise<void> {
 
   await db.execute(sql`
     ALTER TABLE shop_settings
+      ADD COLUMN IF NOT EXISTS retention_hours INTEGER NOT NULL DEFAULT 24;
+  `);
+
+  await db.execute(sql`
+    ALTER TABLE shop_settings
       ADD COLUMN IF NOT EXISTS vapid_public_key TEXT NOT NULL DEFAULT '';
   `);
 
@@ -133,6 +138,13 @@ export async function ensureDatabaseReady(db: AppDatabase): Promise<void> {
   await db.execute(sql`
     CREATE INDEX IF NOT EXISTS orders_customer_account_id_idx
       ON orders (customer_account_id);
+  `);
+
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS submission_failures (
+      day DATE PRIMARY KEY,
+      attempts INTEGER NOT NULL DEFAULT 0
+    );
   `);
 
   await db.execute(sql`
@@ -301,6 +313,15 @@ export async function ensureDatabaseReady(db: AppDatabase): Promise<void> {
   await db.execute(sql`
     CREATE INDEX IF NOT EXISTS bug_reports_status_created_idx
       ON bug_reports (status, created_at);
+  `);
+
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS order_feedback (
+      order_id UUID PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE,
+      stars INTEGER NOT NULL CHECK (stars BETWEEN 1 AND 5),
+      comment TEXT NOT NULL DEFAULT '' CHECK (char_length(comment) <= 500),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
   `);
 
   const counterPin = process.env.INITIAL_COUNTER_PIN?.trim() || "1234";
