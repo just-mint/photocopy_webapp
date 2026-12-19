@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { AppDatabase } from "@/db/bootstrap";
 import { orders, printJobs, shopSettings } from "@/db/schema";
@@ -258,10 +258,25 @@ export async function applyOperatorOrderAction(
     };
   }
 
+  if (existing.finalPriceVnd === null && act.action !== "confirm_price" && act.action !== "cancel") {
+    const [uncounted] = await db.select({ id: printJobs.id }).from(printJobs)
+      .where(and(eq(printJobs.orderId, orderId), isNull(printJobs.detectedPages))).limit(1);
+    if (uncounted) {
+      return { ok: false, statusCode: 409, error: "Cần lưu giá cuối sau khi kiểm tra số trang." };
+    }
+  }
+
   const patch: Partial<typeof orders.$inferInsert> = {};
 
   switch (act.action) {
     case "confirm_price": {
+      if (existing.orderChannel === "remote" && !existing.depositPaid &&
+          (existing.status === "queued" || existing.status === "awaiting_deposit")) {
+        const [settings] = await db.select({ threshold: shopSettings.depositThresholdVnd })
+          .from(shopSettings).where(eq(shopSettings.id, 1));
+        patch.status = act.finalPriceVnd > 0 && act.finalPriceVnd >= (settings?.threshold ?? 50000)
+          ? "awaiting_deposit" : "queued";
+      }
       patch.finalPriceVnd = act.finalPriceVnd;
       patch.isPriceEstimate = false;
       if (act.operatorNote !== undefined) {

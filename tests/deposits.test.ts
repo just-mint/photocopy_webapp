@@ -57,7 +57,11 @@ describe("VietQR deposits", () => {
         r2OriginalKeys: ["a.docx"], totalSizeBytes: 1, detectedPages: null, jobPriceVnd: 0,
       });
       expect(await payment(unknown.id)).toMatchObject({ pendingPrice: true, vietQrPayload: "" });
-      await applyOperatorOrderAction(db, unknown.id, { action: "confirm_price", finalPriceVnd: 12000 });
+      expect((await applyOperatorOrderAction(db, unknown.id, { action: "start_printing" })).ok).toBe(false);
+      const priced = await applyOperatorOrderAction(db, unknown.id, { action: "confirm_price", finalPriceVnd: 50000 });
+      expect(priced).toMatchObject({ ok: true, order: { status: "awaiting_deposit" } });
+      const lowered = await applyOperatorOrderAction(db, unknown.id, { action: "confirm_price", finalPriceVnd: 12000 });
+      expect(lowered).toMatchObject({ ok: true, order: { status: "queued" } });
       expect((await payment(unknown.id)).vietQrPayload).toContain("540512000");
     } finally {
       await client.close();

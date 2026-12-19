@@ -473,7 +473,8 @@ async function persistOrder(
     const rawToken = options.rawToken;
     const tokenHash = hashOrderAccessToken(rawToken);
     const requiresDeposit =
-      input.orderChannel === "remote" && quote.requiresDeposit;
+      input.orderChannel === "remote" && quote.requiresDeposit &&
+      quote.estimatedPriceVnd > 0 && quote.jobQuotes.every(line => line.totalSheets !== null);
     const effectiveQuote: OrderQuote = {
       ...quote,
       requiresDeposit,

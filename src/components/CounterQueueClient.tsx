@@ -959,7 +959,7 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                       {!isClosed ? (
                         <button
                           type="button"
-                          disabled={isBusy || needsPrice || balance.needsReview}
+                          disabled={isBusy || needsPrice}
                           onClick={() =>
                             runOrderAction(order.id, {
                               action: "confirm_price",
@@ -975,6 +975,9 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                     </div>
                   </div>
 
+                  {pendingPrice && !isClosed && (
+                    <p className="mt-2 text-sm">Chưa rõ số trang. Kiểm tra và lưu giá cuối trước khi in hoặc thu cọc.</p>
+                  )}
                   {order.depositPaid && order.status !== "picked_up" && (
                     <p className="mt-3 text-sm font-semibold" role="status">
                       {balance.needsReview ? "Cần đối soát số tiền cọc cũ." : (
@@ -1001,7 +1004,7 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                                 onChange={event => setTransfers({ ...transfers, [order.id]: event.target.value })} />
                             </label>
                             <button type="button"
-                              disabled={isBusy || !/^\d+$/.test(transfer) || Number(transfer) < 1 || Number(transfer) > 100_000_000}
+                              disabled={isBusy || pendingPrice || !/^\d+$/.test(transfer) || Number(transfer) < 1 || Number(transfer) > 100_000_000}
                               onClick={() => runOrderAction(order.id, {
                                 action: "confirm_deposit", depositAmountVnd: Number(transfer),
                               })}
@@ -1014,7 +1017,7 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                           <>
                             <button
                               type="button"
-                              disabled={isBusy || needsPrice || balance.needsReview}
+                              disabled={isBusy || pendingPrice || needsPrice || balance.needsReview}
                               onClick={() =>
                                 runOrderAction(order.id, {
                                   action: "start_printing",
@@ -1032,7 +1035,7 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                         {order.status === "queued" ? (
                           <button
                             type="button"
-                            disabled={isBusy || needsPrice || balance.needsReview}
+                            disabled={isBusy || pendingPrice || needsPrice || balance.needsReview}
                             onClick={() =>
                               runOrderAction(order.id, {
                                 action: "start_printing",
@@ -1049,7 +1052,7 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                         {order.status === "printing" ? (
                           <button
                             type="button"
-                            disabled={isBusy || needsPrice || balance.needsReview}
+                            disabled={isBusy || pendingPrice || needsPrice || balance.needsReview}
                             onClick={() =>
                               runOrderAction(order.id, {
                                 action: "mark_ready",
@@ -1063,7 +1066,7 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                           </button>
                         ) : null}
 
-                        {order.status === "ready" && !balance.needsReview && !needsPrice && balance.dueVnd === 0 ? (
+                        {order.status === "ready" && !balance.needsReview && !pendingPrice && !needsPrice && balance.dueVnd === 0 ? (
                           <button type="button" disabled={isBusy}
                             className="rounded-lg bg-[#15803D] px-3 py-2 text-xs font-bold text-white disabled:opacity-50"
                             onClick={() => runOrderAction(order.id, {
@@ -1078,7 +1081,7 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                           <>
                             <button
                               type="button"
-                              disabled={isBusy || needsPrice || balance.needsReview}
+                              disabled={isBusy || pendingPrice || needsPrice || balance.needsReview}
                               onClick={() =>
                                 runOrderAction(order.id, {
                                   action: "mark_picked_up",
@@ -1094,7 +1097,7 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                             </button>
                             <button
                               type="button"
-                              disabled={isBusy || needsPrice || balance.needsReview}
+                              disabled={isBusy || pendingPrice || needsPrice || balance.needsReview}
                               onClick={() =>
                                 runOrderAction(order.id, {
                                   action: "mark_picked_up",
