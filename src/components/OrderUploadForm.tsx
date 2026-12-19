@@ -774,6 +774,7 @@ export function OrderUploadForm({
     };
   }, [activeJob, activeJobIndex, activeJobQuote, activeSelectedPages]);
 
+  const incompleteQuote = !quoteResult || quoteResult.jobQuotes.some(line => line.totalSheets === null);
   const hasRangeErrors = jobValidations.some((v) => v.rangeError !== null);
 
   async function uploadOrderFiles(flatFiles: Array<{ file: File }>) {
@@ -1637,7 +1638,7 @@ export function OrderUploadForm({
                       ? "Tổng tạm tính (quầy xác nhận lại)"
                       : "Tổng tiền dự kiến"}
                   </span>
-                  {orderChannel === "remote" && quoteResult?.requiresDeposit ? (
+                  {orderChannel === "remote" && !incompleteQuote && !hasRangeErrors && quoteResult?.requiresDeposit ? (
                     <p className="mt-1 text-xs font-medium text-[#B45309]">
                       Đơn đặt từ xa từ {formatVnd(depositThresholdVnd)} trở lên
                       cần chuyển khoản đặt cọc qua VietQR ở bước sau (hoặc nếu
@@ -1646,7 +1647,7 @@ export function OrderUploadForm({
                   ) : null}
                 </div>
                 <div className="font-mono text-2xl font-bold text-[#241917] tabular-nums">
-                  {quoteResult ? formatVnd(quoteResult.estimatedPriceVnd) : "0đ"}
+                  {hasRangeErrors ? "Kiểm tra trang" : incompleteQuote ? "Chờ báo giá" : formatVnd(quoteResult.estimatedPriceVnd)}
                 </div>
               </div>
 
@@ -1709,7 +1710,7 @@ export function OrderUploadForm({
                 {quoteResult?.isPriceEstimate ? "Tạm tính" : "Dự kiến"}
               </p>
               <p className="font-mono text-lg font-bold text-[#241917] tabular-nums">
-                {quoteResult ? formatVnd(quoteResult.estimatedPriceVnd) : "0đ"}
+                {hasRangeErrors ? "Kiểm tra trang" : incompleteQuote ? "Chờ báo giá" : formatVnd(quoteResult.estimatedPriceVnd)}
               </p>
             </div>
             <button

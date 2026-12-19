@@ -1,3 +1,4 @@
+import { balanceFor } from "@/domain/balance";
 import crypto from "node:crypto";
 import { and, asc, eq, gt, sql } from "drizzle-orm";
 import QRCode from "qrcode";
@@ -665,6 +666,10 @@ export interface AuthorizedOrderDetails {
   canCancel: boolean;
   payment: {
     amountVnd: number;
+    depositAmountVnd: number | null;
+    refundVnd: number;
+    needsReview: boolean;
+    pendingPrice: boolean;
     transferMemo: string;
     bankBin: string;
     bankShortName: string;
@@ -702,14 +707,16 @@ export async function getAuthorizedOrderDetails(
     return null;
   }
 
-  const amountVnd = orderRow.finalPriceVnd ?? orderRow.estimatedPriceVnd;
+  const balance = balanceFor(orderRow.finalPriceVnd ?? orderRow.estimatedPriceVnd, orderRow);
+  const pendingPrice = orderRow.finalPriceVnd === null && jobRows.some(job => job.detectedPages === null);
+  const closed = orderRow.status === "cancelled" || orderRow.status === "picked_up";
+  const amountVnd = closed || pendingPrice || orderRow.paymentMethod !== "none" ? 0 : balance.dueVnd;
   const transferMemo = formatTransferMemo(orderRow.pickupCode);
   const bankBin = settingsRow?.bankBin ?? "";
   const bankAccountNo = settingsRow?.bankAccountNo ?? "";
   const bankAccountName = settingsRow?.bankAccountName ?? "";
   const hasBankConfigured = Boolean(bankBin.trim() && bankAccountNo.trim());
-  const isUnpaid =
-    orderRow.paymentMethod === "none" && orderRow.status !== "cancelled";
+  const isUnpaid = amountVnd > 0;
 
   const vietQrPayload =
     hasBankConfigured && isUnpaid
@@ -765,6 +772,10 @@ export async function getAuthorizedOrderDetails(
       orderRow.status === "queued" || orderRow.status === "awaiting_deposit",
     payment: {
       amountVnd,
+      depositAmountVnd: orderRow.depositAmountVnd,
+      pendingPrice,
+      needsReview: balance.needsReview,
+      refundVnd: closed || pendingPrice ? 0 : balance.refundVnd,
       transferMemo,
       bankBin,
       bankShortName: bankBin ? findBankName(bankBin) : "",

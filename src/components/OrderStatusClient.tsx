@@ -263,7 +263,7 @@ export function OrderStatusClient(props: OrderPageProps) {
   const { order, printJobs, canCancel, payment } = details;
   const statusMeta = ORDER_STATUS_META[order.status];
   const displayPrice = order.finalPriceVnd ?? order.estimatedPriceVnd;
-  const isUnpaid = order.paymentMethod === "none" && order.status !== "cancelled";
+  const isUnpaid = payment.amountVnd > 0;
   const stepIndex = getStepIndex(order.status);
 
   const steps = [
@@ -322,7 +322,7 @@ export function OrderStatusClient(props: OrderPageProps) {
                   : "Tổng tiền dự kiến"}
             </p>
             <p className="font-mono text-2xl font-bold text-[#241917] tabular-nums">
-              {formatVnd(displayPrice)}
+              {payment.pendingPrice ? "Chờ quầy báo giá" : formatVnd(displayPrice)}
             </p>
           </div>
         </div>
@@ -445,13 +445,34 @@ export function OrderStatusClient(props: OrderPageProps) {
         />
       ) : null}
 
+      {order.status !== "picked_up" && (order.depositPaid || payment.pendingPrice) && (
+        <section role="status" className="paper-card p-5 text-sm font-semibold">
+          {order.depositPaid && payment.depositAmountVnd != null && (
+            <p>Quầy đã nhận cọc · {formatVnd(payment.depositAmountVnd)}</p>
+          )}
+          {order.status === "cancelled" ? (
+            order.depositPaid && <p>Liên hệ quầy để đối soát tiền cọc của đơn đã hủy.</p>
+          ) : payment.needsReview ? (
+            <p>Chờ quầy đối soát tiền cọc. Vui lòng không chuyển thêm.</p>
+          ) : payment.pendingPrice ? (
+            <p>Chưa xác định số trang. Vui lòng chờ quầy xác nhận giá trước khi thanh toán.</p>
+          ) : payment.refundVnd > 0 ? (
+            <p>Quầy cần hoàn lại {formatVnd(payment.refundVnd)}. Không cần chuyển thêm.</p>
+          ) : isUnpaid ? (
+            <p>Còn phải trả · {formatVnd(payment.amountVnd)}</p>
+          ) : (
+            <p>Đã đủ tiền theo giá hiện tại. Không cần chuyển thêm.</p>
+          )}
+        </section>
+      )}
+
       {/* VietQR Payment Card */}
       {isUnpaid ? (
         <section className="paper-card p-6">
           <div className="flex items-center gap-2">
             <QrCode className="h-4.5 w-4.5 text-[#1E40AF]" />
             <h2 className="text-base font-semibold text-[#18181B]">
-              Thanh toán chuyển khoản VietQR
+              {order.depositPaid ? "Thanh toán phần còn lại" : "Thanh toán chuyển khoản VietQR"}
             </h2>
           </div>
 
@@ -538,8 +559,9 @@ export function OrderStatusClient(props: OrderPageProps) {
             </div>
           ) : (
             <p className="mt-2 text-sm text-[#57534E]">
-              Thanh toán tiền mặt hoặc quét mã QR trực tiếp tại quầy khi nhận
-              đơn (quầy chưa cấu hình VietQR trực tuyến).
+              {order.status === "awaiting_deposit"
+                ? "Chưa có mã VietQR. Liên hệ quầy để xác nhận cách đặt cọc."
+                : "Thanh toán tại quầy khi nhận đơn."}
             </p>
           )}
         </section>
