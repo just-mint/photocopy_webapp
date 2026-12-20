@@ -115,6 +115,35 @@ describe("preview orientation and camera framing", () => {
         selectedPages: [110],
       }),
     ).toBe("portrait");
+
+    // Near-square PDF page (605x595) uses exact width > height rule consistently before and after page 100
+    const nearSquarePdfReport: DocumentPreflightReport = {
+      kind: "pdf",
+      totalPages: 120,
+      scannedPages: 1,
+      pages: [
+        {
+          ...makePdfPage(1, "square"),
+          widthPt: 605,
+          heightPt: 595,
+        },
+      ],
+    };
+    expect(
+      resolvePreviewOrientation({
+        paperOrientation: "auto",
+        report: nearSquarePdfReport,
+        selectedPages: [1],
+      }),
+    ).toBe("landscape");
+    expect(
+      resolvePreviewOrientation({
+        paperOrientation: "auto",
+        report: nearSquarePdfReport,
+        extraPdfOrientations: { 105: classifyDimensionsOrientation(605, 595) },
+        selectedPages: [105],
+      }),
+    ).toBe("landscape");
   });
 
   it("matches PDF bundler width > height rule including near-square images", () => {
@@ -176,6 +205,21 @@ describe("preview orientation and camera framing", () => {
             expect(Math.abs(ndcX)).toBeLessThan(0.95);
             expect(Math.abs(ndcY)).toBeLessThan(0.95);
           }
+        }
+      }
+
+      // Mid-turn page arc stays inside viewport too
+      for (const angle of [Math.PI / 4, Math.PI / 2, (3 * Math.PI) / 4]) {
+        for (const sz of [-1, 1]) {
+          const { ndcX, ndcY } = projectCornerToNdc(
+            [Math.cos(angle) * w, c.stackThickness + Math.sin(angle) * w, sz * (h / 2)],
+            framing.position,
+            framing.target,
+            34,
+            aspect,
+          );
+          expect(Math.abs(ndcX)).toBeLessThan(0.95);
+          expect(Math.abs(ndcY)).toBeLessThan(0.95);
         }
       }
     }

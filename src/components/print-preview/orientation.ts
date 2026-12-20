@@ -81,20 +81,32 @@ export function getBookletCameraFraming(params: {
   const tanHalfH = tanHalfV * Math.max(0.5, aspect);
 
   let requiredDist = BASE_CAMERA_DIST;
+  const includePoint = (px: number, py: number, pz: number) => {
+    const rx = px * CAM_RIGHT.x + py * CAM_RIGHT.y + pz * CAM_RIGHT.z;
+    const ry = px * CAM_UP.x + py * CAM_UP.y + pz * CAM_UP.z;
+    const rz = px * CAM_DIR.x + py * CAM_DIR.y + pz * CAM_DIR.z;
+    const dH = rz + Math.abs(rx) / (fillRatio * tanHalfH);
+    const dV = rz + Math.abs(ry) / (fillRatio * tanHalfV);
+    if (dH > requiredDist) requiredDist = dH;
+    if (dV > requiredDist) requiredDist = dV;
+  };
+
+  // Resting opened spread bounding box (all 8 corners)
   for (const sx of [-1, 1]) {
     for (const sy of [minY, maxY]) {
       for (const sz of [-1, 1]) {
-        const px = sx * halfX;
-        const py = sy;
-        const pz = sz * halfZ;
-        const rx = px * CAM_RIGHT.x + py * CAM_RIGHT.y + pz * CAM_RIGHT.z;
-        const ry = px * CAM_UP.x + py * CAM_UP.y + pz * CAM_UP.z;
-        const rz = px * CAM_DIR.x + py * CAM_DIR.y + pz * CAM_DIR.z;
-        const dH = rz + Math.abs(rx) / (fillRatio * tanHalfH);
-        const dV = rz + Math.abs(ry) / (fillRatio * tanHalfV);
-        if (dH > requiredDist) requiredDist = dH;
-        if (dV > requiredDist) requiredDist = dV;
+        includePoint(sx * halfX, sy, sz * halfZ);
       }
+    }
+  }
+
+  // Swept page-turn arc samples so mid-turn pages never clip the top/sides
+  const turnHingeY = safeThickness + 0.04 - targetY;
+  for (const angle of [Math.PI / 4, Math.PI / 2, (3 * Math.PI) / 4]) {
+    const arcX = Math.cos(angle) * w;
+    const arcY = turnHingeY + Math.sin(angle) * w;
+    for (const sz of [-1, 1]) {
+      includePoint(arcX, arcY, sz * (h / 2));
     }
   }
 
@@ -157,10 +169,13 @@ export function resolvePreviewOrientation(params: {
     return report.orientation === "landscape" ? "landscape" : "portrait";
   }
 
-  const pageOrientationMap = new Map<number, DetectedPageOrientation>();
+  const pageOrientationMap = new Map<number, "portrait" | "landscape">();
   if (report?.kind === "pdf") {
     for (const page of report.pages) {
-      pageOrientationMap.set(page.pageNumber, page.orientation);
+      pageOrientationMap.set(
+        page.pageNumber,
+        classifyDimensionsOrientation(page.widthPt, page.heightPt),
+      );
     }
   }
   if (extraPdfOrientations) {

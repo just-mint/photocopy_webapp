@@ -129,11 +129,10 @@ export async function scanPdfPreflightInBrowser(
   }
 }
 
-const MAX_ONDEMAND_ORIENTATION_PAGES = 40;
-
 /**
- * Reads page dimensions only (no canvas rendering) for selected PDF pages beyond
- * the initial 100-page preflight scan so auto preview orientation stays accurate.
+ * Reads page dimensions only (no canvas rendering) for every selected PDF page
+ * beyond the initial 100-page preflight scan so auto preview orientation stays
+ * exact and deterministic even on large mixed-orientation PDFs.
  */
 export async function readPdfPageOrientationsInBrowser(
   file: File,
@@ -144,17 +143,6 @@ export async function readPdfPageOrientationsInBrowser(
     new Set(pageNumbers.filter((n) => Number.isInteger(n) && n >= 1)),
   ).sort((a, b) => a - b);
   if (unique.length === 0) return {};
-
-  const sampled =
-    unique.length <= MAX_ONDEMAND_ORIENTATION_PAGES
-      ? unique
-      : Array.from({ length: MAX_ONDEMAND_ORIENTATION_PAGES }, (_, i) => {
-          const idx = Math.min(
-            unique.length - 1,
-            Math.round((i * (unique.length - 1)) / (MAX_ONDEMAND_ORIENTATION_PAGES - 1)),
-          );
-          return unique[idx];
-        });
 
   const objectUrl = URL.createObjectURL(file);
   let loadingTask: PDFDocumentLoadingTask | null = null;
@@ -172,8 +160,9 @@ export async function readPdfPageOrientationsInBrowser(
     if (signal?.aborted) return {};
 
     const result: Record<number, "portrait" | "landscape"> = {};
-    for (const pageNum of sampled) {
+    for (let i = 0; i < unique.length; i++) {
       if (signal?.aborted) break;
+      const pageNum = unique[i];
       if (pageNum < 1 || pageNum > doc.numPages) continue;
       const page = await doc.getPage(pageNum);
       try {
@@ -185,6 +174,9 @@ export async function readPdfPageOrientationsInBrowser(
         } catch {
           // ignore cleanup error
         }
+      }
+      if ((i + 1) % 50 === 0 && i + 1 < unique.length) {
+        await new Promise((resolve) => setTimeout(resolve, 0));
       }
     }
     return result;
