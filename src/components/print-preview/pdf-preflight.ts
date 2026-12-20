@@ -128,3 +128,75 @@ export async function scanPdfPreflightInBrowser(
     URL.revokeObjectURL(objectUrl);
   }
 }
+
+/**
+ * Reads page dimensions only (no canvas rendering) for every selected PDF page
+ * beyond the initial 100-page preflight scan so auto preview orientation stays
+ * exact and deterministic even on large mixed-orientation PDFs.
+ */
+export async function readPdfPageOrientationsInBrowser(
+  file: File,
+  pageNumbers: number[],
+  signal?: AbortSignal,
+): Promise<Record<number, "portrait" | "landscape">> {
+  const unique = Array.from(
+    new Set(pageNumbers.filter((n) => Number.isInteger(n) && n >= 1)),
+  ).sort((a, b) => a - b);
+  if (unique.length === 0) return {};
+
+  const objectUrl = URL.createObjectURL(file);
+  let loadingTask: PDFDocumentLoadingTask | null = null;
+  let doc: PDFDocumentProxy | null = null;
+
+  try {
+    if (signal?.aborted) return {};
+    const pdfjs = await loadPdfJs();
+    loadingTask = pdfjs.getDocument({
+      url: objectUrl,
+      disableAutoFetch: true,
+      disableStream: false,
+    });
+    doc = await loadingTask.promise;
+    if (signal?.aborted) return {};
+
+    const result: Record<number, "portrait" | "landscape"> = {};
+    for (let i = 0; i < unique.length; i++) {
+      if (signal?.aborted) break;
+      const pageNum = unique[i];
+      if (pageNum < 1 || pageNum > doc.numPages) continue;
+      const page = await doc.getPage(pageNum);
+      try {
+        const vp = page.getViewport({ scale: 1 });
+        result[pageNum] = vp.width > vp.height ? "landscape" : "portrait";
+      } finally {
+        try {
+          page.cleanup();
+        } catch {
+          // ignore cleanup error
+        }
+      }
+      if ((i + 1) % 50 === 0 && i + 1 < unique.length) {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+    }
+    return result;
+  } catch {
+    return {};
+  } finally {
+    if (doc) {
+      try {
+        await doc.cleanup();
+      } catch {
+        // ignore cleanup error
+      }
+    }
+    if (loadingTask) {
+      try {
+        await loadingTask.destroy();
+      } catch {
+        // ignore destroy error
+      }
+    }
+    URL.revokeObjectURL(objectUrl);
+  }
+}

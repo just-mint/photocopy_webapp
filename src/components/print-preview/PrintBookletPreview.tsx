@@ -7,6 +7,7 @@ import {
   COLOR_LABELS,
   COVER_LABELS,
   FINISHING_LABELS,
+  ORIENTATION_LABELS,
   SIDES_LABELS,
 } from "@/domain/labels";
 import type { PrintPreviewSpec } from "./types";
@@ -80,6 +81,10 @@ export function PrintBookletPreview({
           <div className="mt-3 flex flex-wrap gap-1.5 text-xs">
             <span className="border-2 border-[#241917] bg-[#241917] px-2 py-0.5 font-pixel text-[11px] text-[#FFFDF8]">
               {spec.paperSize}
+            </span>
+            <span className="border-2 border-[#241917] bg-[#F6EFE2] px-2 py-0.5 font-medium text-[#241917]">
+              {ORIENTATION_LABELS[spec.paperOrientation ?? "portrait"]}
+              {spec.paperOrientationAuto ? " · Theo tệp" : ""}
             </span>
             <span className="border-2 border-[#241917] bg-[#F6EFE2] px-2 py-0.5 font-medium text-[#241917]">
               {COLOR_LABELS[spec.colorMode]}

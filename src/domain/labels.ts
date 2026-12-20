@@ -10,6 +10,12 @@ export const SIDES_LABELS: Record<string, string> = {
   duplex: "In 2 mặt",
 };
 
+export const ORIENTATION_LABELS: Record<string, string> = {
+  auto: "Theo tệp",
+  portrait: "Khổ dọc",
+  landscape: "Khổ ngang",
+};
+
 export const COVER_LABELS: Record<string, string> = {
   none: "Không bìa",
   clear_plastic: "Bìa bóng kính",

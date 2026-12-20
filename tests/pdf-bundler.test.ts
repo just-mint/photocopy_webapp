@@ -44,6 +44,39 @@ describe("PDF bundler & page counter", () => {
     const p2 = loaded.getPage(1).getSize();
     expect(p1.height).toBeGreaterThan(p1.width); // portrait A4
     expect(p2.width).toBeGreaterThan(p2.height); // landscape A4
+
+    // Explicit "auto" preserves per-image portrait and landscape pages
+    const autoBundled = await bundleImagesToA4Pdf(
+      [
+        { filename: "page1.png", bytes: new Uint8Array(portraitPng) },
+        { filename: "page2.jpg", bytes: new Uint8Array(landscapeJpg) },
+      ],
+      { paperOrientation: "auto" },
+    );
+    const autoLoaded = await PDFDocument.load(autoBundled.pdfBytes);
+    expect(autoLoaded.getPage(0).getSize().height).toBeGreaterThan(
+      autoLoaded.getPage(0).getSize().width,
+    );
+    expect(autoLoaded.getPage(1).getSize().width).toBeGreaterThan(
+      autoLoaded.getPage(1).getSize().height,
+    );
+
+    // Explicit paperOrientation overrides per-image auto orientation
+    const forcedLandscape = await bundleImagesToA4Pdf(
+      [{ filename: "page1.png", bytes: new Uint8Array(portraitPng) }],
+      { paperOrientation: "landscape" },
+    );
+    const forcedLoaded = await PDFDocument.load(forcedLandscape.pdfBytes);
+    const fp1 = forcedLoaded.getPage(0).getSize();
+    expect(fp1.width).toBeGreaterThan(fp1.height);
+
+    const forcedPortrait = await bundleImagesToA4Pdf(
+      [{ filename: "page2.jpg", bytes: new Uint8Array(landscapeJpg) }],
+      { paperOrientation: "portrait" },
+    );
+    const forcedPortraitDoc = await PDFDocument.load(forcedPortrait.pdfBytes);
+    const fp2 = forcedPortraitDoc.getPage(0).getSize();
+    expect(fp2.height).toBeGreaterThan(fp2.width);
   });
 
   it("applies binding gutter scaling cleanly across drawn and blank pages in duplex and simplex", async () => {

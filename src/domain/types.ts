@@ -18,6 +18,8 @@ export type SidesMode = "simplex" | "duplex";
 
 export type PaperSize = "A4" | "A3" | "A5";
 
+export type PaperOrientation = "auto" | "portrait" | "landscape";
+
 export type CoverType =
   | "none"
   | "clear_plastic"
@@ -40,6 +42,7 @@ export interface PrintJobSpec {
   colorMode: ColorMode;
   sides: SidesMode;
   paperSize: PaperSize;
+  paperOrientation?: PaperOrientation;
   coverType: CoverType;
   pageRange: string;
   pagesPerSide: PagesPerSide;

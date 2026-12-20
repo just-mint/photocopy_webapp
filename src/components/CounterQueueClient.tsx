@@ -27,6 +27,7 @@ import {
   COVER_LABELS,
   FINISHING_LABELS,
   ORDER_STATUS_META,
+  ORIENTATION_LABELS,
   SIDES_LABELS,
   formatBytes,
 } from "@/domain/labels";
@@ -776,6 +777,18 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                             </span>
                             <span className="rounded-md border border-[#E6E2DA] bg-white px-2 py-0.5 font-semibold text-[#18181B]">
                               {job.paperSize}
+                            </span>
+                            <span
+                              className={`rounded-md border px-2 py-0.5 font-semibold ${
+                                job.paperOrientation === "landscape"
+                                  ? "border-[#BFDBFE] bg-[#EFF6FF] text-[#1E40AF]"
+                                  : "border-[#E6E2DA] bg-white text-[#18181B]"
+                              }`}
+                            >
+                              {(
+                                ORIENTATION_LABELS[job.paperOrientation] ??
+                                "Theo tệp"
+                              ).toUpperCase()}
                             </span>
                             <span
                               className={`rounded-md border px-2 py-0.5 font-semibold ${

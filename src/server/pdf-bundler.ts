@@ -2,7 +2,7 @@ import heicConvert from "heic-convert";
 import { PDFArray, PDFDocument } from "pdf-lib";
 import sharp from "sharp";
 import { resolvePageRangePages } from "@/domain/pricing";
-import type { PagesPerSide, SidesMode } from "@/domain/types";
+import type { PagesPerSide, PaperOrientation, SidesMode } from "@/domain/types";
 
 const A4_WIDTH_PT = 595.28;
 const A4_HEIGHT_PT = 841.89;
@@ -36,6 +36,7 @@ export interface BundleImageInput {
 
 export async function bundleImagesToA4Pdf(
   images: BundleImageInput[],
+  options?: { paperOrientation?: PaperOrientation },
 ): Promise<{ pdfBytes: Uint8Array; pageCount: number }> {
   if (images.length === 0) {
     throw new Error("Cần ít nhất 1 ảnh để gộp thành PDF.");
@@ -66,7 +67,12 @@ export async function bundleImagesToA4Pdf(
     const imgWidth = info.width || embedded.width;
     const imgHeight = info.height || embedded.height;
 
-    const isLandscape = imgWidth > imgHeight;
+    const isLandscape =
+      options?.paperOrientation === "landscape"
+        ? true
+        : options?.paperOrientation === "portrait"
+          ? false
+          : imgWidth > imgHeight;
     const pageWidth = isLandscape ? A4_HEIGHT_PT : A4_WIDTH_PT;
     const pageHeight = isLandscape ? A4_WIDTH_PT : A4_HEIGHT_PT;
     const page = pdfDoc.addPage([pageWidth, pageHeight]);

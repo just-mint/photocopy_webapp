@@ -62,6 +62,7 @@ export const createJobInputSchema = z.object({
   colorMode: z.enum(["bw", "color"]).default("bw"),
   sides: z.enum(["simplex", "duplex"]).default("duplex"),
   paperSize: z.enum(["A4", "A3", "A5"]).default("A4"),
+  paperOrientation: z.enum(["auto", "portrait", "landscape"]).default("auto"),
   coverType: z
     .enum(["none", "clear_plastic", "colored_cardstock", "thick_cardstock"])
     .default("none"),
@@ -169,8 +170,20 @@ export async function submitUploadedOrder(
   ));
   if (!batch) throw new OrderInputError(proofMessage, 410);
 
-  const submissionHash = crypto.createHash("sha256")
-    .update(JSON.stringify(input))
+  const hashPayload = {
+    ...input,
+    jobs: input.jobs.map((job) => {
+      if (job.paperOrientation === "auto") {
+        const { paperOrientation: _omitted, ...legacyJob } = job;
+        void _omitted;
+        return legacyJob;
+      }
+      return job;
+    }),
+  };
+  const submissionHash = crypto
+    .createHash("sha256")
+    .update(JSON.stringify(hashPayload))
     .digest("hex");
 
   async function findPrevious() {
@@ -310,6 +323,7 @@ async function persistOrder(
             colorMode: job.colorMode,
             sides: job.sides,
             paperSize: job.paperSize,
+            paperOrientation: job.paperOrientation,
             coverType: job.coverType,
             pageRange: job.pageRange,
             pagesPerSide: job.pagesPerSide,
@@ -324,7 +338,9 @@ async function persistOrder(
             bytes: await deps.storage.getObject(key),
           })),
         );
-        const bundled = await bundleImagesToA4Pdf(images);
+        const bundled = await bundleImagesToA4Pdf(images, {
+          paperOrientation: job.paperOrientation,
+        });
         let pdfBytesToSave = bundled.pdfBytes;
         if (job.bindingGutter) {
           try {
@@ -356,6 +372,7 @@ async function persistOrder(
             colorMode: job.colorMode,
             sides: job.sides,
             paperSize: job.paperSize,
+            paperOrientation: job.paperOrientation,
             coverType: job.coverType,
             pageRange: job.pageRange,
             pagesPerSide: job.pagesPerSide,
@@ -434,6 +451,7 @@ async function persistOrder(
             colorMode: job.colorMode,
             sides: job.sides,
             paperSize: job.paperSize,
+            paperOrientation: job.paperOrientation,
             coverType: job.coverType,
             pageRange: job.pageRange,
             pagesPerSide: job.pagesPerSide,
@@ -550,6 +568,7 @@ async function persistOrder(
                 colorMode: item.inputJob.colorMode,
                 sides: item.inputJob.sides,
                 paperSize: item.inputJob.paperSize,
+                paperOrientation: item.inputJob.paperOrientation,
                 coverType: item.inputJob.coverType,
                 pageRange: item.inputJob.pageRange,
                 pagesPerSide: item.inputJob.pagesPerSide,
@@ -656,6 +675,7 @@ export interface AuthorizedOrderDetails {
     colorMode: string;
     sides: string;
     paperSize: string;
+    paperOrientation: string;
     coverType: string;
     pageRange: string;
     pagesPerSide: number;
@@ -761,6 +781,7 @@ export async function getAuthorizedOrderDetails(
       colorMode: job.colorMode,
       sides: job.sides,
       paperSize: job.paperSize,
+      paperOrientation: job.paperOrientation,
       coverType: job.coverType,
       pageRange: job.pageRange,
       pagesPerSide: job.pagesPerSide,

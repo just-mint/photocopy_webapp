@@ -58,12 +58,21 @@ import type {
   FinishingType,
   OrderChannel,
   PagesPerSide,
+  PaperOrientation,
   PaperSize,
   PrintJobKind,
   SidesMode,
 } from "@/domain/types";
 import { PrintBookletPreview } from "./print-preview/PrintBookletPreview";
-import { scanPdfPreflightInBrowser } from "./print-preview/pdf-preflight";
+import {
+  detectImageOrientationInBrowser,
+  resolvePreviewOrientation,
+  type DetectedPageOrientation,
+} from "./print-preview/orientation";
+import {
+  readPdfPageOrientationsInBrowser,
+  scanPdfPreflightInBrowser,
+} from "./print-preview/pdf-preflight";
 import type { PrintPreviewSpec } from "./print-preview/types";
 
 interface DraftJob {
@@ -77,6 +86,7 @@ interface DraftJob {
   colorMode: ColorMode;
   sides: SidesMode;
   paperSize: PaperSize;
+  paperOrientation: PaperOrientation;
   coverType: CoverType;
   pageRange: string;
   pagesPerSide: PagesPerSide;
@@ -87,6 +97,8 @@ interface DraftJob {
   pdfLoadError?: boolean;
   preflightStatus: "idle" | "scanning" | "ready" | "unavailable";
   preflightReport: DocumentPreflightReport | null;
+  imageOrientations?: Array<DetectedPageOrientation | null>;
+  extraPdfOrientations?: Record<number, "portrait" | "landscape">;
   dismissedSuggestionIds: string[];
   convertedPdfFile?: File | null;
   convertingToPdf?: boolean;
@@ -120,6 +132,7 @@ function makeDefaultJob(
     colorMode: "bw",
     sides: "duplex",
     paperSize: "A4",
+    paperOrientation: "auto",
     coverType: "none",
     pageRange: "all",
     pagesPerSide: 1,
@@ -534,9 +547,32 @@ export function OrderUploadForm({
 
     if (imageEntries.length > 0) {
       const files = imageEntries.map((e) => e.file);
-      addedJobs.push(
-        makeDefaultJob("image_bundle", files, files.length, "ready"),
+      const imageDraft = makeDefaultJob(
+        "image_bundle",
+        files,
+        files.length,
+        "ready",
       );
+      addedJobs.push(imageDraft);
+
+      void Promise.all(
+        files.map(async (file) => [
+          file,
+          await detectImageOrientationInBrowser(file),
+        ] as const),
+      ).then((pairs) => {
+        const map = new Map<File, DetectedPageOrientation | null>(pairs);
+        setJobs((prev) =>
+          prev.map((j) =>
+            j.localId === imageDraft.localId
+              ? {
+                  ...j,
+                  imageOrientations: j.files.map((f) => map.get(f) ?? null),
+                }
+              : j,
+          ),
+        );
+      });
     }
 
     setJobs((prev) => [...prev, ...addedJobs]);
@@ -603,7 +639,14 @@ export function OrderUploadForm({
         const copy = [...job.files];
         const [item] = copy.splice(index, 1);
         copy.splice(nextIndex, 0, item);
-        return { ...job, files: copy };
+        let nextOrientations = job.imageOrientations;
+        if (nextOrientations && nextOrientations.length === job.files.length) {
+          const oriCopy = [...nextOrientations];
+          const [oriItem] = oriCopy.splice(index, 1);
+          oriCopy.splice(nextIndex, 0, oriItem);
+          nextOrientations = oriCopy;
+        }
+        return { ...job, files: copy, imageOrientations: nextOrientations };
       }),
     );
   }
@@ -614,9 +657,15 @@ export function OrderUploadForm({
         .map((job) => {
           if (job.localId !== localId) return job;
           const copy = job.files.filter((_, i) => i !== index);
+          const nextOrientations =
+            job.imageOrientations &&
+            job.imageOrientations.length === job.files.length
+              ? job.imageOrientations.filter((_, i) => i !== index)
+              : job.imageOrientations;
           return {
             ...job,
             files: copy,
+            imageOrientations: nextOrientations,
             detectedPages: copy.length,
           };
         })
@@ -651,6 +700,7 @@ export function OrderUploadForm({
         colorMode: job.colorMode,
         sides: job.sides,
         paperSize: job.paperSize,
+        paperOrientation: job.paperOrientation,
         coverType: job.coverType,
         pageRange: jobValidations[idx].rangeError ? "all" : job.pageRange,
         pagesPerSide: job.pagesPerSide,
@@ -727,11 +777,76 @@ export function OrderUploadForm({
     return undefined;
   }, [activeJob, activeValidation]);
 
+  const activePdfFile = activeJob
+    ? (activeJob.convertedPdfFile ??
+      (activeJob.jobKind === "pdf" ? (activeJob.files[0] ?? null) : null))
+    : null;
+  const activeSelectedKey = (activeSelectedPages ?? []).join(",");
+
+  useEffect(() => {
+    if (
+      !activeJob ||
+      !activePdfFile ||
+      activeJob.paperOrientation !== "auto" ||
+      !activeSelectedPages ||
+      activeSelectedPages.length === 0
+    ) {
+      return;
+    }
+
+    const scannedLimit =
+      activeJob.preflightReport?.kind === "pdf"
+        ? activeJob.preflightReport.scannedPages
+        : activeJob.preflightStatus === "scanning"
+          ? 100
+          : 0;
+    const knownExtra = activeJob.extraPdfOrientations ?? {};
+    const missing = activeSelectedPages.filter(
+      (pageNum) => pageNum > scannedLimit && !(pageNum in knownExtra),
+    );
+    if (missing.length === 0) return;
+
+    const controller = new AbortController();
+    const targetJobId = activeJob.localId;
+    void readPdfPageOrientationsInBrowser(
+      activePdfFile,
+      missing,
+      controller.signal,
+    ).then((found) => {
+      if (controller.signal.aborted || Object.keys(found).length === 0) return;
+      setJobs((prev) =>
+        prev.map((j) =>
+          j.localId === targetJobId
+            ? {
+                ...j,
+                extraPdfOrientations: {
+                  ...(j.extraPdfOrientations ?? {}),
+                  ...found,
+                },
+              }
+            : j,
+        ),
+      );
+    });
+
+    return () => {
+      controller.abort();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    activeJob?.localId,
+    activeJob?.paperOrientation,
+    activeJob?.preflightStatus,
+    activePdfFile,
+    activeSelectedKey,
+  ]);
+
   const activePreviewSpec: PrintPreviewSpec = useMemo(() => {
     if (!activeJob || activeJobIndex < 0) {
       return {
         jobKind: "sample",
         paperSize: "A4",
+        paperOrientation: "portrait",
         colorMode: "bw",
         sides: "duplex",
         pagesPerSide: 1,
@@ -756,6 +871,14 @@ export function OrderUploadForm({
     return {
       jobKind: activeJob.convertedPdfFile ? "pdf" : activeJob.jobKind,
       paperSize: activeJob.paperSize,
+      paperOrientation: resolvePreviewOrientation({
+        paperOrientation: activeJob.paperOrientation,
+        report: activeJob.preflightReport,
+        imageOrientations: activeJob.imageOrientations,
+        extraPdfOrientations: activeJob.extraPdfOrientations,
+        selectedPages: activeSelectedPages,
+      }),
+      paperOrientationAuto: activeJob.paperOrientation === "auto",
       colorMode: activeJob.colorMode,
       sides: activeJob.sides,
       pagesPerSide: activeJob.pagesPerSide,
@@ -882,6 +1005,7 @@ export function OrderUploadForm({
         colorMode: job.colorMode,
         sides: job.sides,
         paperSize: job.paperSize,
+        paperOrientation: job.paperOrientation,
         coverType: job.coverType,
         pageRange: job.pageRange.trim() || "all",
         pagesPerSide: job.pagesPerSide,
@@ -1248,7 +1372,7 @@ export function OrderUploadForm({
                       ) : null}
 
                       {/* 1-Tap Segmented Controls */}
-                      <div className="mt-3.5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      <div className="mt-3.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div>
                           <label className="mb-1 block text-xs font-medium text-[#57534E]">
                             Màu in
@@ -1294,6 +1418,23 @@ export function OrderUploadForm({
                             ]}
                             onChange={(paperSize) =>
                               updateJob(job.localId, { paperSize })
+                            }
+                          />
+                        </div>
+
+                        <div>
+                          <label className="mb-1 block text-xs font-medium text-[#57534E]">
+                            Hướng giấy
+                          </label>
+                          <SegmentedOption
+                            value={job.paperOrientation}
+                            options={[
+                              { value: "auto", label: "Theo tệp" },
+                              { value: "portrait", label: "Khổ dọc" },
+                              { value: "landscape", label: "Khổ ngang" },
+                            ]}
+                            onChange={(paperOrientation) =>
+                              updateJob(job.localId, { paperOrientation })
                             }
                           />
                         </div>

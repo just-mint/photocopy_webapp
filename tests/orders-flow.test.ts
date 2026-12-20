@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -129,9 +130,62 @@ describe("Order creation, bundling & cancellation lifecycle", () => {
       const retry = await submitUploadedOrder(deps, body, null, consume);
       expect(quotaUses).toBe(1);
       expect(first.replay).toBe(false);
+      // Verify submissionHash omits default paperOrientation so retries across deploys do not 409
+      const legacyPreDeployHash = crypto
+        .createHash("sha256")
+        .update(
+          JSON.stringify({
+            customerName: "Minh",
+            customerPhone: "0901234567",
+            orderChannel: "direct",
+            jobs: [
+              {
+                jobKind: "pdf",
+                storageKeys: [key],
+                originalFilenames: ["retry.pdf"],
+                totalSizeBytes: pdf.byteLength,
+                detectedPages: 5,
+                copies: 1,
+                colorMode: "bw",
+                sides: "duplex",
+                paperSize: "A4",
+                coverType: "none",
+                pageRange: "all",
+                pagesPerSide: 1,
+                finishing: "none",
+                bindingGutter: false,
+              },
+            ],
+          }),
+        )
+        .digest("hex");
+      expect(first.order.submissionHash).toBe(legacyPreDeployHash);
       expect(retry.replay).toBe(true);
       expect(retry.order.id).toBe(first.order.id);
       expect(retry.rawAccessToken).toBe(first.rawAccessToken);
+      // Explicit auto matches legacy pre-deploy payload without paperOrientation
+      const retryWithAuto = await submitUploadedOrder(
+        deps,
+        {
+          ...body,
+          jobs: [{ ...body.jobs[0], paperOrientation: "auto" }],
+        },
+        null,
+        consume,
+      );
+      expect(retryWithAuto.replay).toBe(true);
+      expect(retryWithAuto.order.id).toBe(first.order.id);
+      // Explicit landscape changes submission identity and must be rejected
+      await expect(
+        submitUploadedOrder(
+          deps,
+          {
+            ...body,
+            jobs: [{ ...body.jobs[0], paperOrientation: "landscape" }],
+          },
+          null,
+        ),
+      ).rejects.toThrow("đơn khác");
       await expect(submitUploadedOrder(deps, {
         ...body, customerName: "Lan",
       }, null)).rejects.toThrow("đơn khác");
@@ -191,6 +245,7 @@ describe("Order creation, bundling & cancellation lifecycle", () => {
               colorMode: "bw",
               sides: "simplex",
               paperSize: "A4",
+              paperOrientation: "landscape",
               coverType: "none",
               pageRange: "all",
               pagesPerSide: 1,
@@ -204,13 +259,23 @@ describe("Order creation, bundling & cancellation lifecycle", () => {
       expect(created1.order.pickupCode).toMatch(/^#[A-Z]01$/);
       expect(created1.printJobs).toHaveLength(2);
       expect(created1.printJobs[0].detectedPages).toBe(3);
+      expect(created1.printJobs[0].paperOrientation).toBe("auto");
       expect(created1.printJobs[1].detectedPages).toBe(2);
+      expect(created1.printJobs[1].paperOrientation).toBe("landscape");
       expect(created1.printJobs[1].r2PrintPdfKey).toMatch(/^bundled\//);
 
       const bundledPdf = await storage.getObject(
         created1.printJobs[1].r2PrintPdfKey!,
       );
       expect(await countPdfPages(bundledPdf)).toBe(2);
+      const bundledDoc = await PDFDocument.load(bundledPdf);
+      expect(bundledDoc.getPage(0).getSize().width).toBeGreaterThan(
+        bundledDoc.getPage(0).getSize().height,
+      );
+
+      const details1 = await getAuthorizedOrderDetails(db, created1.order.id);
+      expect(details1?.printJobs[0].paperOrientation).toBe("auto");
+      expect(details1?.printJobs[1].paperOrientation).toBe("landscape");
 
       // Order 2: >= 50,000 threshold -> awaiting_deposit and sequential code #?02
       const bigPdfBytes = await makePdfBytes(100);
@@ -451,6 +516,71 @@ describe("Order creation, bundling & cancellation lifecycle", () => {
         key: job.r2PrintPdfKey,
         filename: "Luan_Van_Tot_Nghiep.pdf",
       });
+    } finally {
+      await client.close();
+    }
+  });
+
+  it("preserves per-image landscape orientation by default when paperOrientation is auto/omitted", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "photocopy-auto-img-"));
+    tempDirs.push(dir);
+    const storage = new LocalFileStorage(dir);
+    const { db, client } = await createInMemoryTestDb();
+    try {
+      const portraitImg = await makePngBytes(); // 300x400
+      const landscapeImg = new Uint8Array(
+        await sharp({
+          create: {
+            width: 800,
+            height: 400,
+            channels: 3,
+            background: { r: 240, g: 245, b: 255 },
+          },
+        })
+          .png()
+          .toBuffer(),
+      );
+
+      const pKey = "uploads/2026-12-20/p.png";
+      const lKey = "uploads/2026-12-20/l.png";
+      await storage.putObject(pKey, portraitImg, "image/png");
+      await storage.putObject(lKey, landscapeImg, "image/png");
+
+      const created = await createOrder(
+        { db, storage },
+        {
+          customerName: "An",
+          customerPhone: "0901122334",
+          jobs: [
+            {
+              jobKind: "image_bundle",
+              storageKeys: [pKey, lKey],
+              originalFilenames: ["p.png", "l.png"],
+              totalSizeBytes: portraitImg.byteLength + landscapeImg.byteLength,
+              copies: 1,
+              colorMode: "color",
+              sides: "simplex",
+              paperSize: "A4",
+              coverType: "none",
+              pageRange: "all",
+              pagesPerSide: 1,
+              finishing: "none",
+            },
+          ],
+        },
+      );
+
+      expect(created.printJobs[0].paperOrientation).toBe("auto");
+      const bundledBytes = await storage.getObject(
+        created.printJobs[0].r2PrintPdfKey!,
+      );
+      const doc = await PDFDocument.load(bundledBytes);
+      expect(doc.getPage(0).getSize().height).toBeGreaterThan(
+        doc.getPage(0).getSize().width,
+      );
+      expect(doc.getPage(1).getSize().width).toBeGreaterThan(
+        doc.getPage(1).getSize().height,
+      );
     } finally {
       await client.close();
     }

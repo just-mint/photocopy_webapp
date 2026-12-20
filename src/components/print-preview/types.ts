@@ -11,6 +11,8 @@ import type {
 export interface PrintPreviewSpec {
   jobKind: PrintJobKind | "sample";
   paperSize: PaperSize;
+  paperOrientation?: "portrait" | "landscape";
+  paperOrientationAuto?: boolean;
   colorMode: ColorMode;
   sides: SidesMode;
   pagesPerSide: PagesPerSide;
