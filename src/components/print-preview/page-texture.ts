@@ -253,104 +253,174 @@ function drawDocumentSheet(
     return;
   }
 
-  const margin = 44;
+  const isLandscape = w > h;
+  const margin = isLandscape ? 32 : 44;
+  const contentW = w - margin * 2;
+  const maxContentY = h - 56;
   const layoutVariant = (pageNumber - 1) % 3;
 
   if (pageNumber === 1) {
     ctx.fillStyle = primary;
-    ctx.fillRect(margin, margin, w - margin * 2, 6);
+    ctx.fillRect(margin, margin, contentW, 6);
 
     ctx.fillStyle = "#18181B";
     ctx.font = "600 18px system-ui, sans-serif";
-    const safeTitle = titleLabel.slice(0, 26) || "TÀI LIỆU IN";
-    ctx.fillText(safeTitle, margin, margin + 36);
+    const safeTitle =
+      titleLabel.slice(0, isLandscape ? 38 : 26) || "TÀI LIỆU IN";
+    ctx.fillText(safeTitle, margin, margin + 34);
 
     ctx.fillStyle = "#71717A";
-    ctx.fillRect(margin, margin + 52, 180, 7);
+    ctx.fillRect(margin, margin + 48, 180, 7);
 
+    const summaryY = margin + 70;
+    const summaryH = isLandscape ? 86 : 104;
     ctx.fillStyle = tint;
-    fillRoundedRect(ctx, margin, margin + 82, w - margin * 2, 104, 8);
+    fillRoundedRect(ctx, margin, summaryY, contentW, summaryH, 8);
     ctx.fillStyle = primary;
-    ctx.fillRect(margin + 16, margin + 100, 130, 10);
+    ctx.fillRect(margin + 16, summaryY + 16, 130, 10);
     ctx.fillStyle = "#52525B";
-    ctx.fillRect(margin + 16, margin + 124, w - margin * 2 - 48, 8);
-    ctx.fillRect(margin + 16, margin + 144, w - margin * 2 - 84, 8);
-    ctx.fillRect(margin + 16, margin + 164, w - margin * 2 - 110, 8);
-
-    let cursorY = margin + 216;
-    for (let p = 0; p < 5; p++) {
-      ctx.fillStyle = "#27272A";
-      ctx.fillRect(margin, cursorY, w - margin * 2 - (p % 2 === 0 ? 12 : 48), 8);
-      cursorY += 20;
+    ctx.fillRect(margin + 16, summaryY + 38, contentW - 48, 8);
+    ctx.fillRect(margin + 16, summaryY + 56, contentW - 84, 8);
+    if (!isLandscape) {
+      ctx.fillRect(margin + 16, summaryY + 76, contentW - 110, 8);
     }
-
-    const boxY = cursorY + 16;
-    ctx.strokeStyle = "#E4E4E7";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(margin, boxY, w - margin * 2, 160);
 
     const barHeights = [54, 92, 74, 118, 88, 106];
     const palette = [primary, secondary, accent, primary, secondary, accent];
-    barHeights.forEach((bh, i) => {
-      ctx.fillStyle = palette[i];
-      ctx.fillRect(margin + 28 + i * 62, boxY + 140 - bh, 34, bh);
-    });
 
-    let footY = boxY + 188;
-    for (let p = 0; p < 3; p++) {
-      ctx.fillStyle = "#3F3F46";
-      ctx.fillRect(margin, footY, w - margin * 2 - (p === 2 ? 120 : 18), 8);
-      footY += 20;
+    if (isLandscape) {
+      const bodyY = summaryY + summaryH + 20;
+      const bodyH = Math.max(96, maxContentY - bodyY);
+      const colGap = 24;
+      const leftW = Math.floor((contentW - colGap) * 0.48);
+      const rightX = margin + leftW + colGap;
+      const rightW = contentW - leftW - colGap;
+
+      let cursorY = bodyY + 6;
+      for (let p = 0; p < 10 && cursorY + 8 <= maxContentY; p++) {
+        ctx.fillStyle = p % 4 === 0 ? "#18181B" : "#27272A";
+        ctx.fillRect(
+          margin,
+          cursorY,
+          Math.max(80, leftW - (p % 3 === 2 ? 44 : (p % 2) * 18)),
+          8,
+        );
+        cursorY += 20;
+      }
+
+      ctx.strokeStyle = "#E4E4E7";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(rightX, bodyY, rightW, bodyH);
+
+      const chartPadX = 18;
+      const barStep = (rightW - chartPadX * 2) / barHeights.length;
+      const barW = Math.max(16, Math.min(34, barStep - 12));
+      const maxBarH = Math.max(24, bodyH - 28);
+      barHeights.forEach((bh, i) => {
+        const scaledH = Math.round((bh / 120) * maxBarH);
+        ctx.fillStyle = palette[i];
+        ctx.fillRect(
+          rightX + chartPadX + i * barStep + (barStep - barW) / 2,
+          bodyY + bodyH - 14 - scaledH,
+          barW,
+          scaledH,
+        );
+      });
+    } else {
+      let cursorY = summaryY + summaryH + 26;
+      for (let p = 0; p < 5 && cursorY + 8 <= maxContentY; p++) {
+        ctx.fillStyle = "#27272A";
+        ctx.fillRect(margin, cursorY, contentW - (p % 2 === 0 ? 12 : 48), 8);
+        cursorY += 20;
+      }
+
+      const boxY = cursorY + 14;
+      const boxH = Math.min(160, Math.max(84, maxContentY - boxY - 68));
+      if (boxY + boxH <= maxContentY) {
+        ctx.strokeStyle = "#E4E4E7";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(margin, boxY, contentW, boxH);
+
+        const maxBarH = Math.max(24, boxH - 28);
+        const barStep = (contentW - 40) / barHeights.length;
+        const barW = Math.max(18, Math.min(34, barStep - 14));
+        barHeights.forEach((bh, i) => {
+          const scaledH = Math.round((bh / 120) * maxBarH);
+          ctx.fillStyle = palette[i];
+          ctx.fillRect(
+            margin + 20 + i * barStep + (barStep - barW) / 2,
+            boxY + boxH - 14 - scaledH,
+            barW,
+            scaledH,
+          );
+        });
+      }
+
+      let footY = boxY + boxH + 22;
+      for (let p = 0; p < 3 && footY + 8 <= maxContentY; p++) {
+        ctx.fillStyle = "#3F3F46";
+        ctx.fillRect(margin, footY, contentW - (p === 2 ? 120 : 18), 8);
+        footY += 20;
+      }
     }
   } else if (layoutVariant === 1) {
     ctx.fillStyle = secondary;
     ctx.fillRect(margin, margin, 96, 5);
     ctx.fillStyle = "#18181B";
     ctx.font = "600 16px system-ui, sans-serif";
-    ctx.fillText(`Phần ${pageNumber} · Nội dung chi tiết`, margin, margin + 30);
+    ctx.fillText(`Phần ${pageNumber} · Nội dung chi tiết`, margin, margin + 28);
 
-    let cursorY = margin + 54;
-    for (let p = 0; p < 6; p++) {
+    const introLines = isLandscape ? 3 : 6;
+    let cursorY = margin + 50;
+    for (let p = 0; p < introLines && cursorY + 8 <= maxContentY; p++) {
       ctx.fillStyle = p % 3 === 2 ? "#52525B" : "#27272A";
       ctx.fillRect(
         margin,
         cursorY,
-        w - margin * 2 - (p === 5 ? 96 : (p % 3) * 20),
+        contentW - (p === introLines - 1 ? 96 : (p % 3) * 20),
         8,
       );
-      cursorY += 20;
+      cursorY += 19;
     }
 
-    const tableY = cursorY + 14;
-    const rowH = 34;
-    const tableW = w - margin * 2;
-    ctx.fillStyle = primary;
-    ctx.fillRect(margin, tableY, tableW, rowH);
-    ctx.fillStyle = "#FFFFFF";
-    ctx.fillRect(margin + 14, tableY + 13, 110, 8);
-    ctx.fillRect(margin + 190, tableY + 13, 85, 8);
-    ctx.fillRect(margin + 320, tableY + 13, 70, 8);
+    const tableY = cursorY + 12;
+    const rowH = isLandscape ? 30 : 34;
+    const col2X = margin + Math.round(contentW * 0.45);
+    const col3X = margin + Math.round(contentW * 0.76);
+    const maxDataRows = Math.max(
+      1,
+      Math.min(5, Math.floor((maxContentY - tableY - rowH) / rowH)),
+    );
 
-    for (let r = 1; r <= 5; r++) {
+    ctx.fillStyle = primary;
+    ctx.fillRect(margin, tableY, contentW, rowH);
+    ctx.fillStyle = "#FFFFFF";
+    const headerTextY = tableY + Math.round((rowH - 8) / 2);
+    ctx.fillRect(margin + 14, headerTextY, 110, 8);
+    ctx.fillRect(col2X, headerTextY, 85, 8);
+    ctx.fillRect(col3X, headerTextY, 70, 8);
+
+    for (let r = 1; r <= maxDataRows; r++) {
       const ry = tableY + r * rowH;
       ctx.fillStyle = r % 2 === 0 ? "#F8FAFC" : "#FFFFFF";
-      ctx.fillRect(margin, ry, tableW, rowH);
+      ctx.fillRect(margin, ry, contentW, rowH);
       ctx.strokeStyle = "#E4E4E7";
       ctx.lineWidth = 1;
-      ctx.strokeRect(margin, ry, tableW, rowH);
+      ctx.strokeRect(margin, ry, contentW, rowH);
 
+      const cellY = ry + Math.round((rowH - 7) / 2);
       ctx.fillStyle = "#3F3F46";
-      ctx.fillRect(margin + 14, ry + 13, 130 - (r % 3) * 18, 7);
+      ctx.fillRect(margin + 14, cellY, 130 - (r % 3) * 18, 7);
       ctx.fillStyle = "#71717A";
-      ctx.fillRect(margin + 190, ry + 13, 74, 7);
+      ctx.fillRect(col2X, cellY, 74, 7);
       ctx.fillStyle = r % 2 === 1 ? secondary : accent;
-      ctx.fillRect(margin + 320, ry + 13, 52, 7);
+      ctx.fillRect(col3X, cellY, 52, 7);
     }
 
-    let noteY = tableY + 6 * rowH + 26;
-    for (let p = 0; p < 5; p++) {
+    let noteY = tableY + (maxDataRows + 1) * rowH + 20;
+    for (let p = 0; p < 5 && noteY + 8 <= maxContentY; p++) {
       ctx.fillStyle = "#27272A";
-      ctx.fillRect(margin, noteY, w - margin * 2 - (p === 4 ? 130 : 16), 8);
+      ctx.fillRect(margin, noteY, contentW - (p === 4 ? 130 : 16), 8);
       noteY += 20;
     }
   } else {
@@ -358,37 +428,42 @@ function drawDocumentSheet(
     ctx.fillRect(margin, margin, 72, 5);
     ctx.fillStyle = "#18181B";
     ctx.font = "600 16px system-ui, sans-serif";
-    ctx.fillText(`Phần ${pageNumber} · Tổng hợp số liệu`, margin, margin + 30);
+    ctx.fillText(`Phần ${pageNumber} · Tổng hợp số liệu`, margin, margin + 28);
 
-    const cardW = (w - margin * 2 - 18) / 2;
+    const cardW = (contentW - 18) / 2;
+    const cardY = margin + 48;
+    const cardH = isLandscape ? 114 : 134;
     for (let c = 0; c < 2; c++) {
       const cx = margin + c * (cardW + 18);
       ctx.fillStyle = tint;
-      fillRoundedRect(ctx, cx, margin + 52, cardW, 134, 8);
+      fillRoundedRect(ctx, cx, cardY, cardW, cardH, 8);
       ctx.fillStyle = c === 0 ? primary : secondary;
-      ctx.fillRect(cx + 16, margin + 70, cardW - 48, 10);
+      ctx.fillRect(cx + 16, cardY + 16, cardW - 48, 10);
       ctx.fillStyle = "#3F3F46";
-      ctx.fillRect(cx + 16, margin + 96, cardW - 32, 8);
-      ctx.fillRect(cx + 16, margin + 116, cardW - 52, 8);
-      ctx.fillRect(cx + 16, margin + 136, cardW - 40, 8);
-      ctx.fillStyle = accent;
-      ctx.fillRect(cx + 16, margin + 158, 64, 8);
+      ctx.fillRect(cx + 16, cardY + 40, cardW - 32, 8);
+      ctx.fillRect(cx + 16, cardY + 58, cardW - 52, 8);
+      ctx.fillRect(cx + 16, cardY + 76, cardW - 40, 8);
+      if (cardH >= 110) {
+        ctx.fillStyle = accent;
+        ctx.fillRect(cx + 16, cardY + cardH - 22, 64, 8);
+      }
     }
 
-    let cursorY = margin + 214;
-    for (let p = 0; p < 14; p++) {
+    let cursorY = cardY + cardH + 22;
+    for (let p = 0; p < 14 && cursorY + 8 <= maxContentY; p++) {
       if (p === 6) {
-        cursorY += 16;
+        cursorY += 14;
+        if (cursorY + 8 > maxContentY) break;
         continue;
       }
       ctx.fillStyle = p % 4 === 0 ? "#18181B" : "#3F3F46";
       ctx.fillRect(
         margin,
         cursorY,
-        w - margin * 2 - (p % 5 === 4 ? 110 : (p % 3) * 22),
+        contentW - (p % 5 === 4 ? 110 : (p % 3) * 22),
         8,
       );
-      cursorY += 21;
+      cursorY += 20;
     }
   }
 

@@ -787,7 +787,7 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                             >
                               {(
                                 ORIENTATION_LABELS[job.paperOrientation] ??
-                                "Khổ dọc"
+                                "Theo tệp"
                               ).toUpperCase()}
                             </span>
                             <span

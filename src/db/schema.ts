@@ -152,7 +152,7 @@ export const printJobs = pgTable(
     paperOrientation: text("paper_orientation")
       .$type<PaperOrientation>()
       .notNull()
-      .default("portrait"),
+      .default("auto"),
     coverType: text("cover_type")
       .$type<CoverType>()
       .notNull()

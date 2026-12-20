@@ -79,7 +79,6 @@ interface DraftJob {
   sides: SidesMode;
   paperSize: PaperSize;
   paperOrientation: PaperOrientation;
-  orientationUserSet?: boolean;
   coverType: CoverType;
   pageRange: string;
   pagesPerSide: PagesPerSide;
@@ -123,8 +122,7 @@ function makeDefaultJob(
     colorMode: "bw",
     sides: "duplex",
     paperSize: "A4",
-    paperOrientation: "portrait",
-    orientationUserSet: false,
+    paperOrientation: "auto",
     coverType: "none",
     pageRange: "all",
     pagesPerSide: 1,
@@ -138,19 +136,24 @@ function makeDefaultJob(
   };
 }
 
-function detectPreferredOrientationFromPdf(
-  pages: Array<{ orientation: "portrait" | "landscape" | "square" }>,
-): PaperOrientation | null {
-  if (pages.length === 0) return null;
+function resolvePreviewOrientation(
+  paperOrientation: PaperOrientation,
+  report: DocumentPreflightReport | null,
+): "portrait" | "landscape" {
+  if (paperOrientation === "portrait" || paperOrientation === "landscape") {
+    return paperOrientation;
+  }
+  if (!report) return "portrait";
+  if (report.kind === "office") {
+    return report.orientation === "landscape" ? "landscape" : "portrait";
+  }
   let landscapeCount = 0;
   let portraitCount = 0;
-  for (const page of pages) {
+  for (const page of report.pages) {
     if (page.orientation === "landscape") landscapeCount += 1;
     else if (page.orientation === "portrait") portraitCount += 1;
   }
-  if (landscapeCount > portraitCount) return "landscape";
-  if (portraitCount > 0) return "portrait";
-  return null;
+  return landscapeCount > portraitCount ? "landscape" : "portrait";
 }
 
 function uploadWithProgress(
@@ -349,9 +352,6 @@ export function OrderUploadForm({
         })
           .then((report) => {
             preflightAbortMapRef.current.delete(draft.localId);
-            const detectedOrientation = detectPreferredOrientationFromPdf(
-              report.pages,
-            );
             setJobs((prev) =>
               prev.map((j) =>
                 j.localId === draft.localId
@@ -362,10 +362,6 @@ export function OrderUploadForm({
                       pdfLoadError: false,
                       preflightStatus: "ready",
                       preflightReport: report,
-                      paperOrientation:
-                        !j.orientationUserSet && detectedOrientation
-                          ? detectedOrientation
-                          : j.paperOrientation,
                     }
                   : j,
               ),
@@ -443,12 +439,6 @@ export function OrderUploadForm({
                               orientation: res.orientation,
                               unitLabel: res.unitLabel,
                             },
-                      paperOrientation:
-                        !j.orientationUserSet &&
-                        (res.orientation === "landscape" ||
-                          res.orientation === "portrait")
-                          ? res.orientation
-                          : j.paperOrientation,
                     }
                   : j,
               ),
@@ -528,9 +518,6 @@ export function OrderUploadForm({
             });
             if (controller.signal.aborted) return;
 
-            const detectedOrientation = detectPreferredOrientationFromPdf(
-              pdfReport.pages,
-            );
             setJobs((prev) =>
               prev.map((j) =>
                 j.localId === draft.localId
@@ -540,10 +527,6 @@ export function OrderUploadForm({
                       pageCountStatus: "ready",
                       preflightStatus: "ready",
                       preflightReport: pdfReport,
-                      paperOrientation:
-                        !j.orientationUserSet && detectedOrientation
-                          ? detectedOrientation
-                          : j.paperOrientation,
                     }
                   : j,
               ),
@@ -798,7 +781,11 @@ export function OrderUploadForm({
     return {
       jobKind: activeJob.convertedPdfFile ? "pdf" : activeJob.jobKind,
       paperSize: activeJob.paperSize,
-      paperOrientation: activeJob.paperOrientation,
+      paperOrientation: resolvePreviewOrientation(
+        activeJob.paperOrientation,
+        activeJob.preflightReport,
+      ),
+      paperOrientationAuto: activeJob.paperOrientation === "auto",
       colorMode: activeJob.colorMode,
       sides: activeJob.sides,
       pagesPerSide: activeJob.pagesPerSide,
@@ -1349,14 +1336,12 @@ export function OrderUploadForm({
                           <SegmentedOption
                             value={job.paperOrientation}
                             options={[
+                              { value: "auto", label: "Theo tệp" },
                               { value: "portrait", label: "Khổ dọc" },
                               { value: "landscape", label: "Khổ ngang" },
                             ]}
                             onChange={(paperOrientation) =>
-                              updateJob(job.localId, {
-                                paperOrientation,
-                                orientationUserSet: true,
-                              })
+                              updateJob(job.localId, { paperOrientation })
                             }
                           />
                         </div>

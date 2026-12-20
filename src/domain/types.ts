@@ -18,7 +18,7 @@ export type SidesMode = "simplex" | "duplex";
 
 export type PaperSize = "A4" | "A3" | "A5";
 
-export type PaperOrientation = "portrait" | "landscape";
+export type PaperOrientation = "auto" | "portrait" | "landscape";
 
 export type CoverType =
   | "none"

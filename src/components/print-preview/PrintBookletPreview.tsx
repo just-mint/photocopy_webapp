@@ -84,6 +84,7 @@ export function PrintBookletPreview({
             </span>
             <span className="border-2 border-[#241917] bg-[#F6EFE2] px-2 py-0.5 font-medium text-[#241917]">
               {ORIENTATION_LABELS[spec.paperOrientation ?? "portrait"]}
+              {spec.paperOrientationAuto ? " · Theo tệp" : ""}
             </span>
             <span className="border-2 border-[#241917] bg-[#F6EFE2] px-2 py-0.5 font-medium text-[#241917]">
               {COLOR_LABELS[spec.colorMode]}

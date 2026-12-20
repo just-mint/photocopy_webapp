@@ -84,6 +84,19 @@ describe("counter-tools", () => {
     expect(text).toContain("Khách dặn: Đóng gáy lò xo trắng giúp em");
     expect(text).toContain("Tổng tiền: 24.000đ");
 
+    const withAuto = formatOrderSummaryText(
+      makeSampleOrder({
+        jobs: [
+          {
+            ...makeSampleOrder().jobs[0],
+            paperOrientation: "auto",
+          },
+        ],
+      }),
+      "Photocopy 115",
+    );
+    expect(withAuto).toContain("Theo tệp");
+
     const withGutterAndLandscape = formatOrderSummaryText(
       makeSampleOrder({
         jobs: [

@@ -62,7 +62,7 @@ export const createJobInputSchema = z.object({
   colorMode: z.enum(["bw", "color"]).default("bw"),
   sides: z.enum(["simplex", "duplex"]).default("duplex"),
   paperSize: z.enum(["A4", "A3", "A5"]).default("A4"),
-  paperOrientation: z.enum(["portrait", "landscape"]).default("portrait"),
+  paperOrientation: z.enum(["auto", "portrait", "landscape"]).default("auto"),
   coverType: z
     .enum(["none", "clear_plastic", "colored_cardstock", "thick_cardstock"])
     .default("none"),

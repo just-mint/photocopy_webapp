@@ -11,6 +11,7 @@ export const SIDES_LABELS: Record<string, string> = {
 };
 
 export const ORIENTATION_LABELS: Record<string, string> = {
+  auto: "Theo tệp",
   portrait: "Khổ dọc",
   landscape: "Khổ ngang",
 };

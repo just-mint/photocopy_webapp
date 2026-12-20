@@ -71,7 +71,7 @@ export function formatOrderSummaryText(
     const parts: string[] = [
       `×${job.copies} bản`,
       job.paperSize,
-      ORIENTATION_LABELS[job.paperOrientation] ?? "Khổ dọc",
+      ORIENTATION_LABELS[job.paperOrientation] ?? "Theo tệp",
       COLOR_LABELS[job.colorMode] ?? job.colorMode,
       SIDES_LABELS[job.sides] ?? job.sides,
     ];

@@ -67,9 +67,12 @@ export async function bundleImagesToA4Pdf(
     const imgWidth = info.width || embedded.width;
     const imgHeight = info.height || embedded.height;
 
-    const isLandscape = options?.paperOrientation
-      ? options.paperOrientation === "landscape"
-      : imgWidth > imgHeight;
+    const isLandscape =
+      options?.paperOrientation === "landscape"
+        ? true
+        : options?.paperOrientation === "portrait"
+          ? false
+          : imgWidth > imgHeight;
     const pageWidth = isLandscape ? A4_HEIGHT_PT : A4_WIDTH_PT;
     const pageHeight = isLandscape ? A4_WIDTH_PT : A4_HEIGHT_PT;
     const page = pdfDoc.addPage([pageWidth, pageHeight]);
