@@ -10,49 +10,129 @@ export const BOOKLET_PAPER_DIMENSIONS: Record<string, { w: number; h: number }> 
 };
 
 const BASE_CAMERA_POS = { x: 1.85, y: 2.6, z: 3.05 };
-// Horizontal projection factors for the default camera azimuth atan2(1.85, 3.05) ≈ 31.24°
-const AZIMUTH_COS = 3.05 / Math.hypot(1.85, 3.05);
-const AZIMUTH_SIN = 1.85 / Math.hypot(1.85, 3.05);
-const BASELINE_A4_PORTRAIT_HALF_W =
-  BOOKLET_PAPER_DIMENSIONS.A4.w * AZIMUTH_COS +
-  (BOOKLET_PAPER_DIMENSIONS.A4.h / 2) * AZIMUTH_SIN;
+const BASE_CAMERA_DIST = Math.hypot(
+  BASE_CAMERA_POS.x,
+  BASE_CAMERA_POS.y,
+  BASE_CAMERA_POS.z,
+);
+const CAM_DIR = {
+  x: BASE_CAMERA_POS.x / BASE_CAMERA_DIST,
+  y: BASE_CAMERA_POS.y / BASE_CAMERA_DIST,
+  z: BASE_CAMERA_POS.z / BASE_CAMERA_DIST,
+};
+// Standard Three.js lookAt orthonormal basis for worldUp = (0, 1, 0)
+const RIGHT_LEN = Math.hypot(CAM_DIR.z, CAM_DIR.x);
+const CAM_RIGHT = {
+  x: CAM_DIR.z / RIGHT_LEN,
+  y: 0,
+  z: -CAM_DIR.x / RIGHT_LEN,
+};
+const CAM_UP = {
+  x: CAM_DIR.y * CAM_RIGHT.z - CAM_DIR.z * CAM_RIGHT.y,
+  y: CAM_DIR.z * CAM_RIGHT.x - CAM_DIR.x * CAM_RIGHT.z,
+  z: CAM_DIR.x * CAM_RIGHT.y - CAM_DIR.y * CAM_RIGHT.x,
+};
 
-export function getBookletCameraPosition(
-  paperSize: string,
-  isLandscape: boolean,
-): [number, number, number] {
+export interface BookletCameraFraming {
+  position: [number, number, number];
+  target: [number, number, number];
+  distance: number;
+}
+
+/**
+ * Computes an exact perspective camera position that keeps all 8 corners of an
+ * opened booklet spread (including thickness, cover/laminate overhang, and turn curl)
+ * inside the viewport for any aspect ratio (including 320px mobile screens).
+ */
+export function getBookletCameraFraming(params: {
+  paperSize: string;
+  isLandscape: boolean;
+  aspect?: number;
+  stackThickness?: number;
+  fovDeg?: number;
+  fillRatio?: number;
+}): BookletCameraFraming {
+  const {
+    paperSize,
+    isLandscape,
+    aspect = 400 / 280,
+    stackThickness = 0.05,
+    fovDeg = 34,
+    fillRatio = 0.9,
+  } = params;
+
   const dims =
     BOOKLET_PAPER_DIMENSIONS[paperSize] ?? BOOKLET_PAPER_DIMENSIONS.A4;
   const w = isLandscape ? dims.h : dims.w;
   const h = isLandscape ? dims.w : dims.h;
-  const projectedHalfW = w * AZIMUTH_COS + (h / 2) * AZIMUTH_SIN;
-  const scale = Math.max(
-    1,
-    (projectedHalfW / BASELINE_A4_PORTRAIT_HALF_W) * 1.05,
-  );
-  return [
-    BASE_CAMERA_POS.x * scale,
-    BASE_CAMERA_POS.y * scale,
-    BASE_CAMERA_POS.z * scale,
-  ];
+
+  const safeThickness = Math.max(0.032, stackThickness);
+  const padX = 0.08;
+  const padZ = 0.08;
+  const padY = 0.08;
+
+  const targetY = Math.max(0.08, safeThickness * 0.5);
+  const halfX = w + padX;
+  const halfZ = h / 2 + padZ;
+  const minY = -targetY;
+  const maxY = safeThickness + padY - targetY;
+
+  const tanHalfV = Math.tan(((fovDeg * Math.PI) / 180) / 2);
+  const tanHalfH = tanHalfV * Math.max(0.5, aspect);
+
+  let requiredDist = BASE_CAMERA_DIST;
+  for (const sx of [-1, 1]) {
+    for (const sy of [minY, maxY]) {
+      for (const sz of [-1, 1]) {
+        const px = sx * halfX;
+        const py = sy;
+        const pz = sz * halfZ;
+        const rx = px * CAM_RIGHT.x + py * CAM_RIGHT.y + pz * CAM_RIGHT.z;
+        const ry = px * CAM_UP.x + py * CAM_UP.y + pz * CAM_UP.z;
+        const rz = px * CAM_DIR.x + py * CAM_DIR.y + pz * CAM_DIR.z;
+        const dH = rz + Math.abs(rx) / (fillRatio * tanHalfH);
+        const dV = rz + Math.abs(ry) / (fillRatio * tanHalfV);
+        if (dH > requiredDist) requiredDist = dH;
+        if (dV > requiredDist) requiredDist = dV;
+      }
+    }
+  }
+
+  return {
+    position: [
+      CAM_DIR.x * requiredDist,
+      targetY + CAM_DIR.y * requiredDist,
+      CAM_DIR.z * requiredDist,
+    ],
+    target: [0, targetY, 0],
+    distance: requiredDist,
+  };
 }
 
+/**
+ * Matches server `bundleImagesToA4Pdf` orientation rule exactly (`width > height`).
+ */
 export function classifyDimensionsOrientation(
   width: number,
   height: number,
-): DetectedPageOrientation {
-  if (width > height * 1.04) return "landscape";
-  if (height > width * 1.04) return "portrait";
-  return "square";
+): "portrait" | "landscape" {
+  return width > height ? "landscape" : "portrait";
 }
 
 export function resolvePreviewOrientation(params: {
   paperOrientation: PaperOrientation;
   report: DocumentPreflightReport | null;
   imageOrientations?: Array<DetectedPageOrientation | null>;
+  extraPdfOrientations?: Record<number, "portrait" | "landscape">;
   selectedPages?: number[];
 }): "portrait" | "landscape" {
-  const { paperOrientation, report, imageOrientations, selectedPages } = params;
+  const {
+    paperOrientation,
+    report,
+    imageOrientations,
+    extraPdfOrientations,
+    selectedPages,
+  } = params;
   if (paperOrientation === "portrait" || paperOrientation === "landscape") {
     return paperOrientation;
   }
@@ -73,32 +153,58 @@ export function resolvePreviewOrientation(params: {
     }
   }
 
-  if (!report) return "portrait";
-  if (report.kind === "office") {
+  if (report?.kind === "office") {
     return report.orientation === "landscape" ? "landscape" : "portrait";
   }
 
-  const scopedPages = selectedSet
-    ? report.pages.filter((page) => selectedSet.has(page.pageNumber))
-    : report.pages;
-  const pagesToCount = scopedPages.length > 0 ? scopedPages : report.pages;
+  const pageOrientationMap = new Map<number, DetectedPageOrientation>();
+  if (report?.kind === "pdf") {
+    for (const page of report.pages) {
+      pageOrientationMap.set(page.pageNumber, page.orientation);
+    }
+  }
+  if (extraPdfOrientations) {
+    for (const [pageKey, ori] of Object.entries(extraPdfOrientations)) {
+      const num = Number(pageKey);
+      if (Number.isInteger(num) && num >= 1) {
+        pageOrientationMap.set(num, ori);
+      }
+    }
+  }
+
+  if (pageOrientationMap.size === 0) return "portrait";
 
   let landscapeCount = 0;
   let portraitCount = 0;
-  for (const page of pagesToCount) {
-    if (page.orientation === "landscape") landscapeCount += 1;
-    else if (page.orientation === "portrait") portraitCount += 1;
+
+  if (selectedSet) {
+    for (const pageNum of selectedSet) {
+      const ori = pageOrientationMap.get(pageNum);
+      if (ori === "landscape") landscapeCount += 1;
+      else if (ori === "portrait") portraitCount += 1;
+    }
+    if (landscapeCount > 0 || portraitCount > 0) {
+      return landscapeCount > portraitCount ? "landscape" : "portrait";
+    }
+    // Selected pages have no known dimensions yet (e.g. > page 100 while loading):
+    // avoid falling back to unrelated scanned pages.
+    return "portrait";
+  }
+
+  for (const ori of pageOrientationMap.values()) {
+    if (ori === "landscape") landscapeCount += 1;
+    else if (ori === "portrait") portraitCount += 1;
   }
   return landscapeCount > portraitCount ? "landscape" : "portrait";
 }
 
 export async function detectImageOrientationInBrowser(
   file: File,
-): Promise<DetectedPageOrientation | null> {
+): Promise<"portrait" | "landscape" | null> {
   if (typeof window === "undefined") return null;
   const objectUrl = URL.createObjectURL(file);
   try {
-    return await new Promise<DetectedPageOrientation | null>((resolve) => {
+    return await new Promise<"portrait" | "landscape" | null>((resolve) => {
       const img = new Image();
       img.onload = () => {
         if (img.naturalWidth > 0 && img.naturalHeight > 0) {

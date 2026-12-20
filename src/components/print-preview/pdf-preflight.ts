@@ -128,3 +128,83 @@ export async function scanPdfPreflightInBrowser(
     URL.revokeObjectURL(objectUrl);
   }
 }
+
+const MAX_ONDEMAND_ORIENTATION_PAGES = 40;
+
+/**
+ * Reads page dimensions only (no canvas rendering) for selected PDF pages beyond
+ * the initial 100-page preflight scan so auto preview orientation stays accurate.
+ */
+export async function readPdfPageOrientationsInBrowser(
+  file: File,
+  pageNumbers: number[],
+  signal?: AbortSignal,
+): Promise<Record<number, "portrait" | "landscape">> {
+  const unique = Array.from(
+    new Set(pageNumbers.filter((n) => Number.isInteger(n) && n >= 1)),
+  ).sort((a, b) => a - b);
+  if (unique.length === 0) return {};
+
+  const sampled =
+    unique.length <= MAX_ONDEMAND_ORIENTATION_PAGES
+      ? unique
+      : Array.from({ length: MAX_ONDEMAND_ORIENTATION_PAGES }, (_, i) => {
+          const idx = Math.min(
+            unique.length - 1,
+            Math.round((i * (unique.length - 1)) / (MAX_ONDEMAND_ORIENTATION_PAGES - 1)),
+          );
+          return unique[idx];
+        });
+
+  const objectUrl = URL.createObjectURL(file);
+  let loadingTask: PDFDocumentLoadingTask | null = null;
+  let doc: PDFDocumentProxy | null = null;
+
+  try {
+    if (signal?.aborted) return {};
+    const pdfjs = await loadPdfJs();
+    loadingTask = pdfjs.getDocument({
+      url: objectUrl,
+      disableAutoFetch: true,
+      disableStream: false,
+    });
+    doc = await loadingTask.promise;
+    if (signal?.aborted) return {};
+
+    const result: Record<number, "portrait" | "landscape"> = {};
+    for (const pageNum of sampled) {
+      if (signal?.aborted) break;
+      if (pageNum < 1 || pageNum > doc.numPages) continue;
+      const page = await doc.getPage(pageNum);
+      try {
+        const vp = page.getViewport({ scale: 1 });
+        result[pageNum] = vp.width > vp.height ? "landscape" : "portrait";
+      } finally {
+        try {
+          page.cleanup();
+        } catch {
+          // ignore cleanup error
+        }
+      }
+    }
+    return result;
+  } catch {
+    return {};
+  } finally {
+    if (doc) {
+      try {
+        await doc.cleanup();
+      } catch {
+        // ignore cleanup error
+      }
+    }
+    if (loadingTask) {
+      try {
+        await loadingTask.destroy();
+      } catch {
+        // ignore destroy error
+      }
+    }
+    URL.revokeObjectURL(objectUrl);
+  }
+}

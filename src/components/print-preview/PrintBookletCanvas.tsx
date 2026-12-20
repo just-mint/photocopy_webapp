@@ -12,7 +12,7 @@ import {
 import { drawPageTexture, drawPaperEdgeTexture } from "./page-texture";
 import {
   BOOKLET_PAPER_DIMENSIONS,
-  getBookletCameraPosition,
+  getBookletCameraFraming,
 } from "./orientation";
 import { LazyPdfDocumentSession } from "./pdf-renderer";
 import type { PrintPreviewSpec } from "./types";
@@ -537,6 +537,18 @@ export default function PrintBookletCanvas({
   const pdfSessionRef = useRef<LazyPdfDocumentSession | null>(null);
   const imageSessionRef = useRef<LazyImageSession | null>(null);
   const renderEpochRef = useRef(0);
+  const userOrbitedRef = useRef(false);
+  const framingStateRef = useRef<{
+    paperSize: string;
+    isLandscape: boolean;
+    stackThickness: number;
+    key: string;
+  }>({
+    paperSize: spec.paperSize,
+    isLandscape: spec.paperOrientation === "landscape",
+    stackThickness: 0.05,
+    key: "",
+  });
 
   const sceneRefs = useRef<{
     group: THREE.Group;
@@ -659,11 +671,13 @@ export default function PrintBookletCanvas({
         const scene = new THREE.Scene();
 
         const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 50);
-        const [camX, camY, camZ] = getBookletCameraPosition(
-          spec.paperSize,
-          spec.paperOrientation === "landscape",
-        );
-        camera.position.set(camX, camY, camZ);
+        const initialFraming = getBookletCameraFraming({
+          paperSize: spec.paperSize,
+          isLandscape: spec.paperOrientation === "landscape",
+          aspect: width / Math.max(1, height),
+          stackThickness: framingStateRef.current.stackThickness,
+        });
+        camera.position.set(...initialFraming.position);
 
         const hemi = new THREE.HemisphereLight(0xfffdf8, 0xd4cec2, 1.55);
         scene.add(hemi);
@@ -701,10 +715,13 @@ export default function PrintBookletCanvas({
         controls.dampingFactor = 0.08;
         controls.enablePan = false;
         controls.minDistance = 2.1;
-        controls.maxDistance = 8.5;
+        controls.maxDistance = Math.max(8.5, initialFraming.distance * 1.6);
         controls.maxPolarAngle = Math.PI / 2 - 0.08;
-        controls.target.set(0, 0.08, 0);
+        controls.target.set(...initialFraming.target);
         controls.update();
+        controls.addEventListener("start", () => {
+          userOrbitedRef.current = true;
+        });
 
         sceneRefs.current = {
           group: bookletGroup,
@@ -740,9 +757,23 @@ export default function PrintBookletCanvas({
         resizeObserver = new ResizeObserver((entries) => {
           const rect = entries[0]?.contentRect;
           if (!rect || rect.width === 0 || rect.height === 0) return;
-          camera.aspect = rect.width / rect.height;
+          const nextAspect = rect.width / rect.height;
+          camera.aspect = nextAspect;
           camera.updateProjectionMatrix();
           activeRenderer.setSize(rect.width, rect.height);
+          const f = framingStateRef.current;
+          const nextFraming = getBookletCameraFraming({
+            paperSize: f.paperSize,
+            isLandscape: f.isLandscape,
+            aspect: nextAspect,
+            stackThickness: f.stackThickness,
+          });
+          activeControls.maxDistance = Math.max(8.5, nextFraming.distance * 1.6);
+          if (!userOrbitedRef.current) {
+            camera.position.set(...nextFraming.position);
+            activeControls.target.set(...nextFraming.target);
+            activeControls.update();
+          }
         });
         resizeObserver.observe(container);
       } catch {
@@ -801,14 +832,6 @@ export default function PrintBookletCanvas({
     const texW = isLandscape ? TEXTURE_H : TEXTURE_W;
     const texH = isLandscape ? TEXTURE_W : TEXTURE_H;
 
-    const [camX, camY, camZ] = getBookletCameraPosition(
-      spec.paperSize,
-      isLandscape,
-    );
-    refs.camera.position.set(camX, camY, camZ);
-    refs.controls.target.set(0, 0.08, 0);
-    refs.controls.update();
-
     const backCoverThickness =
       spec.coverType === "colored_cardstock" ||
       spec.coverType === "thick_cardstock"
@@ -816,6 +839,34 @@ export default function PrintBookletCanvas({
           ? 0.022
           : 0.014
         : 0;
+
+    const maxStackThickness =
+      backCoverThickness +
+      sheets.reduce((sum, s) => sum + (s.isClearPlastic ? 0 : s.thickness), 0);
+
+    const framingKey = `${spec.paperSize}:${isLandscape ? "L" : "P"}:${Math.round(maxStackThickness * 12)}`;
+    const prevKey = framingStateRef.current.key;
+    const framingChanged = prevKey !== framingKey;
+    framingStateRef.current = {
+      paperSize: spec.paperSize,
+      isLandscape,
+      stackThickness: maxStackThickness,
+      key: framingKey,
+    };
+
+    const nextFraming = getBookletCameraFraming({
+      paperSize: spec.paperSize,
+      isLandscape,
+      aspect: refs.camera.aspect || 400 / 280,
+      stackThickness: maxStackThickness,
+    });
+    refs.controls.maxDistance = Math.max(8.5, nextFraming.distance * 1.6);
+    if (framingChanged) {
+      userOrbitedRef.current = false;
+      refs.camera.position.set(...nextFraming.position);
+      refs.controls.target.set(...nextFraming.target);
+      refs.controls.update();
+    }
 
     // Shared edge & backing materials
     const edgeCanvas = document.createElement("canvas");
@@ -987,10 +1038,6 @@ export default function PrintBookletCanvas({
     turningBackMesh.receiveShadow = true;
     turningBackMesh.visible = false;
     group.add(turningBackMesh);
-
-    const maxStackThickness =
-      backCoverThickness +
-      sheets.reduce((sum, s) => sum + (s.isClearPlastic ? 0 : s.thickness), 0);
 
     if (spec.finishing === "spiral_bind") {
       const coilCount = 11;
@@ -1456,12 +1503,16 @@ export default function PrintBookletCanvas({
 
   function handleResetView() {
     if (!sceneRefs.current) return;
-    const [camX, camY, camZ] = getBookletCameraPosition(
-      spec.paperSize,
-      spec.paperOrientation === "landscape",
-    );
-    sceneRefs.current.camera.position.set(camX, camY, camZ);
-    sceneRefs.current.controls.target.set(0, 0.08, 0);
+    userOrbitedRef.current = false;
+    const f = framingStateRef.current;
+    const framing = getBookletCameraFraming({
+      paperSize: f.paperSize,
+      isLandscape: f.isLandscape,
+      aspect: sceneRefs.current.camera.aspect || 400 / 280,
+      stackThickness: f.stackThickness,
+    });
+    sceneRefs.current.camera.position.set(...framing.position);
+    sceneRefs.current.controls.target.set(...framing.target);
     sceneRefs.current.controls.update();
   }
 

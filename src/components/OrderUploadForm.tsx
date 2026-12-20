@@ -69,7 +69,10 @@ import {
   resolvePreviewOrientation,
   type DetectedPageOrientation,
 } from "./print-preview/orientation";
-import { scanPdfPreflightInBrowser } from "./print-preview/pdf-preflight";
+import {
+  readPdfPageOrientationsInBrowser,
+  scanPdfPreflightInBrowser,
+} from "./print-preview/pdf-preflight";
 import type { PrintPreviewSpec } from "./print-preview/types";
 
 interface DraftJob {
@@ -95,6 +98,7 @@ interface DraftJob {
   preflightStatus: "idle" | "scanning" | "ready" | "unavailable";
   preflightReport: DocumentPreflightReport | null;
   imageOrientations?: Array<DetectedPageOrientation | null>;
+  extraPdfOrientations?: Record<number, "portrait" | "landscape">;
   dismissedSuggestionIds: string[];
   convertedPdfFile?: File | null;
   convertingToPdf?: boolean;
@@ -773,6 +777,70 @@ export function OrderUploadForm({
     return undefined;
   }, [activeJob, activeValidation]);
 
+  const activePdfFile = activeJob
+    ? (activeJob.convertedPdfFile ??
+      (activeJob.jobKind === "pdf" ? (activeJob.files[0] ?? null) : null))
+    : null;
+  const activeSelectedKey = (activeSelectedPages ?? []).join(",");
+
+  useEffect(() => {
+    if (
+      !activeJob ||
+      !activePdfFile ||
+      activeJob.paperOrientation !== "auto" ||
+      !activeSelectedPages ||
+      activeSelectedPages.length === 0
+    ) {
+      return;
+    }
+
+    const scannedLimit =
+      activeJob.preflightReport?.kind === "pdf"
+        ? activeJob.preflightReport.scannedPages
+        : activeJob.preflightStatus === "scanning"
+          ? 100
+          : 0;
+    const knownExtra = activeJob.extraPdfOrientations ?? {};
+    const missing = activeSelectedPages.filter(
+      (pageNum) => pageNum > scannedLimit && !(pageNum in knownExtra),
+    );
+    if (missing.length === 0) return;
+
+    const controller = new AbortController();
+    const targetJobId = activeJob.localId;
+    void readPdfPageOrientationsInBrowser(
+      activePdfFile,
+      missing,
+      controller.signal,
+    ).then((found) => {
+      if (controller.signal.aborted || Object.keys(found).length === 0) return;
+      setJobs((prev) =>
+        prev.map((j) =>
+          j.localId === targetJobId
+            ? {
+                ...j,
+                extraPdfOrientations: {
+                  ...(j.extraPdfOrientations ?? {}),
+                  ...found,
+                },
+              }
+            : j,
+        ),
+      );
+    });
+
+    return () => {
+      controller.abort();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    activeJob?.localId,
+    activeJob?.paperOrientation,
+    activeJob?.preflightStatus,
+    activePdfFile,
+    activeSelectedKey,
+  ]);
+
   const activePreviewSpec: PrintPreviewSpec = useMemo(() => {
     if (!activeJob || activeJobIndex < 0) {
       return {
@@ -807,6 +875,7 @@ export function OrderUploadForm({
         paperOrientation: activeJob.paperOrientation,
         report: activeJob.preflightReport,
         imageOrientations: activeJob.imageOrientations,
+        extraPdfOrientations: activeJob.extraPdfOrientations,
         selectedPages: activeSelectedPages,
       }),
       paperOrientationAuto: activeJob.paperOrientation === "auto",
