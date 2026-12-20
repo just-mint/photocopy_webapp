@@ -218,7 +218,9 @@ export function buildDailyReportCsv(report: DailyReportData): string {
     const statusLabel = ORDER_STATUS_META[item.status]?.label ?? item.status;
     const payLabel =
       item.paymentMethod === "cash"
-        ? "Tiền mặt"
+        ? item.depositAmountVnd
+          ? `VietQR ${formatVnd(item.depositAmountVnd)} + Tiền mặt ${formatVnd(item.amountVnd - item.depositAmountVnd)}`
+          : "Tiền mặt"
         : item.paymentMethod === "vietqr"
           ? "VietQR"
           : "—";

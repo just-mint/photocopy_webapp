@@ -170,6 +170,7 @@ export interface DailyReportOrderItem {
   status: OrderStatus;
   paymentMethod: PaymentMethod;
   amountVnd: number;
+  depositAmountVnd?: number | null;
   createdAt: string;
   closedAt: string | null;
 }
@@ -198,6 +199,7 @@ export async function getDailyReport(
       customerName: orders.customerName,
       status: orders.status,
       paymentMethod: orders.paymentMethod,
+      depositAmountVnd: orders.depositAmountVnd,
       estimatedPriceVnd: orders.estimatedPriceVnd,
       finalPriceVnd: orders.finalPriceVnd,
       createdAt: orders.createdAt,
@@ -221,7 +223,10 @@ export async function getDailyReport(
     if (row.status === "picked_up") {
       completedCount++;
       if (row.paymentMethod === "cash") {
-        cashTotalVnd += amountVnd;
+        // A cash pickup can include an earlier VietQR transfer.
+        const transfer = Math.min(amountVnd, row.depositAmountVnd ?? 0);
+        vietqrTotalVnd += transfer;
+        cashTotalVnd += amountVnd - transfer;
       } else if (row.paymentMethod === "vietqr") {
         vietqrTotalVnd += amountVnd;
       }
@@ -237,6 +242,7 @@ export async function getDailyReport(
       customerName: row.customerName,
       status: row.status,
       paymentMethod: row.paymentMethod,
+      depositAmountVnd: row.depositAmountVnd,
       amountVnd,
       createdAt: row.createdAt.toISOString(),
       closedAt: row.closedAt ? row.closedAt.toISOString() : null,

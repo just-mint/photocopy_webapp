@@ -213,7 +213,7 @@ export function resolvePageRangePages(
   return Array.from(selected).sort((a, b) => a - b);
 }
 
-function selectVolumeTier(
+export function selectVolumeTier(
   paperRates: Record<PaperSize, Record<ColorMode, VolumeTier[]>>,
   paperSize: PaperSize,
   colorMode: ColorMode,

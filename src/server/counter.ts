@@ -1,7 +1,8 @@
-import { and, asc, desc, eq, gte, inArray, lt } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { AppDatabase } from "@/db/bootstrap";
 import { orders, printJobs, shopSettings } from "@/db/schema";
+import { balanceFor } from "@/domain/balance";
 import { vietnamDayBounds } from "@/domain/pickup-code";
 import type { OrderChannel, OrderStatus, PaymentMethod } from "@/domain/types";
 
@@ -40,6 +41,7 @@ export interface CounterOrderItem {
   finalPriceVnd: number | null;
   paymentMethod: PaymentMethod;
   depositPaid: boolean;
+  depositAmountVnd?: number | null;
   operatorNote: string | null;
   createdAt: string;
   closedAt: string | null;
@@ -81,6 +83,7 @@ function mapOrderRow(
     finalPriceVnd: row.finalPriceVnd,
     paymentMethod: row.paymentMethod,
     depositPaid: row.depositPaid,
+    depositAmountVnd: row.depositAmountVnd,
     operatorNote: row.operatorNote,
     createdAt: row.createdAt.toISOString(),
     closedAt: row.closedAt ? row.closedAt.toISOString() : null,
@@ -185,6 +188,10 @@ export const operatorOrderActionSchema = z.discriminatedUnion("action", [
   }),
   z.object({
     action: z.literal("confirm_deposit"),
+    depositAmountVnd: priceSchema.min(
+      1,
+      "Số tiền cọc thực nhận phải lớn hơn 0đ.",
+    ),
   }),
   z.object({
     action: z.literal("start_printing"),
@@ -198,6 +205,8 @@ export const operatorOrderActionSchema = z.discriminatedUnion("action", [
   }),
   z.object({
     action: z.literal("mark_picked_up"),
+    expectedDepositVnd: priceSchema.optional(),
+    refundConfirmedVnd: priceSchema.optional(),
     paymentMethod: z.enum(["cash", "vietqr"]),
     finalPriceVnd: priceSchema.optional(),
   }),
@@ -254,10 +263,25 @@ export async function applyOperatorOrderAction(
     };
   }
 
+  if (existing.finalPriceVnd === null && act.action !== "confirm_price" && act.action !== "cancel") {
+    const [uncounted] = await db.select({ id: printJobs.id }).from(printJobs)
+      .where(and(eq(printJobs.orderId, orderId), isNull(printJobs.detectedPages))).limit(1);
+    if (uncounted) {
+      return { ok: false, statusCode: 409, error: "Cần lưu giá cuối sau khi kiểm tra số trang." };
+    }
+  }
+
   const patch: Partial<typeof orders.$inferInsert> = {};
 
   switch (act.action) {
     case "confirm_price": {
+      if (existing.orderChannel === "remote" && !existing.depositPaid &&
+          (existing.status === "queued" || existing.status === "awaiting_deposit")) {
+        const [settings] = await db.select({ threshold: shopSettings.depositThresholdVnd })
+          .from(shopSettings).where(eq(shopSettings.id, 1));
+        patch.status = act.finalPriceVnd > 0 && act.finalPriceVnd >= (settings?.threshold ?? 50000)
+          ? "awaiting_deposit" : "queued";
+      }
       patch.finalPriceVnd = act.finalPriceVnd;
       patch.isPriceEstimate = false;
       if (act.operatorNote !== undefined) {
@@ -267,6 +291,11 @@ export async function applyOperatorOrderAction(
     }
 
     case "confirm_deposit": {
+      const legacy = existing.depositPaid && existing.depositAmountVnd === null;
+      if (!legacy && (existing.status !== "awaiting_deposit" || existing.depositPaid)) {
+        return { ok: false, statusCode: 409, error: "Đơn không chờ xác nhận cọc." };
+      }
+      patch.depositAmountVnd = act.depositAmountVnd;
       patch.depositPaid = true;
       if (existing.status === "awaiting_deposit") {
         patch.status = "queued";
@@ -324,7 +353,15 @@ export async function applyOperatorOrderAction(
         };
       }
       patch.status = "picked_up";
-      patch.paymentMethod = act.paymentMethod;
+      const total = act.finalPriceVnd ?? existing.finalPriceVnd ?? existing.estimatedPriceVnd;
+      const balance = balanceFor(total, existing);
+      if (balance.needsReview || (act.expectedDepositVnd ?? 0) !== (existing.depositAmountVnd ?? 0)) {
+        return { ok: false, statusCode: 409, error: "Vui lòng kiểm tra lại số tiền cọc trước khi giao." };
+      }
+      if ((act.refundConfirmedVnd ?? 0) !== balance.refundVnd) {
+        return { ok: false, statusCode: 409, error: "Xác nhận đúng số tiền đã hoàn trước khi giao." };
+      }
+      patch.paymentMethod = existing.depositPaid && balance.dueVnd === 0 ? "vietqr" : act.paymentMethod;
       patch.closedAt = new Date();
       patch.finalPriceVnd =
         act.finalPriceVnd ??
@@ -347,7 +384,12 @@ export async function applyOperatorOrderAction(
   const [updated] = await db
     .update(orders)
     .set(patch)
-    .where(and(eq(orders.id, orderId), eq(orders.status, existing.status)))
+    .where(and(
+      eq(orders.id, orderId),
+      eq(orders.status, existing.status),
+      sql`${orders.depositAmountVnd} IS NOT DISTINCT FROM ${existing.depositAmountVnd}`,
+      sql`${orders.finalPriceVnd} IS NOT DISTINCT FROM ${existing.finalPriceVnd}`,
+    ))
     .returning();
 
   if (!updated) {

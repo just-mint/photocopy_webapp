@@ -446,6 +446,7 @@ export function buildCustomerOrderPushPayload(
   updatedOrder: typeof orders.$inferSelect,
   action: OperatorOrderAction,
 ): WebPushPayload | null {
+  // Display the total separately from any outstanding payment.
   const price = updatedOrder.finalPriceVnd ?? updatedOrder.estimatedPriceVnd;
   const noteTrimmed = updatedOrder.operatorNote?.trim() ?? "";
   const prevNoteTrimmed = previousOrder.operatorNote?.trim() ?? "";
@@ -457,7 +458,7 @@ export function buildCustomerOrderPushPayload(
     case "mark_ready":
       return {
         title: `Đơn ${updatedOrder.pickupCode} đã in xong!`,
-        body: `Mời bạn ghé quầy Photocopy 115 đọc mã ${updatedOrder.pickupCode} nhận tài liệu (${formatVnd(price)}).${notePart}`,
+        body: `Mời bạn ghé quầy Photocopy 115 đọc mã ${updatedOrder.pickupCode} nhận tài liệu (tổng giá trị ${formatVnd(price)}).${notePart}`,
         url,
         tag,
       };
@@ -475,7 +476,7 @@ export function buildCustomerOrderPushPayload(
     case "confirm_deposit":
       return {
         title: `Đã nhận cọc đơn ${updatedOrder.pickupCode}`,
-        body: "Quầy đã xác nhận đặt cọc và chuyển đơn vào hàng đợi in.",
+        body: `Đã xác nhận ${formatVnd(action.depositAmountVnd)}. Xem số dư trên trang đơn hàng.`,
         url,
         tag,
       };
