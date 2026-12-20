@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -129,9 +130,62 @@ describe("Order creation, bundling & cancellation lifecycle", () => {
       const retry = await submitUploadedOrder(deps, body, null, consume);
       expect(quotaUses).toBe(1);
       expect(first.replay).toBe(false);
+      // Verify submissionHash omits default paperOrientation so retries across deploys do not 409
+      const legacyPreDeployHash = crypto
+        .createHash("sha256")
+        .update(
+          JSON.stringify({
+            customerName: "Minh",
+            customerPhone: "0901234567",
+            orderChannel: "direct",
+            jobs: [
+              {
+                jobKind: "pdf",
+                storageKeys: [key],
+                originalFilenames: ["retry.pdf"],
+                totalSizeBytes: pdf.byteLength,
+                detectedPages: 5,
+                copies: 1,
+                colorMode: "bw",
+                sides: "duplex",
+                paperSize: "A4",
+                coverType: "none",
+                pageRange: "all",
+                pagesPerSide: 1,
+                finishing: "none",
+                bindingGutter: false,
+              },
+            ],
+          }),
+        )
+        .digest("hex");
+      expect(first.order.submissionHash).toBe(legacyPreDeployHash);
       expect(retry.replay).toBe(true);
       expect(retry.order.id).toBe(first.order.id);
       expect(retry.rawAccessToken).toBe(first.rawAccessToken);
+      // Explicit auto matches legacy pre-deploy payload without paperOrientation
+      const retryWithAuto = await submitUploadedOrder(
+        deps,
+        {
+          ...body,
+          jobs: [{ ...body.jobs[0], paperOrientation: "auto" }],
+        },
+        null,
+        consume,
+      );
+      expect(retryWithAuto.replay).toBe(true);
+      expect(retryWithAuto.order.id).toBe(first.order.id);
+      // Explicit landscape changes submission identity and must be rejected
+      await expect(
+        submitUploadedOrder(
+          deps,
+          {
+            ...body,
+            jobs: [{ ...body.jobs[0], paperOrientation: "landscape" }],
+          },
+          null,
+        ),
+      ).rejects.toThrow("đơn khác");
       await expect(submitUploadedOrder(deps, {
         ...body, customerName: "Lan",
       }, null)).rejects.toThrow("đơn khác");

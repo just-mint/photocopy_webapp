@@ -170,8 +170,20 @@ export async function submitUploadedOrder(
   ));
   if (!batch) throw new OrderInputError(proofMessage, 410);
 
-  const submissionHash = crypto.createHash("sha256")
-    .update(JSON.stringify(input))
+  const hashPayload = {
+    ...input,
+    jobs: input.jobs.map((job) => {
+      if (job.paperOrientation === "auto") {
+        const { paperOrientation: _omitted, ...legacyJob } = job;
+        void _omitted;
+        return legacyJob;
+      }
+      return job;
+    }),
+  };
+  const submissionHash = crypto
+    .createHash("sha256")
+    .update(JSON.stringify(hashPayload))
     .digest("hex");
 
   async function findPrevious() {
