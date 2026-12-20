@@ -10,14 +10,14 @@ import {
   ORIENTATION_LABELS,
 } from "@/domain/labels";
 import { drawPageTexture, drawPaperEdgeTexture } from "./page-texture";
+import {
+  BOOKLET_PAPER_DIMENSIONS,
+  getBookletCameraPosition,
+} from "./orientation";
 import { LazyPdfDocumentSession } from "./pdf-renderer";
 import type { PrintPreviewSpec } from "./types";
 
-const PAPER_DIMENSIONS: Record<string, { w: number; h: number }> = {
-  A4: { w: 1.41, h: 2.0 },
-  A3: { w: 1.72, h: 2.43 },
-  A5: { w: 1.06, h: 1.5 },
-};
+const PAPER_DIMENSIONS = BOOKLET_PAPER_DIMENSIONS;
 
 const TEXTURE_W = 512;
 const TEXTURE_H = 724;
@@ -659,7 +659,11 @@ export default function PrintBookletCanvas({
         const scene = new THREE.Scene();
 
         const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 50);
-        camera.position.set(1.85, 2.6, 3.05);
+        const [camX, camY, camZ] = getBookletCameraPosition(
+          spec.paperSize,
+          spec.paperOrientation === "landscape",
+        );
+        camera.position.set(camX, camY, camZ);
 
         const hemi = new THREE.HemisphereLight(0xfffdf8, 0xd4cec2, 1.55);
         scene.add(hemi);
@@ -670,10 +674,10 @@ export default function PrintBookletCanvas({
         keyLight.shadow.mapSize.set(1024, 1024);
         keyLight.shadow.camera.near = 1;
         keyLight.shadow.camera.far = 15;
-        keyLight.shadow.camera.left = -2.8;
-        keyLight.shadow.camera.right = 2.8;
-        keyLight.shadow.camera.top = 2.8;
-        keyLight.shadow.camera.bottom = -2.8;
+        keyLight.shadow.camera.left = -3.4;
+        keyLight.shadow.camera.right = 3.4;
+        keyLight.shadow.camera.top = 3.4;
+        keyLight.shadow.camera.bottom = -3.4;
         keyLight.shadow.bias = -0.0005;
         scene.add(keyLight);
 
@@ -697,7 +701,7 @@ export default function PrintBookletCanvas({
         controls.dampingFactor = 0.08;
         controls.enablePan = false;
         controls.minDistance = 2.1;
-        controls.maxDistance = 6.8;
+        controls.maxDistance = 8.5;
         controls.maxPolarAngle = Math.PI / 2 - 0.08;
         controls.target.set(0, 0.08, 0);
         controls.update();
@@ -796,6 +800,14 @@ export default function PrintBookletCanvas({
     const h = isLandscape ? dims.w : dims.h;
     const texW = isLandscape ? TEXTURE_H : TEXTURE_W;
     const texH = isLandscape ? TEXTURE_W : TEXTURE_H;
+
+    const [camX, camY, camZ] = getBookletCameraPosition(
+      spec.paperSize,
+      isLandscape,
+    );
+    refs.camera.position.set(camX, camY, camZ);
+    refs.controls.target.set(0, 0.08, 0);
+    refs.controls.update();
 
     const backCoverThickness =
       spec.coverType === "colored_cardstock" ||
@@ -1444,7 +1456,11 @@ export default function PrintBookletCanvas({
 
   function handleResetView() {
     if (!sceneRefs.current) return;
-    sceneRefs.current.camera.position.set(1.85, 2.6, 3.05);
+    const [camX, camY, camZ] = getBookletCameraPosition(
+      spec.paperSize,
+      spec.paperOrientation === "landscape",
+    );
+    sceneRefs.current.camera.position.set(camX, camY, camZ);
     sceneRefs.current.controls.target.set(0, 0.08, 0);
     sceneRefs.current.controls.update();
   }
