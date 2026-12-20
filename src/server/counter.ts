@@ -17,6 +17,7 @@ export interface CounterJobItem {
   colorMode: string;
   sides: string;
   paperSize: string;
+  paperOrientation: string;
   coverType: string;
   pageRange: string;
   pagesPerSide: number;
@@ -96,6 +97,7 @@ function mapOrderRow(
       colorMode: job.colorMode,
       sides: job.sides,
       paperSize: job.paperSize,
+      paperOrientation: job.paperOrientation,
       coverType: job.coverType,
       pageRange: job.pageRange,
       pagesPerSide: job.pagesPerSide,

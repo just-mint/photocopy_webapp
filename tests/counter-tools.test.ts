@@ -43,6 +43,7 @@ function makeSampleOrder(
         colorMode: "bw",
         sides: "duplex",
         paperSize: "A4",
+        paperOrientation: "portrait",
         coverType: "clear_plastic",
         pageRange: "all",
         pagesPerSide: 1,
@@ -75,24 +76,28 @@ describe("counter-tools", () => {
       "[A012] Photocopy 115 (Tại quầy) — Nguyễn Văn Định (0912345678)",
     );
     expect(text).toContain("Trạng thái: Chờ xử lý · Đã nhận cọc");
-    expect(text).toContain("1) Báo_cáo_tốt_nghiệp_chính.pdf — ×2 bản · A4");
+    expect(text).toContain(
+      "1) Báo_cáo_tốt_nghiệp_chính.pdf — ×2 bản · A4 · Khổ dọc",
+    );
     expect(text).toContain("40 trang");
     expect(text).toContain("Đóng lò xo");
     expect(text).toContain("Khách dặn: Đóng gáy lò xo trắng giúp em");
     expect(text).toContain("Tổng tiền: 24.000đ");
 
-    const withGutter = formatOrderSummaryText(
+    const withGutterAndLandscape = formatOrderSummaryText(
       makeSampleOrder({
         jobs: [
           {
             ...makeSampleOrder().jobs[0],
+            paperOrientation: "landscape",
             bindingGutter: true,
           },
         ],
       }),
       "Photocopy 115",
     );
-    expect(withGutter).toContain("Chừa lề đóng cuốn");
+    expect(withGutterAndLandscape).toContain("Khổ ngang");
+    expect(withGutterAndLandscape).toContain("Chừa lề đóng cuốn");
   });
 
   it("computes waiting duration and overdue warning (>15m only for active printing/queued)", () => {

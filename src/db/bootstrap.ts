@@ -162,6 +162,7 @@ export async function ensureDatabaseReady(db: AppDatabase): Promise<void> {
       color_mode TEXT NOT NULL DEFAULT 'bw',
       sides TEXT NOT NULL DEFAULT 'duplex',
       paper_size TEXT NOT NULL DEFAULT 'A4',
+      paper_orientation TEXT NOT NULL DEFAULT 'portrait',
       cover_type TEXT NOT NULL DEFAULT 'none',
       page_range TEXT NOT NULL DEFAULT 'all',
       pages_per_side INTEGER NOT NULL DEFAULT 1,
@@ -175,6 +176,11 @@ export async function ensureDatabaseReady(db: AppDatabase): Promise<void> {
   await db.execute(sql`
     ALTER TABLE print_jobs
       ADD COLUMN IF NOT EXISTS binding_gutter BOOLEAN NOT NULL DEFAULT FALSE;
+  `);
+
+  await db.execute(sql`
+    ALTER TABLE print_jobs
+      ADD COLUMN IF NOT EXISTS paper_orientation TEXT NOT NULL DEFAULT 'portrait';
   `);
 
   await db.execute(sql`

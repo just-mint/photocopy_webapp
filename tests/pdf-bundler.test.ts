@@ -44,6 +44,15 @@ describe("PDF bundler & page counter", () => {
     const p2 = loaded.getPage(1).getSize();
     expect(p1.height).toBeGreaterThan(p1.width); // portrait A4
     expect(p2.width).toBeGreaterThan(p2.height); // landscape A4
+
+    // Explicit paperOrientation overrides per-image auto orientation
+    const forcedLandscape = await bundleImagesToA4Pdf(
+      [{ filename: "page1.png", bytes: new Uint8Array(portraitPng) }],
+      { paperOrientation: "landscape" },
+    );
+    const forcedLoaded = await PDFDocument.load(forcedLandscape.pdfBytes);
+    const fp1 = forcedLoaded.getPage(0).getSize();
+    expect(fp1.width).toBeGreaterThan(fp1.height);
   });
 
   it("applies binding gutter scaling cleanly across drawn and blank pages in duplex and simplex", async () => {

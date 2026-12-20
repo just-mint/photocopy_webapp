@@ -20,6 +20,7 @@ import type {
   OrderChannel,
   OrderStatus,
   PagesPerSide,
+  PaperOrientation,
   PaperSize,
   PaymentMethod,
   PrintJobKind,
@@ -147,6 +148,10 @@ export const printJobs = pgTable(
     colorMode: text("color_mode").$type<ColorMode>().notNull().default("bw"),
     sides: text("sides").$type<SidesMode>().notNull().default("duplex"),
     paperSize: text("paper_size").$type<PaperSize>().notNull().default("A4"),
+    paperOrientation: text("paper_orientation")
+      .$type<PaperOrientation>()
+      .notNull()
+      .default("portrait"),
     coverType: text("cover_type")
       .$type<CoverType>()
       .notNull()

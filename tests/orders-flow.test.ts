@@ -191,6 +191,7 @@ describe("Order creation, bundling & cancellation lifecycle", () => {
               colorMode: "bw",
               sides: "simplex",
               paperSize: "A4",
+              paperOrientation: "landscape",
               coverType: "none",
               pageRange: "all",
               pagesPerSide: 1,
@@ -204,13 +205,23 @@ describe("Order creation, bundling & cancellation lifecycle", () => {
       expect(created1.order.pickupCode).toMatch(/^#[A-Z]01$/);
       expect(created1.printJobs).toHaveLength(2);
       expect(created1.printJobs[0].detectedPages).toBe(3);
+      expect(created1.printJobs[0].paperOrientation).toBe("portrait");
       expect(created1.printJobs[1].detectedPages).toBe(2);
+      expect(created1.printJobs[1].paperOrientation).toBe("landscape");
       expect(created1.printJobs[1].r2PrintPdfKey).toMatch(/^bundled\//);
 
       const bundledPdf = await storage.getObject(
         created1.printJobs[1].r2PrintPdfKey!,
       );
       expect(await countPdfPages(bundledPdf)).toBe(2);
+      const bundledDoc = await PDFDocument.load(bundledPdf);
+      expect(bundledDoc.getPage(0).getSize().width).toBeGreaterThan(
+        bundledDoc.getPage(0).getSize().height,
+      );
+
+      const details1 = await getAuthorizedOrderDetails(db, created1.order.id);
+      expect(details1?.printJobs[0].paperOrientation).toBe("portrait");
+      expect(details1?.printJobs[1].paperOrientation).toBe("landscape");
 
       // Order 2: >= 50,000 threshold -> awaiting_deposit and sequential code #?02
       const bigPdfBytes = await makePdfBytes(100);
