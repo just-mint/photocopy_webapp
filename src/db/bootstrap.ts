@@ -106,6 +106,10 @@ export async function ensureDatabaseReady(db: AppDatabase): Promise<void> {
   `);
 
   await db.execute(sql`
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS deposit_amount_vnd INTEGER;
+  `);
+
+  await db.execute(sql`
     ALTER TABLE orders ADD COLUMN IF NOT EXISTS upload_batch_hash TEXT;
   `);
   await db.execute(sql`

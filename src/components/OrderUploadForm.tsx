@@ -14,6 +14,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
+import { QuoteBreakdown } from "./QuoteBreakdown";
 import { useRouter } from "next/navigation";
 import { PDFDocument } from "pdf-lib";
 import {
@@ -773,6 +774,10 @@ export function OrderUploadForm({
     };
   }, [activeJob, activeJobIndex, activeJobQuote, activeSelectedPages]);
 
+  const incompleteQuote =
+    jobs.length > 0 &&
+    (!quoteResult ||
+      quoteResult.jobQuotes.some((line) => line.totalSheets === null));
   const hasRangeErrors = jobValidations.some((v) => v.rangeError !== null);
 
   async function uploadOrderFiles(flatFiles: Array<{ file: File }>) {
@@ -1097,9 +1102,7 @@ export function OrderUploadForm({
                         <div className="flex items-center gap-3">
                           <span className="font-mono text-sm font-semibold text-[#18181B] tabular-nums">
                             {jobQuote
-                              ? jobQuote.isEstimate &&
-                                job.detectedPages === null &&
-                                jobQuote.jobPriceVnd === 0
+                              ? jobQuote.totalSheets === null
                                 ? "Quầy báo giá"
                                 : formatVnd(jobQuote.jobPriceVnd)
                               : "—"}
@@ -1636,7 +1639,7 @@ export function OrderUploadForm({
                       ? "Tổng tạm tính (quầy xác nhận lại)"
                       : "Tổng tiền dự kiến"}
                   </span>
-                  {orderChannel === "remote" && quoteResult?.requiresDeposit ? (
+                  {orderChannel === "remote" && !incompleteQuote && !hasRangeErrors && quoteResult?.requiresDeposit && quoteResult.estimatedPriceVnd > 0 ? (
                     <p className="mt-1 text-xs font-medium text-[#B45309]">
                       Đơn đặt từ xa từ {formatVnd(depositThresholdVnd)} trở lên
                       cần chuyển khoản đặt cọc qua VietQR ở bước sau (hoặc nếu
@@ -1645,9 +1648,20 @@ export function OrderUploadForm({
                   ) : null}
                 </div>
                 <div className="font-mono text-2xl font-bold text-[#241917] tabular-nums">
-                  {quoteResult ? formatVnd(quoteResult.estimatedPriceVnd) : "0đ"}
+                  {hasRangeErrors
+                    ? "Kiểm tra trang"
+                    : incompleteQuote
+                      ? "Chờ báo giá"
+                      : quoteResult
+                        ? formatVnd(quoteResult.estimatedPriceVnd)
+                        : "0đ"}
                 </div>
               </div>
+
+              {quoteResult && !hasRangeErrors && (
+                <QuoteBreakdown quote={quoteResult} jobs={jobs} rules={pricingRules}
+                  remote={orderChannel === "remote"} />
+              )}
 
               {submitting ? (
                 <div className="mt-4">
@@ -1703,7 +1717,13 @@ export function OrderUploadForm({
                 {quoteResult?.isPriceEstimate ? "Tạm tính" : "Dự kiến"}
               </p>
               <p className="font-mono text-lg font-bold text-[#241917] tabular-nums">
-                {quoteResult ? formatVnd(quoteResult.estimatedPriceVnd) : "0đ"}
+                {hasRangeErrors
+                  ? "Kiểm tra trang"
+                  : incompleteQuote
+                    ? "Chờ báo giá"
+                    : quoteResult
+                      ? formatVnd(quoteResult.estimatedPriceVnd)
+                      : "0đ"}
               </p>
             </div>
             <button
