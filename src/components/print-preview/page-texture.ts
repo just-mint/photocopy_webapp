@@ -154,49 +154,99 @@ function drawDocumentSheet(
   ctx.fillRect(0, 0, w, h);
 
   if (pagesPerSide === 2) {
-    const padX = 40;
-    const gapY = 22;
-    const slideH = (h - 128 - gapY) / 2;
-    const slideW = w - padX * 2;
+    const isLandscape = w > h;
+    const padX = 36;
     const baseSlide = (pageNumber - 1) * 2 + 1;
 
-    for (let s = 0; s < 2; s++) {
-      const sy = 44 + s * (slideH + gapY);
-      ctx.fillStyle = "#FFFFFF";
-      ctx.strokeStyle = "#E4E4E7";
-      ctx.lineWidth = 2;
-      ctx.fillRect(padX, sy, slideW, slideH);
-      ctx.strokeRect(padX, sy, slideW, slideH);
+    if (isLandscape) {
+      const gapX = 20;
+      const slideW = (w - padX * 2 - gapX) / 2;
+      const slideH = h - 104;
+      const sy = 40;
 
-      ctx.fillStyle = s % 2 === 0 ? primary : secondary;
-      ctx.fillRect(padX, sy, slideW, 42);
+      for (let s = 0; s < 2; s++) {
+        const sx = padX + s * (slideW + gapX);
+        ctx.fillStyle = "#FFFFFF";
+        ctx.strokeStyle = "#E4E4E7";
+        ctx.lineWidth = 2;
+        ctx.fillRect(sx, sy, slideW, slideH);
+        ctx.strokeRect(sx, sy, slideW, slideH);
 
-      ctx.fillStyle = "#FFFFFF";
-      ctx.font = "600 13px system-ui, sans-serif";
-      ctx.fillText(`Mục ${baseSlide + s}`, padX + 18, sy + 26);
+        ctx.fillStyle = s % 2 === 0 ? primary : secondary;
+        ctx.fillRect(sx, sy, slideW, 40);
 
-      for (let b = 0; b < 4; b++) {
-        ctx.fillStyle = secondary;
-        ctx.beginPath();
-        ctx.arc(padX + 28, sy + 76 + b * 30, 4, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = "600 13px system-ui, sans-serif";
+        ctx.fillText(`Mục ${baseSlide + s}`, sx + 16, sy + 25);
 
-        ctx.fillStyle = "#3F3F46";
-        ctx.fillRect(padX + 44, sy + 71 + b * 30, 155 - b * 14, 8);
+        for (let b = 0; b < 4; b++) {
+          ctx.fillStyle = secondary;
+          ctx.beginPath();
+          ctx.arc(sx + 24, sy + 72 + b * 28, 4, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = "#3F3F46";
+          ctx.fillRect(sx + 38, sy + 67 + b * 28, Math.max(80, slideW - 64 - b * 14), 8);
+        }
+
+        const chartW = slideW - 36;
+        const chartH = Math.max(80, slideH - 210);
+        const chartX = sx + 18;
+        const chartY = sy + slideH - chartH - 18;
+        ctx.fillStyle = tint;
+        ctx.fillRect(chartX, chartY, chartW, chartH);
+        const offset = (pageNumber + s) % 4;
+        const bars = [34, 62, 48, 72];
+        const barColors = [primary, secondary, accent, primary];
+        bars.forEach((_, bi) => {
+          const val = Math.min(chartH - 16, bars[(bi + offset) % bars.length]);
+          ctx.fillStyle = barColors[bi];
+          ctx.fillRect(chartX + 18 + bi * 32, chartY + chartH - 10 - val, 18, val);
+        });
       }
+    } else {
+      const gapY = 22;
+      const slideH = (h - 128 - gapY) / 2;
+      const slideW = w - padX * 2;
 
-      const chartX = padX + slideW - 140;
-      const chartY = sy + 66;
-      ctx.fillStyle = tint;
-      ctx.fillRect(chartX, chartY, 114, 118);
-      const offset = (pageNumber + s) % 4;
-      const bars = [44, 84, 62, 96];
-      const barColors = [primary, secondary, accent, primary];
-      bars.forEach((_, bi) => {
-        const val = bars[(bi + offset) % bars.length];
-        ctx.fillStyle = barColors[bi];
-        ctx.fillRect(chartX + 14 + bi * 24, chartY + 104 - val, 14, val);
-      });
+      for (let s = 0; s < 2; s++) {
+        const sy = 44 + s * (slideH + gapY);
+        ctx.fillStyle = "#FFFFFF";
+        ctx.strokeStyle = "#E4E4E7";
+        ctx.lineWidth = 2;
+        ctx.fillRect(padX, sy, slideW, slideH);
+        ctx.strokeRect(padX, sy, slideW, slideH);
+
+        ctx.fillStyle = s % 2 === 0 ? primary : secondary;
+        ctx.fillRect(padX, sy, slideW, 42);
+
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = "600 13px system-ui, sans-serif";
+        ctx.fillText(`Mục ${baseSlide + s}`, padX + 18, sy + 26);
+
+        for (let b = 0; b < 4; b++) {
+          ctx.fillStyle = secondary;
+          ctx.beginPath();
+          ctx.arc(padX + 28, sy + 76 + b * 30, 4, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = "#3F3F46";
+          ctx.fillRect(padX + 44, sy + 71 + b * 30, 155 - b * 14, 8);
+        }
+
+        const chartX = padX + slideW - 140;
+        const chartY = sy + 66;
+        ctx.fillStyle = tint;
+        ctx.fillRect(chartX, chartY, 114, 118);
+        const offset = (pageNumber + s) % 4;
+        const bars = [44, 84, 62, 96];
+        const barColors = [primary, secondary, accent, primary];
+        bars.forEach((_, bi) => {
+          const val = bars[(bi + offset) % bars.length];
+          ctx.fillStyle = barColors[bi];
+          ctx.fillRect(chartX + 14 + bi * 24, chartY + 104 - val, 14, val);
+        });
+      }
     }
 
     drawPageFooter(ctx, w, h, `Trang ${pageNumber}`, officeNote);
@@ -452,39 +502,73 @@ export function drawPageTexture(
     const availH = h - topY - footerReserve;
 
     if (opts.pagesPerSide === 2) {
-      const gapY = 14;
-      const slotH = (availH - gapY) / 2;
       const firstSource = opts.sourceCanvases?.[0] ?? validSources[0];
       const secondSource = opts.sourceCanvases?.[1] ?? null;
+      const isLandscape = w > h;
 
       ctx.strokeStyle = "#E4E4E7";
       ctx.lineWidth = 1.5;
-      ctx.strokeRect(marginX, topY, availW, slotH);
-      if (firstSource) {
-        drawFittedSource(
-          ctx,
-          firstSource,
-          marginX + 6,
-          topY + 6,
-          availW - 12,
-          slotH - 12,
-          bw,
-        );
-      }
 
-      const secondY = topY + slotH + gapY;
-      ctx.strokeStyle = "#E4E4E7";
-      ctx.strokeRect(marginX, secondY, availW, slotH);
-      if (secondSource) {
-        drawFittedSource(
-          ctx,
-          secondSource,
-          marginX + 6,
-          secondY + 6,
-          availW - 12,
-          slotH - 12,
-          bw,
-        );
+      if (isLandscape) {
+        const gapX = 14;
+        const slotW = (availW - gapX) / 2;
+        ctx.strokeRect(marginX, topY, slotW, availH);
+        if (firstSource) {
+          drawFittedSource(
+            ctx,
+            firstSource,
+            marginX + 6,
+            topY + 6,
+            slotW - 12,
+            availH - 12,
+            bw,
+          );
+        }
+
+        const secondX = marginX + slotW + gapX;
+        ctx.strokeStyle = "#E4E4E7";
+        ctx.strokeRect(secondX, topY, slotW, availH);
+        if (secondSource) {
+          drawFittedSource(
+            ctx,
+            secondSource,
+            secondX + 6,
+            topY + 6,
+            slotW - 12,
+            availH - 12,
+            bw,
+          );
+        }
+      } else {
+        const gapY = 14;
+        const slotH = (availH - gapY) / 2;
+        ctx.strokeRect(marginX, topY, availW, slotH);
+        if (firstSource) {
+          drawFittedSource(
+            ctx,
+            firstSource,
+            marginX + 6,
+            topY + 6,
+            availW - 12,
+            slotH - 12,
+            bw,
+          );
+        }
+
+        const secondY = topY + slotH + gapY;
+        ctx.strokeStyle = "#E4E4E7";
+        ctx.strokeRect(marginX, secondY, availW, slotH);
+        if (secondSource) {
+          drawFittedSource(
+            ctx,
+            secondSource,
+            marginX + 6,
+            secondY + 6,
+            availW - 12,
+            slotH - 12,
+            bw,
+          );
+        }
       }
     } else if (validSources[0]) {
       drawFittedSource(ctx, validSources[0], marginX, topY, availW, availH, bw);

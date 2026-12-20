@@ -17,6 +17,7 @@ import {
   COVER_LABELS,
   FINISHING_LABELS,
   ORDER_STATUS_META,
+  ORIENTATION_LABELS,
   SIDES_LABELS,
 } from "@/domain/labels";
 import { formatVnd } from "@/domain/pricing";
@@ -571,6 +572,9 @@ export function OrderStatusClient(props: OrderPageProps) {
                 </span>
                 <span className="rounded-md border border-[#E6E2DA] bg-[#FAF8F4] px-2 py-0.5">
                   {job.paperSize}
+                </span>
+                <span className="rounded-md border border-[#E6E2DA] bg-[#FAF8F4] px-2 py-0.5">
+                  {ORIENTATION_LABELS[job.paperOrientation] ?? "Khổ dọc"}
                 </span>
                 <span className="rounded-md border border-[#E6E2DA] bg-[#FAF8F4] px-2 py-0.5">
                   {COLOR_LABELS[job.colorMode] ?? job.colorMode}

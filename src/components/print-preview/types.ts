@@ -3,6 +3,7 @@ import type {
   CoverType,
   FinishingType,
   PagesPerSide,
+  PaperOrientation,
   PaperSize,
   PrintJobKind,
   SidesMode,
@@ -11,6 +12,7 @@ import type {
 export interface PrintPreviewSpec {
   jobKind: PrintJobKind | "sample";
   paperSize: PaperSize;
+  paperOrientation?: PaperOrientation;
   colorMode: ColorMode;
   sides: SidesMode;
   pagesPerSide: PagesPerSide;

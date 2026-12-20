@@ -4,7 +4,11 @@ import { ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three/webgpu";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { COVER_LABELS, FINISHING_LABELS } from "@/domain/labels";
+import {
+  COVER_LABELS,
+  FINISHING_LABELS,
+  ORIENTATION_LABELS,
+} from "@/domain/labels";
 import { drawPageTexture, drawPaperEdgeTexture } from "./page-texture";
 import { LazyPdfDocumentSession } from "./pdf-renderer";
 import type { PrintPreviewSpec } from "./types";
@@ -418,16 +422,23 @@ function PrintPreviewFallback2D({
   onNext: () => void;
   onJumpToTurned: (next: number) => void;
 }) {
+  const isLandscape = spec.paperOrientation === "landscape";
   return (
     <div>
       <div className="flex h-[280px] flex-col items-center justify-center rounded-lg border border-dashed border-[#D6D3CD] bg-[#FAF8F4] p-6 text-center">
-        <div className="mb-3 flex h-24 w-18 items-center justify-center rounded border border-[#D6D3CD] bg-white shadow-sm">
+        <div
+          className={`mb-3 flex items-center justify-center rounded border border-[#D6D3CD] bg-white shadow-sm ${
+            isLandscape ? "h-18 w-24" : "h-24 w-18"
+          }`}
+        >
           <span className="font-mono text-xs font-semibold text-[#1E40AF]">
             {spec.paperSize}
           </span>
         </div>
         <p className="text-xs font-semibold text-[#18181B]">
-          {spec.paperSize} · {spec.sides === "duplex" ? "In 2 mặt" : "In 1 mặt"} ·{" "}
+          {spec.paperSize} ·{" "}
+          {ORIENTATION_LABELS[spec.paperOrientation ?? "portrait"]} ·{" "}
+          {spec.sides === "duplex" ? "In 2 mặt" : "In 1 mặt"} ·{" "}
           {spec.colorMode === "color" ? "In màu" : "Đen trắng"}
         </p>
         <p className="mt-1 text-xs text-[#57534E]">
@@ -457,11 +468,13 @@ interface TextureSlot {
 function createTextureSlot(
   side: THREE.Side,
   roughness: number,
+  width: number,
+  height: number,
   track: <T extends { dispose: () => void }>(item: T) => T,
 ): TextureSlot {
   const canvas = document.createElement("canvas");
-  canvas.width = TEXTURE_W;
-  canvas.height = TEXTURE_H;
+  canvas.width = width;
+  canvas.height = height;
 
   const texture = track(new THREE.CanvasTexture(canvas));
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -777,9 +790,12 @@ export default function PrintBookletCanvas({
       return item;
     };
 
+    const isLandscape = spec.paperOrientation === "landscape";
     const dims = PAPER_DIMENSIONS[spec.paperSize] ?? PAPER_DIMENSIONS.A4;
-    const w = dims.w;
-    const h = dims.h;
+    const w = isLandscape ? dims.h : dims.w;
+    const h = isLandscape ? dims.w : dims.h;
+    const texW = isLandscape ? TEXTURE_H : TEXTURE_W;
+    const texH = isLandscape ? TEXTURE_W : TEXTURE_H;
 
     const backCoverThickness =
       spec.coverType === "colored_cardstock" ||
@@ -849,10 +865,34 @@ export default function PrintBookletCanvas({
     );
 
     // Fixed 4 texture slots (never scales with page count)
-    const leftTopSlot = createTextureSlot(THREE.FrontSide, 0.78, track);
-    const rightTopSlot = createTextureSlot(THREE.FrontSide, 0.78, track);
-    const turnFrontSlot = createTextureSlot(THREE.FrontSide, 0.78, track);
-    const turnBackSlot = createTextureSlot(THREE.BackSide, 0.8, track);
+    const leftTopSlot = createTextureSlot(
+      THREE.FrontSide,
+      0.78,
+      texW,
+      texH,
+      track,
+    );
+    const rightTopSlot = createTextureSlot(
+      THREE.FrontSide,
+      0.78,
+      texW,
+      texH,
+      track,
+    );
+    const turnFrontSlot = createTextureSlot(
+      THREE.FrontSide,
+      0.78,
+      texW,
+      texH,
+      track,
+    );
+    const turnBackSlot = createTextureSlot(
+      THREE.BackSide,
+      0.8,
+      texW,
+      texH,
+      track,
+    );
 
     if (backCoverThickness > 0) {
       const backCoverGeo = track(
@@ -1035,7 +1075,7 @@ export default function PrintBookletCanvas({
       if (spec.jobKind === "pdf" && pdfSessionRef.current) {
         const session = pdfSessionRef.current;
         const sources = face.pageNumbers.map((p) =>
-          session.getCachedPage(p, TEXTURE_W, TEXTURE_H),
+          session.getCachedPage(p, texW, texH),
         );
         const loading = sources.some((s) => s === null);
         const cacheSig = sources.map((s) => (s ? "1" : "0")).join("");
@@ -1063,14 +1103,14 @@ export default function PrintBookletCanvas({
         if (
           pageNumber < 1 ||
           pageNumber > session.numPages ||
-          session.getCachedPage(pageNumber, TEXTURE_W, TEXTURE_H)
+          session.getCachedPage(pageNumber, texW, texH)
         ) {
           return;
         }
         queuedPrefetch.add(pageNumber);
         const epoch = renderEpochRef.current;
         void session
-          .renderPage(pageNumber, TEXTURE_W, TEXTURE_H)
+          .renderPage(pageNumber, texW, texH)
           .then(() => {
             queuedPrefetch.delete(pageNumber);
             if (!effectDisposed && epoch === renderEpochRef.current) {
@@ -1375,6 +1415,7 @@ export default function PrintBookletCanvas({
     sheets,
     spec.jobKind,
     spec.paperSize,
+    spec.paperOrientation,
     spec.colorMode,
     spec.sides,
     spec.pagesPerSide,
