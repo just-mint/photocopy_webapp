@@ -64,6 +64,11 @@ import type {
   SidesMode,
 } from "@/domain/types";
 import { PrintBookletPreview } from "./print-preview/PrintBookletPreview";
+import {
+  detectImageOrientationInBrowser,
+  resolvePreviewOrientation,
+  type DetectedPageOrientation,
+} from "./print-preview/orientation";
 import { scanPdfPreflightInBrowser } from "./print-preview/pdf-preflight";
 import type { PrintPreviewSpec } from "./print-preview/types";
 
@@ -89,6 +94,7 @@ interface DraftJob {
   pdfLoadError?: boolean;
   preflightStatus: "idle" | "scanning" | "ready" | "unavailable";
   preflightReport: DocumentPreflightReport | null;
+  imageOrientations?: Array<DetectedPageOrientation | null>;
   dismissedSuggestionIds: string[];
   convertedPdfFile?: File | null;
   convertingToPdf?: boolean;
@@ -134,26 +140,6 @@ function makeDefaultJob(
     preflightReport: null,
     dismissedSuggestionIds: [],
   };
-}
-
-function resolvePreviewOrientation(
-  paperOrientation: PaperOrientation,
-  report: DocumentPreflightReport | null,
-): "portrait" | "landscape" {
-  if (paperOrientation === "portrait" || paperOrientation === "landscape") {
-    return paperOrientation;
-  }
-  if (!report) return "portrait";
-  if (report.kind === "office") {
-    return report.orientation === "landscape" ? "landscape" : "portrait";
-  }
-  let landscapeCount = 0;
-  let portraitCount = 0;
-  for (const page of report.pages) {
-    if (page.orientation === "landscape") landscapeCount += 1;
-    else if (page.orientation === "portrait") portraitCount += 1;
-  }
-  return landscapeCount > portraitCount ? "landscape" : "portrait";
 }
 
 function uploadWithProgress(
@@ -557,9 +543,32 @@ export function OrderUploadForm({
 
     if (imageEntries.length > 0) {
       const files = imageEntries.map((e) => e.file);
-      addedJobs.push(
-        makeDefaultJob("image_bundle", files, files.length, "ready"),
+      const imageDraft = makeDefaultJob(
+        "image_bundle",
+        files,
+        files.length,
+        "ready",
       );
+      addedJobs.push(imageDraft);
+
+      void Promise.all(
+        files.map(async (file) => [
+          file,
+          await detectImageOrientationInBrowser(file),
+        ] as const),
+      ).then((pairs) => {
+        const map = new Map<File, DetectedPageOrientation | null>(pairs);
+        setJobs((prev) =>
+          prev.map((j) =>
+            j.localId === imageDraft.localId
+              ? {
+                  ...j,
+                  imageOrientations: j.files.map((f) => map.get(f) ?? null),
+                }
+              : j,
+          ),
+        );
+      });
     }
 
     setJobs((prev) => [...prev, ...addedJobs]);
@@ -626,7 +635,14 @@ export function OrderUploadForm({
         const copy = [...job.files];
         const [item] = copy.splice(index, 1);
         copy.splice(nextIndex, 0, item);
-        return { ...job, files: copy };
+        let nextOrientations = job.imageOrientations;
+        if (nextOrientations && nextOrientations.length === job.files.length) {
+          const oriCopy = [...nextOrientations];
+          const [oriItem] = oriCopy.splice(index, 1);
+          oriCopy.splice(nextIndex, 0, oriItem);
+          nextOrientations = oriCopy;
+        }
+        return { ...job, files: copy, imageOrientations: nextOrientations };
       }),
     );
   }
@@ -637,9 +653,15 @@ export function OrderUploadForm({
         .map((job) => {
           if (job.localId !== localId) return job;
           const copy = job.files.filter((_, i) => i !== index);
+          const nextOrientations =
+            job.imageOrientations &&
+            job.imageOrientations.length === job.files.length
+              ? job.imageOrientations.filter((_, i) => i !== index)
+              : job.imageOrientations;
           return {
             ...job,
             files: copy,
+            imageOrientations: nextOrientations,
             detectedPages: copy.length,
           };
         })
@@ -781,10 +803,12 @@ export function OrderUploadForm({
     return {
       jobKind: activeJob.convertedPdfFile ? "pdf" : activeJob.jobKind,
       paperSize: activeJob.paperSize,
-      paperOrientation: resolvePreviewOrientation(
-        activeJob.paperOrientation,
-        activeJob.preflightReport,
-      ),
+      paperOrientation: resolvePreviewOrientation({
+        paperOrientation: activeJob.paperOrientation,
+        report: activeJob.preflightReport,
+        imageOrientations: activeJob.imageOrientations,
+        selectedPages: activeSelectedPages,
+      }),
       paperOrientationAuto: activeJob.paperOrientation === "auto",
       colorMode: activeJob.colorMode,
       sides: activeJob.sides,
