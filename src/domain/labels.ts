@@ -38,33 +38,33 @@ export const ORDER_STATUS_META: Record<
   queued: {
     label: "Chờ xử lý",
     description: "Đơn đã vào hàng đợi, quầy sẽ sớm nhận in.",
-    badgeClass: "border-[#241917] bg-[#F6EFE2] text-[#241917]",
+    badgeClass: "border-[#291B16] bg-[#FFF3D9] text-[#291B16]",
   },
   awaiting_deposit: {
     label: "Chờ đặt cọc",
     description:
       "Đơn giá trị cao cần chuyển khoản đặt cọc qua VietQR trước khi in (nếu đang đứng tại quầy, báo nhân viên để in ngay).",
-    badgeClass: "border-[#B45309] bg-[#FEF3C7] text-[#92400E]",
+    badgeClass: "border-[#984500] bg-[#FFEDAB] text-[#875500]",
   },
   printing: {
     label: "Đang in & gia công",
     description: "Quầy đang tiến hành in và hoàn thiện tài liệu của bạn.",
-    badgeClass: "border-[#1E4363] bg-[#DBEAFE] text-[#1E4363]",
+    badgeClass: "border-[#861B16] bg-[#FFD9CB] text-[#861B16]",
   },
   ready: {
     label: "Đã in xong · Mời nhận",
     description: "Tài liệu đã sẵn sàng. Vui lòng đọc mã lấy đơn tại quầy.",
-    badgeClass: "border-[#15803D] bg-[#DCFCE7] text-[#14532D]",
+    badgeClass: "border-[#176347] bg-[#D6EED9] text-[#104632]",
   },
   picked_up: {
     label: "Đã giao & thanh toán",
     description: "Đơn hàng đã hoàn tất.",
-    badgeClass: "border-[#63534B] bg-[#EBE1CF] text-[#63534B]",
+    badgeClass: "border-[#685046] bg-[#F2E3C5] text-[#685046]",
   },
   cancelled: {
     label: "Đã hủy",
     description: "Đơn hàng này đã được hủy.",
-    badgeClass: "border-[#C82829] bg-[#FEE2E2] text-[#991B1B]",
+    badgeClass: "border-[#AE1423] bg-[#FFD9CB] text-[#861B16]",
   },
 };
 

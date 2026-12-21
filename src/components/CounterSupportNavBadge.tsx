@@ -50,7 +50,7 @@ export function CounterSupportNavBadge() {
   if (totalUnread <= 0) return null;
 
   return (
-    <span className="ml-1.5 inline-flex min-w-4 items-center justify-center border border-[#241917] bg-[#C82829] px-1 font-mono text-[10px] font-bold leading-4 text-white">
+    <span className="ml-1.5 inline-flex min-w-4 items-center justify-center border border-[#291B16] bg-[#FFC83D] px-1 font-mono text-[10px] font-bold leading-4 text-[#291B16]">
       {totalUnread}
     </span>
   );

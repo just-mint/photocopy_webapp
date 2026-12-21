@@ -29,7 +29,7 @@ export default async function OwnerReportsPage() {
       <OwnerReportsClient initialReport={initialReport} />
       <Link
         href="/counter/reports/feedback"
-        className="pixel-btn-sm mt-4 inline-flex items-center bg-[#FFFDF8] px-4 py-2 text-xs font-bold text-[#241917] hover:bg-[#F6EFE2]"
+        className="pixel-btn-sm mt-4 inline-flex items-center bg-[#FFFCF2] px-4 py-2 text-xs font-bold text-[#291B16] hover:bg-[#FFF3D9]"
       >
         Xem đánh giá của khách →
       </Link>

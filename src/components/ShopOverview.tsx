@@ -12,7 +12,7 @@ export async function ShopOverview() {
     return (
       <p
         role="status"
-        className="paper-card mb-5 p-4 text-sm text-[#57534E]"
+        className="pixel-card mb-5 p-4 text-sm text-[#685046]"
       >
         Tạm thời không tải được tổng quan tuần.
       </p>
@@ -27,17 +27,17 @@ export async function ShopOverview() {
   }
 
   return (
-    <details className="paper-card mb-5 min-w-0 p-5">
-      <summary className="cursor-pointer select-none text-base font-semibold text-[#18181B]">
+    <details className="pixel-card mb-5 min-w-0 p-5">
+      <summary className="cursor-pointer select-none text-base font-bold text-[#291B16]">
         Tổng quan 7 ngày gần nhất
       </summary>
 
       <div
-        className="mt-4 overflow-x-auto rounded-lg border border-[#E6E2DA]"
+        className="mt-4 overflow-x-auto border-2 border-[#291B16]"
         tabIndex={0}
       >
         <table className="w-full whitespace-nowrap text-right text-sm tabular-nums">
-          <thead className="border-b border-[#E6E2DA] bg-[#FAF8F4] text-xs font-semibold text-[#57534E]">
+          <thead className="border-b-2 border-[#291B16] bg-[#F2E3C5] text-xs font-bold text-[#685046]">
             <tr>
               {[
                 "Ngày",
@@ -53,22 +53,22 @@ export async function ShopOverview() {
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#E6E2DA] bg-white text-[#18181B]">
+          <tbody className="divide-y divide-[#291B16]/15 bg-[#FFFCF2] text-[#291B16]">
             {data.days.map((day) => (
-              <tr key={day.day} className="hover:bg-[#FAF8F4]/70">
+              <tr key={day.day} className="hover:bg-[#FFF3D9]">
                 <th
                   scope="row"
-                  className="px-3 py-2 font-mono font-medium text-[#18181B]"
+                  className="px-3 py-2 font-mono font-semibold text-[#291B16]"
                 >
                   {day.day.slice(5).split("-").reverse().join("/")}
                 </th>
                 <td className="px-3 py-2">{day.placed}</td>
-                <td className="px-3 py-2 font-medium text-[#15803D]">
+                <td className="px-3 py-2 font-semibold text-[#176347]">
                   {day.completed}
                 </td>
-                <td className="px-3 py-2 text-[#57534E]">{day.cancelled}</td>
-                <td className="px-3 py-2 text-[#B91C1C]">{day.failures}</td>
-                <td className="px-3 py-2 font-mono font-semibold text-[#18181B]">
+                <td className="px-3 py-2 text-[#685046]">{day.cancelled}</td>
+                <td className="px-3 py-2 text-[#AE1423]">{day.failures}</td>
+                <td className="px-3 py-2 font-mono font-bold text-[#291B16]">
                   {formatVnd(Number(day.revenue))}
                 </td>
               </tr>
@@ -77,58 +77,58 @@ export async function ShopOverview() {
         </table>
       </div>
 
-      <p className="mt-2.5 text-xs text-[#57534E]">
+      <p className="mt-2.5 text-xs text-[#685046]">
         Doanh thu tính theo ngày giao. Lỗi gửi đơn là số lần máy chủ ghi nhận
         lỗi 503 từ khi bật thống kê, có thể gồm lượt thử lại.
       </p>
 
-      <div className="mt-4 grid gap-4 border-t border-[#E6E2DA] pt-4 text-sm md:grid-cols-2">
-        <section className="rounded-lg border border-[#E6E2DA] bg-[#FAF8F4] p-3.5">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-[#57534E]">
+      <div className="mt-4 grid gap-4 border-t-2 border-dashed border-[#291B16]/25 pt-4 text-sm md:grid-cols-2">
+        <section className="border-2 border-[#291B16] bg-[#FFF3D9] p-3.5">
+          <h3 className="text-xs font-bold uppercase tracking-wide text-[#685046]">
             Kiểu in phổ biến (7 ngày)
           </h3>
-          <div className="mt-2 space-y-1 text-xs text-[#18181B]">
+          <div className="mt-2 space-y-1 text-xs text-[#291B16]">
             {!data.popular.length ? (
-              <p className="text-[#57534E]">Chưa có đơn.</p>
+              <p className="text-[#685046]">Chưa có đơn.</p>
             ) : null}
             {data.popular.map((row) => (
               <p key={[row.paper_size, row.color_mode, row.sides].join("-")}>
                 <strong>{row.paper_size}</strong> ·{" "}
                 {COLOR_LABELS[row.color_mode]} · {SIDES_LABELS[row.sides]} —{" "}
-                <span className="font-mono font-semibold">{row.jobs} mục</span>
+                <span className="font-mono font-bold">{row.jobs} mục</span>
               </p>
             ))}
           </div>
         </section>
 
-        <section className="rounded-lg border border-[#E6E2DA] bg-[#FAF8F4] p-3.5">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-[#57534E]">
+        <section className="border-2 border-[#291B16] bg-[#FFF3D9] p-3.5">
+          <h3 className="text-xs font-bold uppercase tracking-wide text-[#685046]">
             Hệ thống khi mở báo cáo
           </h3>
-          <dl className="mt-2 space-y-1 text-xs text-[#18181B]">
+          <dl className="mt-2 space-y-1 text-xs text-[#291B16]">
             <div className="flex justify-between gap-2">
-              <dt className="text-[#57534E]">Cơ sở dữ liệu:</dt>
-              <dd className="font-mono font-semibold">{adapter} · Đã kết nối</dd>
+              <dt className="text-[#685046]">Cơ sở dữ liệu:</dt>
+              <dd className="font-mono font-bold">{adapter} · Đã kết nối</dd>
             </div>
             <div className="flex justify-between gap-2">
-              <dt className="text-[#57534E]">Tệp gốc đang lưu (ước tính):</dt>
-              <dd className="font-mono font-semibold">
+              <dt className="text-[#685046]">Tệp gốc đang lưu (ước tính):</dt>
+              <dd className="font-mono font-bold">
                 {formatBytes(data.bytes)}
               </dd>
             </div>
             <div className="flex justify-between gap-2">
-              <dt className="text-[#57534E]">Kho tệp:</dt>
-              <dd className="font-mono font-semibold">{storage}</dd>
+              <dt className="text-[#685046]">Kho tệp:</dt>
+              <dd className="font-mono font-bold">{storage}</dd>
             </div>
             <div className="flex justify-between gap-2">
-              <dt className="text-[#57534E]">Chuyển Office:</dt>
-              <dd className="font-semibold">
+              <dt className="text-[#685046]">Chuyển Office:</dt>
+              <dd className="font-bold">
                 {isOfficeConverterConfigured() ? "Đã cấu hình" : "Thủ công"}
               </dd>
             </div>
             <div className="flex justify-between gap-2">
-              <dt className="text-[#57534E]">Lịch dọn tệp:</dt>
-              <dd className="font-semibold">
+              <dt className="text-[#685046]">Lịch dọn tệp:</dt>
+              <dd className="font-bold">
                 {process.env.CRON_SECRET?.trim() ? "Đã đặt khóa" : "Chưa đặt khóa"}
               </dd>
             </div>

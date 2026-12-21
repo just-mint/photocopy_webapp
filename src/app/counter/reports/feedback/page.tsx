@@ -39,44 +39,44 @@ export default async function FeedbackPage({
 
   return (
     <CounterShell activeTab="reports" shopName={shop?.name ?? "Photocopy 115"}>
-      <section className="paper-card space-y-4 p-6">
+      <section className="pixel-card space-y-4 p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <Link
               href="/counter/reports"
-              className="text-xs font-semibold text-[#2B5B84] hover:underline"
+              className="text-xs font-semibold text-[#176347] hover:underline"
             >
               ← Quay lại Tổng kết ngày
             </Link>
-            <h1 className="mt-1 text-lg font-bold text-[#18181B]">
+            <h1 className="mt-1 text-lg font-bold text-[#291B16]">
               Đánh giá riêng của khách
             </h1>
           </div>
-          <span className="font-mono text-xs text-[#57534E]">Trang {page}</span>
+          <span className="font-mono text-xs text-[#685046]">Trang {page}</span>
         </div>
 
         {!rows.length ? (
-          <p className="rounded-lg border border-dashed border-[#E6E2DA] bg-[#FAF8F4] p-6 text-center text-sm text-[#57534E]">
+          <p className="border-2 border-dashed border-[#291B16]/30 bg-[#FFF3D9] p-6 text-center text-sm text-[#685046]">
             Chưa có đánh giá ở trang này.
           </p>
         ) : null}
 
-        <div className="divide-y divide-[#E6E2DA]">
+        <div className="divide-y-2 divide-[#291B16]/15">
           {rows.slice(0, 20).map((row) => (
             <article className="py-3.5 first:pt-1" key={row.id}>
               <div className="flex flex-wrap items-center gap-2 text-sm">
-                <span className="border border-[#241917] bg-[#E8C252] px-2 py-0.5 font-mono text-xs font-bold text-[#241917]">
+                <span className="border-2 border-[#291B16] bg-[#FFC83D] px-2 py-0.5 font-mono text-xs font-bold text-[#291B16]">
                   {row.stars}/5 ★
                 </span>
-                <h2 className="font-mono font-bold text-[#18181B]">
+                <h2 className="font-pixel font-bold text-[#B9231B]">
                   Đơn {row.code}
                 </h2>
-                <span className="font-mono text-xs text-[#57534E]">
+                <span className="font-mono text-xs text-[#685046]">
                   · {row.date}
                 </span>
               </div>
               {row.comment ? (
-                <p className="mt-2 whitespace-pre-wrap break-words rounded-lg border border-[#E6E2DA] bg-[#FAF8F4] px-3 py-2 text-sm text-[#18181B]">
+                <p className="mt-2 whitespace-pre-wrap break-words border-2 border-[#291B16] bg-[#FFF3D9] px-3 py-2 text-sm text-[#291B16]">
                   {row.comment}
                 </p>
               ) : null}
@@ -84,20 +84,20 @@ export default async function FeedbackPage({
           ))}
         </div>
 
-        <nav className="flex flex-wrap items-center gap-3 border-t border-[#E6E2DA] pt-4 text-xs">
+        <nav className="flex flex-wrap items-center gap-3 border-t-2 border-dashed border-[#291B16]/25 pt-4 text-xs">
           {page > 1 ? (
             <Link
               href={`/counter/reports/feedback?page=${page - 1}`}
-              className="pixel-btn-sm bg-[#FFFDF8] px-3 py-1.5 font-bold text-[#241917] hover:bg-[#F6EFE2]"
+              className="pixel-btn-sm bg-[#FFFCF2] px-3 py-1.5 font-bold text-[#291B16] hover:bg-[#FFF3D9]"
             >
               ← Mới hơn
             </Link>
           ) : null}
-          <span className="font-mono text-[#57534E]">Trang {page}</span>
+          <span className="font-mono text-[#685046]">Trang {page}</span>
           {rows.length > 20 ? (
             <Link
               href={`/counter/reports/feedback?page=${page + 1}`}
-              className="pixel-btn-sm bg-[#FFFDF8] px-3 py-1.5 font-bold text-[#241917] hover:bg-[#F6EFE2]"
+              className="pixel-btn-sm bg-[#FFFCF2] px-3 py-1.5 font-bold text-[#291B16] hover:bg-[#FFF3D9]"
             >
               Cũ hơn →
             </Link>

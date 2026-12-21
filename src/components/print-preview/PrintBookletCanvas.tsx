@@ -355,19 +355,19 @@ function CompactPagerBar({
   }
 
   return (
-    <div className="mt-2.5 flex items-center justify-between gap-2 whitespace-nowrap border-2 border-[#241917] bg-[#F6EFE2] px-2 py-1.5 shadow-[2px_2px_0px_#241917]">
+    <div className="mt-2.5 flex items-center justify-between gap-2 whitespace-nowrap border-2 border-[#291B16] bg-[#FFF3D9] px-2 py-1.5 shadow-[2px_2px_0px_#291B16]">
       <button
         type="button"
         onClick={onPrev}
         disabled={turnedCount <= 0}
         aria-label="Trang trước"
         title="Trang trước"
-        className="pixel-btn-sm inline-flex h-7 w-7 shrink-0 items-center justify-center bg-[#FFFDF8] text-[#241917] hover:bg-[#DBEAFE] disabled:cursor-not-allowed disabled:opacity-40"
+        className="pixel-btn-sm inline-flex h-7 w-7 shrink-0 items-center justify-center bg-[#FFFCF2] text-[#291B16] hover:bg-[#D6EED9] disabled:cursor-not-allowed disabled:opacity-40"
       >
         <ChevronLeft className="h-4 w-4" />
       </button>
 
-      <div className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-[#241917]">
+      <div className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-[#291B16]">
         <span>{visibleInfo.isCover ? "Bìa" : "Trang"}</span>
         <input
           type="text"
@@ -384,9 +384,9 @@ function CompactPagerBar({
               e.currentTarget.blur();
             }
           }}
-          className="pixel-inset h-7 w-12 px-1.5 text-center font-mono text-xs font-bold text-[#2B5B84] tabular-nums focus:outline-none"
+          className="pixel-inset h-7 w-12 px-1.5 text-center font-mono text-xs font-bold text-[#176347] tabular-nums focus:outline-none"
         />
-        <span className="font-mono text-xs font-semibold text-[#63534B] tabular-nums">
+        <span className="font-mono text-xs font-semibold text-[#685046] tabular-nums">
           / {maxPageNumber}
         </span>
       </div>
@@ -397,7 +397,7 @@ function CompactPagerBar({
         disabled={turnedCount >= sheets.length}
         aria-label="Lật trang sau"
         title="Lật trang sau"
-        className="pixel-btn-sm inline-flex h-7 w-7 shrink-0 items-center justify-center bg-[#FFFDF8] text-[#241917] hover:bg-[#DBEAFE] disabled:cursor-not-allowed disabled:opacity-40"
+        className="pixel-btn-sm inline-flex h-7 w-7 shrink-0 items-center justify-center bg-[#FFFCF2] text-[#291B16] hover:bg-[#D6EED9] disabled:cursor-not-allowed disabled:opacity-40"
       >
         <ChevronRight className="h-4 w-4" />
       </button>
@@ -425,23 +425,23 @@ function PrintPreviewFallback2D({
   const isLandscape = spec.paperOrientation === "landscape";
   return (
     <div>
-      <div className="flex h-[280px] flex-col items-center justify-center rounded-lg border border-dashed border-[#D6D3CD] bg-[#FAF8F4] p-6 text-center">
+      <div className="flex h-[280px] flex-col items-center justify-center rounded-lg border border-dashed border-[#D9C7AA] bg-[#FFFCF2] p-6 text-center">
         <div
-          className={`mb-3 flex items-center justify-center rounded border border-[#D6D3CD] bg-white shadow-sm ${
+          className={`mb-3 flex items-center justify-center rounded border border-[#D9C7AA] bg-white shadow-sm ${
             isLandscape ? "h-18 w-24" : "h-24 w-18"
           }`}
         >
-          <span className="font-mono text-xs font-semibold text-[#1E40AF]">
+          <span className="font-mono text-xs font-semibold text-[#176347]">
             {spec.paperSize}
           </span>
         </div>
-        <p className="text-xs font-semibold text-[#18181B]">
+        <p className="text-xs font-semibold text-[#291B16]">
           {spec.paperSize} ·{" "}
           {ORIENTATION_LABELS[spec.paperOrientation ?? "portrait"]} ·{" "}
           {spec.sides === "duplex" ? "In 2 mặt" : "In 1 mặt"} ·{" "}
           {spec.colorMode === "color" ? "In màu" : "Đen trắng"}
         </p>
-        <p className="mt-1 text-xs text-[#57534E]">
+        <p className="mt-1 text-xs text-[#685046]">
           {COVER_LABELS[spec.coverType]} · {FINISHING_LABELS[spec.finishing]}
         </p>
       </div>
@@ -1530,15 +1530,15 @@ export default function PrintBookletCanvas({
         />
       ) : (
         <>
-          <div className="relative h-[280px] w-full overflow-hidden border-2 border-[#241917] bg-[#EBE1CF]">
+          <div className="relative h-[280px] w-full overflow-hidden border-2 border-[#291B16] bg-[#F2E3C5]">
             <div ref={containerRef} className="h-full w-full" />
 
             <div className="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1.5">
-              <span className="border-2 border-[#241917] bg-[#241917] px-2 py-0.5 font-pixel text-[10px] text-[#FFFDF8]">
+              <span className="border-2 border-[#291B16] bg-[#291B16] px-2 py-0.5 font-pixel text-[10px] text-[#FFFCF2]">
                 {backendLabel ?? "LOADING..."}
               </span>
               {pdfOpening ? (
-                <span className="border-2 border-[#1E4363] bg-[#DBEAFE] px-2 py-0.5 text-[10px] font-semibold text-[#1E4363]">
+                <span className="border-2 border-[#104632] bg-[#D6EED9] px-2 py-0.5 text-[10px] font-semibold text-[#104632]">
                   Đang mở PDF...
                 </span>
               ) : null}
@@ -1548,7 +1548,7 @@ export default function PrintBookletCanvas({
               type="button"
               onClick={handleResetView}
               title="Đặt lại góc nhìn 3D"
-              className="pixel-btn-sm absolute top-2.5 right-2.5 flex items-center gap-1 bg-[#FFFDF8] px-2 py-1 text-[11px] font-semibold text-[#241917] hover:bg-[#F6EFE2]"
+              className="pixel-btn-sm absolute top-2.5 right-2.5 flex items-center gap-1 bg-[#FFFCF2] px-2 py-1 text-[11px] font-semibold text-[#291B16] hover:bg-[#FFF3D9]"
             >
               <RotateCcw className="h-3 w-3" />
               <span>Đặt lại</span>
@@ -1567,13 +1567,13 @@ export default function PrintBookletCanvas({
       )}
 
       {spec.jobKind === "office" ? (
-        <p className="mt-1.5 text-[11px] text-[#57534E]">
+        <p className="mt-1.5 text-[11px] text-[#685046]">
           Mô phỏng bố cục giấy — định dạng Word/Excel không hiển thị nội dung chữ trên trình duyệt.
         </p>
       ) : null}
 
       {spec.pdfLoadError ? (
-        <p className="mt-1.5 text-[11px] text-[#B45309]">
+        <p className="mt-1.5 text-[11px] text-[#984500]">
           Không đọc được nội dung PDF (có mật khẩu hoặc lỗi cấu trúc) — đang xem mô phỏng giấy.
         </p>
       ) : null}

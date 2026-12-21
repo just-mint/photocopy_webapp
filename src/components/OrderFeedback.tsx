@@ -44,7 +44,7 @@ export function OrderFeedback({ orderId }: { orderId: string }) {
     return (
       <div
         role="status"
-        className="mt-5 border-2 border-[#15803D] bg-[#DCFCE7] px-4 py-3 text-sm font-bold text-[#14532D]"
+        className="mt-5 border-2 border-[#176347] bg-[#D6EED9] px-4 py-3 text-sm font-bold text-[#104632]"
       >
         Cảm ơn bạn đã đánh giá!
       </div>
@@ -53,11 +53,11 @@ export function OrderFeedback({ orderId }: { orderId: string }) {
 
   return (
     <form
-      className="mt-5 space-y-3 border-t-2 border-dashed border-[#241917]/20 pt-4 text-sm"
+      className="mt-5 space-y-3 border-t-2 border-dashed border-[#291B16]/20 pt-4 text-sm"
       onSubmit={submit}
     >
       <fieldset disabled={state === "saving"}>
-        <legend className="font-bold text-[#241917]">
+        <legend className="font-bold text-[#291B16]">
           Bạn hài lòng với đơn này không?
         </legend>
         <div className="my-2.5 flex flex-wrap gap-1.5">
@@ -77,10 +77,10 @@ export function OrderFeedback({ orderId }: { orderId: string }) {
                 />
                 <span
                   aria-hidden="true"
-                  className={`grid size-11 place-items-center border-2 border-[#241917] text-xl transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 ${
+                  className={`grid size-11 place-items-center border-2 border-[#291B16] text-xl transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 ${
                     active
-                      ? "bg-[#E8C252] text-[#241917] shadow-[2px_2px_0px_#241917]"
-                      : "bg-[#FFFDF8] text-[#63534B] hover:bg-[#F6EFE2]"
+                      ? "bg-[#FFC83D] text-[#291B16] shadow-[2px_2px_0px_#291B16]"
+                      : "bg-[#FFFCF2] text-[#685046] hover:bg-[#FFF3D9]"
                   }`}
                 >
                   {active ? "★" : "☆"}
@@ -89,10 +89,10 @@ export function OrderFeedback({ orderId }: { orderId: string }) {
             );
           })}
         </div>
-        <label className="block text-xs font-semibold text-[#57534E]">
+        <label className="block text-xs font-semibold text-[#685046]">
           Góp ý riêng cho chủ quán (không bắt buộc)
           <textarea
-            className="mt-1.5 block w-full border-2 border-[#241917] bg-[#FFFDF8] p-2.5 text-sm text-[#241917] focus:outline-none"
+            className="pixel-inset mt-1.5 block w-full p-2.5 text-sm text-[#291B16] focus:outline-none"
             name="comment"
             maxLength={500}
             rows={3}
@@ -102,14 +102,14 @@ export function OrderFeedback({ orderId }: { orderId: string }) {
       </fieldset>
       <div className="flex items-center gap-3">
         <button
-          className="pixel-btn-sm select-none bg-[#2B5B84] px-4 py-2 text-xs font-bold text-white hover:bg-[#1E4363] disabled:opacity-50"
+          className="pixel-btn-sm select-none bg-[#B9231B] px-4 py-2 text-xs font-bold text-[#FFFCF2] hover:bg-[#861B16] disabled:opacity-50"
           type="submit"
           disabled={!stars || state === "saving"}
         >
           {state === "saving" ? "Đang gửi…" : "Gửi đánh giá"}
         </button>
         {state === "error" ? (
-          <p role="alert" className="text-xs font-semibold text-[#C82829]">
+          <p role="alert" className="text-xs font-semibold text-[#AE1423]">
             Chưa gửi được. Vui lòng thử lại.
           </p>
         ) : null}

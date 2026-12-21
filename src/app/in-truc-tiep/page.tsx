@@ -59,10 +59,10 @@ export default async function DirectPrintPage() {
         rightLink={{ href: "/", label: "← Chọn chế độ" }}
       />
 
-      <main className="mx-auto max-w-6xl space-y-5 px-4 py-5 sm:px-6 sm:py-6">
+      <main className="mx-auto max-w-6xl space-y-5 px-4 py-6 sm:px-6 sm:py-7">
         <div className="pixel-panel flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-xs">
-          <div className="flex items-center gap-2 font-semibold text-[#241917]">
-            <span className="flex h-6 w-6 items-center justify-center border-2 border-[#241917] bg-[#E89B81] text-[#241917]">
+          <div className="flex items-center gap-2 font-semibold text-[#291B16]">
+            <span className="flex h-6 w-6 items-center justify-center border-2 border-[#291B16] bg-[#B9231B] text-[#FFC83D]">
               <Store className="h-3.5 w-3.5" />
             </span>
             <span>
@@ -72,7 +72,7 @@ export default async function DirectPrintPage() {
           </div>
           <Link
             href="/tai-nha"
-            className="font-semibold text-[#2B5B84] underline-offset-2 hover:underline"
+            className="font-semibold text-[#176347] underline-offset-2 hover:underline"
           >
             Đặt từ xa tại nhà? →
           </Link>
@@ -94,36 +94,36 @@ export default async function DirectPrintPage() {
               />
 
               <div className="pixel-card p-5">
-                <div className="flex items-center justify-between border-b-2 border-[#241917] pb-2.5">
-                  <h2 className="text-sm font-bold text-[#241917]">
+                <div className="flex items-center justify-between border-b-2 border-[#291B16] pb-2.5">
+                  <h2 className="text-sm font-bold text-[#291B16]">
                     Giá tham khảo nhanh (A4)
                   </h2>
-                  <span className="font-pixel border-2 border-[#241917] bg-[#E89B81] px-1.5 py-0.5 text-[10px] font-bold text-[#241917]">
+                  <span className="font-pixel border-2 border-[#291B16] bg-[#FFC83D] px-1.5 py-0.5 text-[10px] font-bold text-[#291B16]">
                     VND
                   </span>
                 </div>
                 <dl className="mt-3 space-y-2 text-xs">
                   <div className="flex justify-between">
-                    <dt className="text-[#63534B]">Đen trắng 1 mặt</dt>
-                    <dd className="font-mono font-bold text-[#241917] tabular-nums">
+                    <dt className="text-[#685046]">Đen trắng 1 mặt</dt>
+                    <dd className="font-mono font-bold text-[#291B16] tabular-nums">
                       {formatVnd(rules.paperRates.A4.bw[0].simplexRateVnd)}/tờ
                     </dd>
                   </div>
                   <div className="flex justify-between">
-                    <dt className="text-[#63534B]">Đen trắng 2 mặt</dt>
-                    <dd className="font-mono font-bold text-[#241917] tabular-nums">
+                    <dt className="text-[#685046]">Đen trắng 2 mặt</dt>
+                    <dd className="font-mono font-bold text-[#291B16] tabular-nums">
                       {formatVnd(rules.paperRates.A4.bw[0].duplexRateVnd)}/tờ
                     </dd>
                   </div>
                   <div className="flex justify-between">
-                    <dt className="text-[#63534B]">Đóng lò xo</dt>
-                    <dd className="font-mono font-bold text-[#241917] tabular-nums">
+                    <dt className="text-[#685046]">Đóng lò xo</dt>
+                    <dd className="font-mono font-bold text-[#291B16] tabular-nums">
                       +{formatVnd(rules.finishingFeesVnd.spiral_bind)}/cuốn
                     </dd>
                   </div>
-                  <div className="flex justify-between border-t-2 border-dashed border-[#241917]/30 pt-2">
-                    <dt className="text-[#63534B]">Thanh toán</dt>
-                    <dd className="font-mono font-bold text-[#15803D]">
+                  <div className="flex justify-between border-t-2 border-dashed border-[#291B16]/30 pt-2">
+                    <dt className="text-[#685046]">Thanh toán</dt>
+                    <dd className="font-mono font-bold text-[#176347]">
                       Tại quầy khi lấy đơn
                     </dd>
                   </div>

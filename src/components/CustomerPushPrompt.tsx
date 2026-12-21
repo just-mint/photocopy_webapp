@@ -110,20 +110,20 @@ export function CustomerPushPrompt({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[#241917] bg-[#E89B81] text-[#241917]">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[#291B16] bg-[#B9231B] text-[#FFC83D]">
               {enabled ? (
                 <Bell className="h-3.5 w-3.5" />
               ) : (
                 <Smartphone className="h-3.5 w-3.5" />
               )}
             </span>
-            <h2 className="text-sm font-bold text-[#241917]">
+            <h2 className="text-sm font-bold text-[#291B16]">
               {scope === "order"
                 ? `Nhận báo về máy khi đơn ${pickupCode ?? ""} in xong`
                 : "Thông báo đẩy & Cài App Photocopy 115"}
             </h2>
           </div>
-          <p className="mt-1 text-xs text-[#63534B]">
+          <p className="mt-1 text-xs text-[#685046]">
             {enabled
               ? "Đã bật thông báo đẩy · Điện thoại sẽ rung/báo ngay kể cả khi khóa màn hình lúc quầy báo in xong hoặc cập nhật đơn."
               : "Không cần mở giữ trình duyệt — nhận thông báo ngay khi quầy in xong, yêu cầu đặt cọc hoặc gửi ghi chú mới."}
@@ -135,9 +135,9 @@ export function CustomerPushPrompt({
             <button
               type="button"
               onClick={handleInstallPwa}
-              className="pixel-btn inline-flex select-none items-center gap-1.5 bg-[#FFFDF8] px-3 py-1.5 text-xs font-bold text-[#241917] hover:bg-[#EBE1CF]"
+              className="pixel-btn inline-flex select-none items-center gap-1.5 bg-[#FFFCF2] px-3 py-1.5 text-xs font-bold text-[#291B16] hover:bg-[#FFEDAB]"
             >
-              <Download className="h-3.5 w-3.5 text-[#C82829]" />
+              <Download className="h-3.5 w-3.5 text-[#B9231B]" />
               <span>Cài App</span>
             </button>
           ) : null}
@@ -149,8 +149,8 @@ export function CustomerPushPrompt({
               onClick={handleTogglePush}
               className={`pixel-btn inline-flex select-none items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold transition-colors disabled:opacity-50 ${
                 enabled
-                  ? "bg-[#DCFCE7] text-[#14532D] hover:bg-[#BBF7D0]"
-                  : "bg-[#2B5B84] text-white hover:bg-[#1E4363]"
+                  ? "bg-[#D6EED9] text-[#104632] hover:bg-[#BFE6C5]"
+                  : "bg-[#176347] text-[#FFFCF2] hover:bg-[#104632]"
               }`}
             >
               {enabled ? (
@@ -170,7 +170,7 @@ export function CustomerPushPrompt({
       </div>
 
       {iosTip ? (
-        <p className="mt-2.5 border-2 border-dashed border-[#241917]/30 bg-[#F6EFE2] px-3 py-2 text-[11px] text-[#63534B]">
+        <p className="mt-2.5 border-2 border-dashed border-[#291B16]/30 bg-[#FFF3D9] px-3 py-2 text-[11px] text-[#685046]">
           <strong>Trên iPhone/iPad (Safari):</strong> bấm nút{" "}
           <strong>Chia sẻ (Share)</strong> rồi chọn{" "}
           <strong>Thêm vào MH chính (Add to Home Screen)</strong>, sau đó mở app
@@ -181,7 +181,7 @@ export function CustomerPushPrompt({
       {error ? (
         <p
           role="alert"
-          className="mt-2.5 border-2 border-[#C82829] bg-[#FEE2E2] px-3 py-1.5 text-xs text-[#991B1B]"
+          className="mt-2.5 border-2 border-[#AE1423] bg-[#FFD9CB] px-3 py-1.5 text-xs text-[#861B16]"
         >
           {error}
         </p>

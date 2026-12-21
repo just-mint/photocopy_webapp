@@ -62,15 +62,15 @@ export function PinLoginForm({
   return (
     <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center px-4 py-12">
       <div className="pixel-card p-6">
-        <div className="mb-5 flex items-start gap-3 border-b-2 border-[#241917] pb-4">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[#241917] bg-[#E89B81] text-[#241917] shadow-[2px_2px_0px_#241917]">
+        <div className="mb-5 flex items-start gap-3 border-b-2 border-[#291B16] pb-4">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[#291B16] bg-[#B9231B] text-[#FFC83D] shadow-[2px_2px_0px_#291B16]">
             <Lock className="h-4.5 w-4.5" />
           </span>
           <div>
-            <h1 className="text-lg font-bold tracking-tight text-[#241917]">
+            <h1 className="text-lg font-bold tracking-tight text-[#291B16]">
               {title}
             </h1>
-            <p className="mt-0.5 text-xs leading-relaxed text-[#63534B]">
+            <p className="mt-0.5 text-xs leading-relaxed text-[#685046]">
               {subtitle}
             </p>
           </div>
@@ -80,7 +80,7 @@ export function PinLoginForm({
           <div>
             <label
               htmlFor="pin-input"
-              className="block text-sm font-medium text-[#18181B]"
+              className="block text-sm font-semibold text-[#291B16]"
             >
               {inputLabel}
             </label>
@@ -95,14 +95,14 @@ export function PinLoginForm({
               value={pin}
               onChange={(e) => setPin(e.target.value)}
               placeholder="••••"
-              className="pixel-inset mt-1.5 w-full px-3 py-2.5 font-mono text-lg tracking-widest text-[#241917] tabular-nums outline-none"
+              className="pixel-inset mt-1.5 w-full px-3 py-2.5 font-mono text-lg tracking-widest text-[#291B16] tabular-nums outline-none"
             />
           </div>
 
           {error ? (
             <div
               role="alert"
-              className="border-2 border-[#C82829] bg-[#FEE2E2] px-3 py-2 text-sm font-medium text-[#991B1B]"
+              className="border-2 border-[#AE1423] bg-[#FFD9CB] px-3 py-2 text-sm font-medium text-[#861B16]"
             >
               {error}
             </div>
@@ -111,16 +111,16 @@ export function PinLoginForm({
           <button
             type="submit"
             disabled={submitting || !pin.trim()}
-            className="pixel-btn w-full select-none bg-[#2B5B84] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#1E4363] disabled:cursor-not-allowed disabled:opacity-50"
+            className="pixel-btn w-full select-none bg-[#B9231B] px-4 py-2.5 text-sm font-bold text-[#FFFCF2] hover:bg-[#861B16] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {submitting ? "Đang kiểm tra..." : submitLabel}
           </button>
         </form>
 
-        <div className="mt-5 border-t border-[#E6E2DA] pt-4 text-sm">
+        <div className="mt-5 border-t-2 border-dashed border-[#291B16]/25 pt-4 text-sm">
           <Link
             href={backHref}
-            className="text-[#57534E] underline-offset-4 hover:text-[#18181B] hover:underline"
+            className="font-semibold text-[#176347] underline-offset-4 hover:text-[#104632] hover:underline"
           >
             ← {backLabel}
           </Link>
