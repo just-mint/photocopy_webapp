@@ -381,17 +381,10 @@ textarea:focus-visible {
   .pixel-btn-sm:active:not(:disabled) {
     transform: none;
   }
-  .tet-ambient-layer {
-    display: none;
-  }
-  .pixel-signboard::after,
-  .tet-lantern-sway,
-  .tet-mai-twinkle,
   .tet-step-in,
   .tet-step-in-delay-1,
-  .tet-step-in-delay-2,
-  .group:hover .tet-hover-hop {
-    animation: none !important;
+  .tet-step-in-delay-2 {
+    animation: none;
   }
 }
 

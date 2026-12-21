@@ -156,10 +156,6 @@ export function PixelShopBanner({ isOpen, shopName }: PixelShopBannerProps) {
     const ctx = rawCtx;
     ctx.imageSmoothingEnabled = false;
 
-    const prefersReducedMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-
     function rect(x: number, y: number, w: number, h: number, color: string) {
       ctx.fillStyle = color;
       ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
@@ -408,13 +404,13 @@ export function PixelShopBanner({ isOpen, shopName }: PixelShopBannerProps) {
         [51, 125],
         [69, 125],
       ];
-      const shimmerIdx = prefersReducedMotion ? -1 : Math.floor(tick / 4) % blooms.length;
+      const shimmerIdx = Math.floor(tick / 4) % blooms.length;
       blooms.forEach(([bx, by], idx) => {
         drawMaiBlossom(bx, by, idx === shimmerIdx || idx === (shimmerIdx + 5) % blooms.length);
       });
 
       // Gently swaying red lì xì lucky envelopes
-      const lixiSway = prefersReducedMotion ? 0 : (Math.floor(tick / 6) % 2 === 0 ? 0 : 1);
+      const lixiSway = Math.floor(tick / 6) % 2 === 0 ? 0 : 1;
       drawLixi(54, 123, lixiSway);
       drawLixi(68, 119, 1 - lixiSway);
     }
@@ -440,11 +436,11 @@ export function PixelShopBanner({ isOpen, shopName }: PixelShopBannerProps) {
         [175, 124],
         [179, 126],
       ];
-      const shimmerIdx = prefersReducedMotion ? -1 : Math.floor(tick / 5) % blooms.length;
+      const shimmerIdx = Math.floor(tick / 5) % blooms.length;
       blooms.forEach(([bx, by], idx) => {
         drawMaiBlossom(bx, by, idx === shimmerIdx);
       });
-      const lixiSway = prefersReducedMotion ? 0 : (Math.floor(tick / 7) % 2 === 0 ? 0 : -1);
+      const lixiSway = Math.floor(tick / 7) % 2 === 0 ? 0 : -1;
       drawLixi(177, 125, lixiSway);
     }
 
@@ -463,18 +459,14 @@ export function PixelShopBanner({ isOpen, shopName }: PixelShopBannerProps) {
       rect(0, 60, W, 84, SKY_LOW);
 
       // Subtle festive gold sky sparkles + periodic pixel fireworks (behind architecture)
-      const sparkleStep = prefersReducedMotion ? 2 : Math.floor(tick / 3);
+      const sparkleStep = Math.floor(tick / 3);
       for (const sp of SKY_SPARKLES) {
         const size = SPARKLE_SIZES[(sparkleStep + sp.phase) % SPARKLE_SIZES.length];
         drawSkySparkle(sp.x, sp.y, size);
       }
-      if (!prefersReducedMotion) {
-        for (const fw of FIREWORK_BURSTS) {
-          const fwPhase = (tick + fw.offset) % 66;
-          drawFireworkBurst(fw.cx, fw.cy, fwPhase, fw.primary, fw.accent);
-        }
-      } else {
-        drawFireworkBurst(344, 14, 9, "#FFC83D", "#FFFCF2");
+      for (const fw of FIREWORK_BURSTS) {
+        const fwPhase = (tick + fw.offset) % 66;
+        drawFireworkBurst(fw.cx, fw.cy, fwPhase, fw.primary, fw.accent);
       }
 
       // Left neighboring building shadow edge & spring green tree canopy with mai buds
@@ -582,12 +574,10 @@ export function PixelShopBanner({ isOpen, shopName }: PixelShopBannerProps) {
       rect(70, 76, 2, 26, SALMON_DEEP);
 
       // Swaying red lanterns strung across upper balconies
-      const swayTick = prefersReducedMotion ? 0 : Math.floor(tick / 3);
-      const pulseTick = prefersReducedMotion ? 0 : Math.floor(tick / 5);
+      const swayTick = Math.floor(tick / 3);
+      const pulseTick = Math.floor(tick / 5);
       BALCONY_LANTERN_XS.forEach((lx, idx) => {
-        const sway = prefersReducedMotion
-          ? 0
-          : SWAY_STEPS[(swayTick + idx) % SWAY_STEPS.length];
+        const sway = SWAY_STEPS[(swayTick + idx) % SWAY_STEPS.length];
         const pulse = (pulseTick + idx) % 3 === 0;
         drawLantern(lx, 54, true, sway, pulse);
       });
@@ -651,7 +641,7 @@ export function PixelShopBanner({ isOpen, shopName }: PixelShopBannerProps) {
       rect(180, 114, 132, 3, AWNING_RED);
 
       // Gold valance trim (y=117..118) + scalloped fringe (y=119..120)
-      const breezeShift = prefersReducedMotion ? 0 : Math.floor((tick % 24) / 12);
+      const breezeShift = Math.floor((tick % 24) / 12);
       rect(20, 117, 292, 2, YELLOW_MID);
       for (let vx = 20; vx < 312; vx += 4) {
         const drop = (vx + breezeShift * 2) % 8 === 0 ? 2 : 1;
@@ -660,9 +650,7 @@ export function PixelShopBanner({ isOpen, shopName }: PixelShopBannerProps) {
 
       // Swaying red lanterns hanging under the awning
       AWNING_LANTERN_XS.forEach((lx, idx) => {
-        const sway = prefersReducedMotion
-          ? 0
-          : SWAY_STEPS[(swayTick + idx * 2) % SWAY_STEPS.length];
+        const sway = SWAY_STEPS[(swayTick + idx * 2) % SWAY_STEPS.length];
         const pulse = (pulseTick + idx) % 2 === 0;
         drawLantern(lx, 118, false, sway, pulse);
       });
@@ -710,39 +698,37 @@ export function PixelShopBanner({ isOpen, shopName }: PixelShopBannerProps) {
       line(148, 68, 384, 96, INK);
       line(148, 73, 384, 102, INK);
 
-      // Animated Passing Scooter Rider in festive red jacket carrying a Hoa Mai branch
-      const rx = prefersReducedMotion
-        ? 312
-        : Math.round(W + 24 - ((tick * 2) % (W + 64)));
-      const bob = prefersReducedMotion ? 0 : Math.floor(tick / 4) % 2;
+      // Animated Passing Scooter Rider cruising left -> right in festive red jacket carrying a Hoa Mai branch
+      const rx = Math.round(-36 + ((tick * 2) % (W + 72)));
+      const bob = Math.floor(tick / 4) % 2;
       if (rx > -36 && rx < W + 24) {
-        rect(rx - 2, 161, 28, 3, ROAD_SHADE);
-        // Wheels
+        rect(rx - 4, 161, 28, 3, ROAD_SHADE);
+        // Rear & front wheels
         rect(rx, 155, 7, 7, TIRE_INK);
         rect(rx + 2, 157, 3, 3, SUV_LIT);
         rect(rx + 15, 155, 7, 7, TIRE_INK);
         rect(rx + 17, 157, 3, 3, SUV_LIT);
-        // Scooter chassis
-        rect(rx + 3, 151 + bob, 16, 5, "#4E433B");
-        rect(rx + 16, 143 + bob, 3, 12, "#786C65");
-        rect(rx + 15, 143 + bob, 4, 2, YELLOW_LIT);
-        // Rear Hoa Mai branch strapped behind rider (riding left -> branch trails on right side!)
-        line(rx + 20, 151 + bob, rx + 26, 142 + bob, BARK_BROWN);
-        drawMaiBlossom(rx + 23, 141 + bob);
-        drawMaiBlossom(rx + 20, 144 + bob);
-        drawMaiBlossom(rx + 25, 145 + bob);
-        // Rider legs + festive red jacket + warm gold-accent helmet
+        // Rear Hoa Mai branch strapped behind rider (trailing on the left as scooter moves right)
+        line(rx + 2, 151 + bob, rx - 5, 141 + bob, BARK_BROWN);
+        drawMaiBlossom(rx - 6, 139 + bob);
+        drawMaiBlossom(rx - 2, 142 + bob);
+        drawMaiBlossom(rx - 7, 144 + bob);
+        // Scooter chassis + right-facing front shield & headlight
+        rect(rx + 2, 151 + bob, 16, 5, "#4E433B");
+        rect(rx + 15, 143 + bob, 3, 12, "#786C65");
+        rect(rx + 17, 144 + bob, 3, 2, YELLOW_LIT); // front headlight facing right
+        // Rider legs + festive red jacket + lucky gold helmet facing right
         rect(rx + 9, 150 + bob, 5, 6, INK);
         rect(rx + 7, 142 + bob, 8, 9, RIDER_JACKET);
         rect(rx + 7, 142 + bob, 2, 9, RIDER_JACKET_DK);
-        rect(rx + 10, 144 + bob, 1, 5, YELLOW_MID); // festive gold button placket
-        rect(rx + 12, 144 + bob, 4, 3, RIDER_JACKET);
-        rect(rx + 7, 136 + bob, 6, 5, YELLOW_MID); // lucky gold helmet
-        rect(rx + 8, 137 + bob, 3, 2, YELLOW_LIT);
+        rect(rx + 11, 144 + bob, 1, 5, YELLOW_MID); // festive gold button placket
+        rect(rx + 13, 144 + bob, 4, 3, RIDER_JACKET); // arm reaching forward to handlebar
+        rect(rx + 8, 136 + bob, 6, 5, YELLOW_MID); // lucky gold helmet
+        rect(rx + 11, 137 + bob, 3, 2, YELLOW_LIT); // visor highlight on right
       }
 
       // Deterministic drifting 2x2 golden Hoa Mai petals in the spring breeze
-      const petalTick = prefersReducedMotion ? 0 : Math.floor(tick / 2);
+      const petalTick = Math.floor(tick / 2);
       for (const p of PETAL_SEEDS) {
         const py = (p.y + petalTick + p.phase) % 154;
         const px =
@@ -756,9 +742,6 @@ export function PixelShopBanner({ isOpen, shopName }: PixelShopBannerProps) {
     }
 
     renderScene(42);
-    if (prefersReducedMotion) {
-      return;
-    }
 
     let rafId = 0;
     let tick = 42;
