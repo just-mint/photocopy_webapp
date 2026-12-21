@@ -7,22 +7,44 @@
 }
 
 :root {
-  --px-ink: #241917;
-  --px-ink-muted: #63534b;
-  --px-paper: #f6efe2;
-  --px-sheet: #fffdf8;
-  --px-well: #ebe1cf;
-  --px-border: #241917;
-  --px-salmon: #e89b81;
-  --px-salmon-light: #f7c4b0;
-  --px-salmon-deep: #8f4633;
-  --px-cobalt: #2b5b84;
-  --px-cobalt-dark: #1e4363;
-  --px-sign-red: #c82829;
-  --px-valance: #e8c252;
-  --px-emerald: #15803d;
-  --px-amber: #b45309;
-  --px-crimson: #c82829;
+  /* Mực tàu (Deep lacquer ink) */
+  --px-ink: #291B16;
+  --px-ink-muted: #685046;
+
+  /* Giấy dó (Traditional warm rice paper) */
+  --px-paper: #FFF3D9;
+  --px-sheet: #FFFCF2;
+  --px-well: #F2E3C5;
+  --px-border: #291B16;
+
+  /* Đỏ son (Lacquer vermilion) */
+  --px-vermilion: #B9231B;
+  --px-vermilion-dark: #861B16;
+  --px-vermilion-soft: #FFD9CB;
+
+  /* Vàng hoa mai (Apricot blossom gold) */
+  --px-mai: #FFC83D;
+  --px-mai-light: #FFEDAB;
+  --px-mai-deep: #875500;
+
+  /* Xanh lá dong (Bánh chưng jade green) */
+  --px-jade: #176347;
+  --px-jade-light: #D6EED9;
+  --px-jade-dark: #104632;
+
+  /* Trạng thái */
+  --px-amber: #984500;
+  --px-crimson: #AE1423;
+
+  /* Legacy aliases mapped to Tết 2027 palette */
+  --px-salmon: var(--px-vermilion);
+  --px-salmon-light: var(--px-vermilion-soft);
+  --px-salmon-deep: var(--px-vermilion-dark);
+  --px-cobalt: var(--px-jade);
+  --px-cobalt-dark: var(--px-jade-dark);
+  --px-sign-red: var(--px-vermilion);
+  --px-valance: var(--px-mai);
+  --px-emerald: var(--px-jade);
 }
 
 html {
@@ -34,8 +56,10 @@ html {
 body {
   font-family: var(--font-sans);
   background-color: var(--px-paper);
-  background-image: radial-gradient(rgba(36, 25, 23, 0.1) 1px, transparent 0);
-  background-size: 16px 16px;
+  background-image:
+    linear-gradient(rgba(135, 85, 0, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(135, 85, 0, 0.055) 1px, transparent 1px);
+  background-size: 8px 8px;
   color: var(--px-ink);
   -webkit-font-smoothing: antialiased;
 }
@@ -54,24 +78,64 @@ body {
   image-rendering: crisp-edges;
 }
 
-/* Signature striped corner awning + butter-yellow valance from Photocopy 115 building */
+/* Festive Tết 2027 striped vermilion-gold-ivory awning + pixel scalloped gold valance */
 .pixel-awning-strip {
-  height: 11px;
+  position: relative;
+  height: 14px;
   background-image: repeating-linear-gradient(
     90deg,
-    #4e7fa6 0px,
-    #4e7fa6 8px,
-    #e6f0f5 8px,
-    #e6f0f5 16px
+    #B9231B 0px,
+    #B9231B 16px,
+    #FFC83D 16px,
+    #FFC83D 20px,
+    #FFFCF2 20px,
+    #FFFCF2 30px,
+    #FFC83D 30px,
+    #FFC83D 34px
   );
-  border-bottom: 4px solid #e8c252;
-  box-shadow: 0 2px 0 #241917;
+  border-top: 2px solid var(--px-ink);
+  border-bottom: 2px solid var(--px-ink);
 }
 
+.pixel-awning-strip::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 6px;
+  pointer-events: none;
+  background-image:
+    linear-gradient(#FFC83D, #FFC83D),
+    repeating-linear-gradient(
+      90deg,
+      transparent 0px,
+      transparent 3px,
+      #FFC83D 3px,
+      #FFC83D 13px,
+      transparent 13px,
+      transparent 16px
+    );
+  background-size: 100% 3px, 100% 3px;
+  background-position: top, bottom;
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 2px 0 #291B16);
+}
+
+/* Lacquered red & mai-gold signboard */
 .pixel-signboard {
-  background-color: #fffdf8;
-  border: 2px solid #241917;
-  box-shadow: 2px 2px 0px #241917;
+  background-color: var(--px-vermilion-dark);
+  color: var(--px-mai);
+  border: 2px solid var(--px-ink);
+  box-shadow:
+    inset 0 0 0 2px var(--px-mai),
+    2px 2px 0px var(--px-ink);
+}
+
+.tet-banner-bar {
+  background-color: var(--px-mai);
+  color: var(--px-ink);
+  border-bottom: 2px solid var(--px-ink);
 }
 
 /* Primary Pixel Surface */
@@ -84,7 +148,7 @@ body {
 }
 
 .pixel-panel {
-  background-color: #f9f2e4;
+  background-color: var(--px-well);
   border: 2px solid var(--px-ink);
   border-radius: 0px;
   box-shadow: 2px 2px 0px var(--px-ink);
@@ -94,7 +158,7 @@ body {
   background-color: var(--px-sheet);
   border: 2px solid var(--px-ink);
   border-radius: 0px;
-  box-shadow: inset 2px 2px 0px rgba(36, 25, 23, 0.08);
+  box-shadow: inset 2px 2px 0px rgba(41, 27, 22, 0.08);
 }
 
 .pixel-btn {
@@ -142,7 +206,7 @@ a:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 2px solid var(--px-cobalt);
+  outline: 2px solid var(--px-jade);
   outline-offset: 2px;
 }
 
@@ -173,7 +237,7 @@ textarea:focus-visible {
     transform: translate(-50%, -50%);
     width: 100%;
     max-width: 420px;
-    border: 3px solid #241917 !important;
+    border: 3px solid #291B16 !important;
     border-radius: 0px !important;
     box-shadow: none !important;
   }

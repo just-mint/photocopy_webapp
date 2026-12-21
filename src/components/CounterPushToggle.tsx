@@ -63,10 +63,10 @@ export function CounterPushToggle() {
           error ??
           "Nhận thông báo đẩy kể cả khi thu nhỏ cửa sổ trình duyệt lúc có đơn mới"
         }
-        className={`inline-flex select-none items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 ${
+        className={`pixel-btn-sm inline-flex select-none items-center gap-1.5 px-3 py-1.5 text-xs font-bold transition-colors disabled:opacity-50 ${
           enabled
-            ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D] hover:bg-[#DCFCE7]"
-            : "border-[#E6E2DA] bg-[#FAF8F4] text-[#57534E] hover:text-[#18181B]"
+            ? "bg-[#D6EED9] text-[#104632] hover:bg-[#BFE6C5]"
+            : "bg-[#FFFCF2] text-[#685046] hover:bg-[#FFF3D9] hover:text-[#291B16]"
         }`}
       >
         {enabled ? (
@@ -77,7 +77,7 @@ export function CounterPushToggle() {
         <span>{enabled ? "Báo đẩy: Bật" : "Báo đẩy: Tắt"}</span>
       </button>
       {error ? (
-        <span className="text-[11px] font-medium text-[#B91C1C]">{error}</span>
+        <span className="text-[11px] font-medium text-[#AE1423]">{error}</span>
       ) : null}
     </div>
   );

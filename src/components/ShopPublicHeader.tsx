@@ -6,46 +6,13 @@ import {
   getSessionSecret,
   verifySessionToken,
 } from "@/auth/token-edge";
+import { PixelBuildingIcon, PixelMaiIcon } from "./TetPixelIcons";
 
 interface ShopPublicHeaderProps {
   shopName: string;
   isOpen: boolean;
   openingHoursText: string;
   rightLink?: { href: string; label: string };
-}
-
-function PixelBuildingIcon() {
-  return (
-    <svg
-      width="22"
-      height="22"
-      viewBox="0 0 16 16"
-      fill="none"
-      aria-hidden="true"
-      className="pixelated"
-    >
-      {/* 4-story Photocopy 115 corner building mini-glyph */}
-      <rect x="2" y="1" width="12" height="2" fill="#FFFDF8" />
-      <rect x="2" y="3" width="12" height="8" fill="#E2957B" />
-      <rect x="4" y="4" width="3" height="2" fill="#FFFDF8" />
-      <rect x="9" y="4" width="3" height="2" fill="#FFFDF8" />
-      <rect x="4" y="7" width="8" height="2" fill="#FFFDF8" />
-      <rect x="5" y="7.5" width="6" height="1" fill="#C82829" />
-      {/* Blue-white striped awning + yellow valance */}
-      <rect x="1" y="10" width="2" height="2" fill="#4E7FA6" />
-      <rect x="3" y="10" width="2" height="2" fill="#E6F0F5" />
-      <rect x="5" y="10" width="2" height="2" fill="#4E7FA6" />
-      <rect x="7" y="10" width="2" height="2" fill="#E6F0F5" />
-      <rect x="9" y="10" width="2" height="2" fill="#4E7FA6" />
-      <rect x="11" y="10" width="2" height="2" fill="#E6F0F5" />
-      <rect x="13" y="10" width="2" height="2" fill="#4E7FA6" />
-      <rect x="1" y="12" width="14" height="1" fill="#E8C252" />
-      {/* Entrance & granite pillars */}
-      <rect x="2" y="13" width="3" height="3" fill="#8D8779" />
-      <rect x="5" y="13" width="6" height="3" fill="#241917" />
-      <rect x="11" y="13" width="3" height="3" fill="#8D8779" />
-    </svg>
-  );
 }
 
 export async function ShopPublicHeader({
@@ -63,12 +30,12 @@ export async function ShopPublicHeader({
 
   return (
     <>
-      <header className="bg-[#FFFDF8]">
+      <header className="bg-[#FFFCF2]">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
             <Link
               href="/"
-              className="pixel-btn-sm flex h-10 w-10 shrink-0 items-center justify-center bg-[#E89B81]"
+              className="pixel-btn-sm flex h-10 w-10 shrink-0 items-center justify-center bg-[#B9231B]"
               aria-label={shopName}
             >
               <PixelBuildingIcon />
@@ -77,26 +44,30 @@ export async function ShopPublicHeader({
               <div className="flex flex-wrap items-center gap-2">
                 <Link
                   href="/"
-                  className="pixel-signboard px-2.5 py-0.5 font-pixel text-sm font-bold tracking-tight text-[#C82829] sm:text-base"
+                  className="pixel-signboard px-2.5 py-0.5 font-pixel text-sm font-bold tracking-tight sm:text-base"
                 >
                   {shopName}
                 </Link>
                 <span
                   className={`inline-flex items-center gap-1.5 border-2 px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${
                     isOpen
-                      ? "border-[#15803D] bg-[#DCFCE7] text-[#14532D]"
-                      : "border-[#B45309] bg-[#FEF3C7] text-[#92400E]"
+                      ? "border-[#176347] bg-[#D6EED9] text-[#104632]"
+                      : "border-[#984500] bg-[#FFEDAB] text-[#875500]"
                   }`}
                 >
                   <span
                     className={`h-2 w-2 ${
-                      isOpen ? "bg-[#15803D]" : "bg-[#D97706]"
+                      isOpen ? "bg-[#176347]" : "bg-[#984500]"
                     }`}
                   />
                   <span>{isOpen ? "Đang mở" : "Tạm nghỉ"}</span>
                 </span>
+                <span className="hidden items-center gap-1 border-2 border-[#291B16] bg-[#FFC83D] px-2 py-0.5 font-mono text-[10px] font-bold tracking-wider text-[#291B16] md:inline-flex">
+                  <PixelMaiIcon size={10} />
+                  <span>TẾT 2027</span>
+                </span>
               </div>
-              <p className="mt-1 hidden items-center gap-1 font-mono text-[11px] text-[#63534B] sm:flex">
+              <p className="mt-1 hidden items-center gap-1 font-mono text-[11px] text-[#685046] sm:flex">
                 <Clock className="h-3 w-3" />
                 <span>Giờ mở cửa: {openingHoursText}</span>
               </p>
@@ -107,14 +78,14 @@ export async function ShopPublicHeader({
             {rightLink ? (
               <Link
                 href={rightLink.href}
-                className="pixel-btn-sm bg-[#F6EFE2] px-3 py-1.5 text-xs font-semibold text-[#1E4363] hover:bg-[#DBEAFE]"
+                className="pixel-btn-sm bg-[#FFF3D9] px-3 py-1.5 text-xs font-semibold text-[#104632] hover:bg-[#D6EED9]"
               >
                 {rightLink.label}
               </Link>
             ) : (
               <Link
                 href="/board"
-                className="pixel-btn-sm bg-[#F6EFE2] px-3 py-1.5 text-xs font-semibold text-[#241917] hover:bg-[#EBE1CF]"
+                className="pixel-btn-sm bg-[#FFF3D9] px-3 py-1.5 text-xs font-semibold text-[#291B16] hover:bg-[#FFEDAB]"
               >
                 Bảng nhận
               </Link>
@@ -122,7 +93,7 @@ export async function ShopPublicHeader({
             {counterAuth.valid ? (
               <Link
                 href="/counter"
-                className="pixel-btn-sm bg-[#FFFDF8] px-3 py-1.5 text-xs font-semibold text-[#241917] hover:bg-[#F6EFE2]"
+                className="pixel-btn-sm bg-[#FFFCF2] px-3 py-1.5 text-xs font-semibold text-[#291B16] hover:bg-[#F2E3C5]"
               >
                 Về Quầy in
               </Link>
@@ -133,8 +104,8 @@ export async function ShopPublicHeader({
       </header>
 
       {!isOpen ? (
-        <div className="mx-auto max-w-6xl px-4 pt-4 sm:px-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-2 border-[#B45309] bg-[#FEF3C7] px-4 py-2 text-xs font-medium text-[#92400E] shadow-[3px_3px_0px_#241917]">
+        <div className="mx-auto max-w-6xl px-4 pt-5 sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-2 border-[#984500] bg-[#FFEDAB] px-4 py-2 text-xs font-medium text-[#875500] shadow-[3px_3px_0px_#291B16]">
             <span>
               Quán đang tạm nghỉ — Bạn vẫn có thể gửi file trước cho ca mở cửa
               tiếp theo.

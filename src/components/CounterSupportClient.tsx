@@ -38,15 +38,15 @@ const BUG_STATUS_META: Record<
 > = {
   open: {
     label: "Mới",
-    badgeClass: "border-[#B45309] bg-[#FEF3C7] text-[#92400E]",
+    badgeClass: "border-[#984500] bg-[#FFEDAB] text-[#875500]",
   },
   in_progress: {
     label: "Đang xử lý",
-    badgeClass: "border-[#1E40AF] bg-[#DBEAFE] text-[#1E3A8A]",
+    badgeClass: "border-[#176347] bg-[#D6EED9] text-[#104632]",
   },
   resolved: {
     label: "Đã sửa",
-    badgeClass: "border-[#15803D] bg-[#DCFCE7] text-[#14532D]",
+    badgeClass: "border-[#176347] bg-[#D6EED9] text-[#104632]",
   },
 };
 
@@ -325,30 +325,30 @@ export function CounterSupportClient({
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-pixel text-lg font-bold tracking-tight text-[#241917] sm:text-xl">
+          <h1 className="font-pixel text-lg font-bold tracking-tight text-[#291B16] sm:text-xl">
             Hỗ trợ khách hàng &amp; Báo lỗi web
           </h1>
-          <p className="mt-1 text-xs text-[#63534B] sm:text-sm">
+          <p className="mt-1 text-xs text-[#685046] sm:text-sm">
             Trả lời tin nhắn khách hàng đã đăng nhập và theo dõi các phiếu báo
             lỗi kỹ thuật. Ảnh đính kèm tự dọn sau 14 ngày.
           </p>
         </div>
 
         {/* Sub-tabs */}
-        <div className="flex items-center border-2 border-[#241917] bg-[#EBE1CF] p-0.5">
+        <div className="flex items-center border-2 border-[#291B16] bg-[#F2E3C5] p-0.5">
           <button
             type="button"
             onClick={() => setSubTab("chats")}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold transition-colors sm:text-sm ${
               subTab === "chats"
-                ? "bg-[#2B5B84] text-white"
-                : "text-[#241917] hover:bg-[#F6EFE2]"
+                ? "bg-[#176347] text-white"
+                : "text-[#291B16] hover:bg-[#FFF3D9]"
             }`}
           >
             <MessageSquare className="h-4 w-4" />
             <span>Chat khách hàng</span>
             {unread.unreadChatsCount > 0 ? (
-              <span className="border border-[#241917] bg-[#C82829] px-1.5 font-mono text-[10px] font-bold text-white">
+              <span className="border border-[#291B16] bg-[#B9231B] px-1.5 font-mono text-[10px] font-bold text-white">
                 {unread.unreadChatsCount}
               </span>
             ) : null}
@@ -358,18 +358,18 @@ export function CounterSupportClient({
             onClick={() => setSubTab("bugs")}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold transition-colors sm:text-sm ${
               subTab === "bugs"
-                ? "bg-[#2B5B84] text-white"
-                : "text-[#241917] hover:bg-[#F6EFE2]"
+                ? "bg-[#176347] text-white"
+                : "text-[#291B16] hover:bg-[#FFF3D9]"
             }`}
           >
             <Bug className="h-4 w-4" />
             <span>Báo lỗi web</span>
             {unread.unreadBugsCount > 0 ? (
-              <span className="border border-[#241917] bg-[#C82829] px-1.5 font-mono text-[10px] font-bold text-white">
+              <span className="border border-[#291B16] bg-[#B9231B] px-1.5 font-mono text-[10px] font-bold text-white">
                 {unread.unreadBugsCount}
               </span>
             ) : unread.openBugsCount > 0 ? (
-              <span className="border border-[#B45309] bg-[#FEF3C7] px-1.5 font-mono text-[10px] font-bold text-[#92400E]">
+              <span className="border border-[#984500] bg-[#FFEDAB] px-1.5 font-mono text-[10px] font-bold text-[#875500]">
                 {unread.openBugsCount}
               </span>
             ) : null}
@@ -381,14 +381,14 @@ export function CounterSupportClient({
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
           {/* Left: Conversations list */}
           <aside className="pixel-card flex max-h-[640px] flex-col overflow-hidden lg:col-span-4">
-            <div className="border-b-2 border-[#241917] bg-[#F6EFE2] px-3.5 py-2.5">
-              <p className="font-mono text-xs font-bold uppercase text-[#241917]">
+            <div className="border-b-2 border-[#291B16] bg-[#FFF3D9] px-3.5 py-2.5">
+              <p className="font-mono text-xs font-bold uppercase text-[#291B16]">
                 Khách đã nhắn ({conversations.length})
               </p>
             </div>
-            <div className="flex-1 divide-y-2 divide-[#241917]/15 overflow-y-auto bg-[#FFFDF8]">
+            <div className="flex-1 divide-y-2 divide-[#291B16]/15 overflow-y-auto bg-[#FFFCF2]">
               {conversations.length === 0 ? (
-                <p className="p-6 text-center text-xs text-[#63534B]">
+                <p className="p-6 text-center text-xs text-[#685046]">
                   Chưa có tin nhắn nào từ khách hàng.
                 </p>
               ) : (
@@ -401,28 +401,28 @@ export function CounterSupportClient({
                       onClick={() => setSelectedConvId(conv.id)}
                       className={`w-full px-3.5 py-3 text-left transition-colors ${
                         active
-                          ? "border-l-4 border-l-[#2B5B84] bg-[#EBE1CF]"
-                          : "hover:bg-[#F6EFE2]"
+                          ? "border-l-4 border-l-[#176347] bg-[#F2E3C5]"
+                          : "hover:bg-[#FFF3D9]"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-bold text-[#241917] truncate">
+                        <span className="text-sm font-bold text-[#291B16] truncate">
                           {conv.customerName}
                         </span>
                         {conv.unreadForCounter > 0 ? (
-                          <span className="shrink-0 border border-[#241917] bg-[#C82829] px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
+                          <span className="shrink-0 border border-[#291B16] bg-[#B9231B] px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
                             {conv.unreadForCounter} mới
                           </span>
                         ) : (
-                          <span className="shrink-0 font-mono text-[10px] text-[#63534B]">
+                          <span className="shrink-0 font-mono text-[10px] text-[#685046]">
                             {formatDateTimeVi(conv.lastMessageAt)}
                           </span>
                         )}
                       </div>
-                      <p className="mt-0.5 font-mono text-[11px] text-[#2B5B84]">
+                      <p className="mt-0.5 font-mono text-[11px] text-[#176347]">
                         {conv.customerPhone}
                       </p>
-                      <p className="mt-1 truncate text-xs text-[#63534B]">
+                      <p className="mt-1 truncate text-xs text-[#685046]">
                         {conv.lastMessagePreview}
                       </p>
                     </button>
@@ -435,24 +435,24 @@ export function CounterSupportClient({
           {/* Right: Conversation Thread */}
           <section className="pixel-card flex h-[640px] flex-col overflow-hidden lg:col-span-8">
             {!selectedConvId ? (
-              <div className="flex flex-1 items-center justify-center p-6 text-sm text-[#63534B]">
+              <div className="flex flex-1 items-center justify-center p-6 text-sm text-[#685046]">
                 Chọn một cuộc hội thoại bên trái để bắt đầu trả lời khách.
               </div>
             ) : detailLoading && !detail ? (
-              <div className="flex flex-1 items-center justify-center p-6 font-mono text-xs text-[#63534B]">
+              <div className="flex flex-1 items-center justify-center p-6 font-mono text-xs text-[#685046]">
                 Đang tải hội thoại...
               </div>
             ) : detail ? (
               <>
                 {/* Customer Info Header */}
-                <div className="border-b-2 border-[#241917] bg-[#F6EFE2] px-4 py-3">
+                <div className="border-b-2 border-[#291B16] bg-[#FFF3D9] px-4 py-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h2 className="text-sm font-bold text-[#241917]">
+                      <h2 className="text-sm font-bold text-[#291B16]">
                         {detail.customer.displayName}
                       </h2>
-                      <p className="mt-0.5 flex flex-wrap items-center gap-2 font-mono text-xs text-[#63534B]">
-                        <span className="inline-flex items-center gap-1 text-[#2B5B84]">
+                      <p className="mt-0.5 flex flex-wrap items-center gap-2 font-mono text-xs text-[#685046]">
+                        <span className="inline-flex items-center gap-1 text-[#176347]">
                           <Phone className="h-3 w-3" />
                           {detail.customer.phone}
                         </span>
@@ -463,13 +463,13 @@ export function CounterSupportClient({
                     </div>
                     {detail.recentOrders.length > 0 ? (
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-mono text-[10px] uppercase text-[#63534B]">
+                        <span className="font-mono text-[10px] uppercase text-[#685046]">
                           Đơn gần đây:
                         </span>
                         {detail.recentOrders.map((ord) => (
                           <span
                             key={ord.id}
-                            className="border border-[#241917] bg-[#FFFDF8] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#241917]"
+                            className="border border-[#291B16] bg-[#FFFCF2] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#291B16]"
                             title={ORDER_STATUS_META[ord.status]?.label ?? ord.status}
                           >
                             {ord.pickupCode}
@@ -483,7 +483,7 @@ export function CounterSupportClient({
                 {/* Messages */}
                 <div
                   ref={chatScrollRef}
-                  className="flex-1 space-y-3 overflow-y-auto bg-[#FFFDF8] p-4"
+                  className="flex-1 space-y-3 overflow-y-auto bg-[#FFFCF2] p-4"
                 >
                   {detail.messages.map((msg) => {
                     const isCounter = msg.senderRole === "counter";
@@ -495,18 +495,18 @@ export function CounterSupportClient({
                         }`}
                       >
                         <div
-                          className={`max-w-[80%] border-2 border-[#241917] px-3 py-2 text-xs shadow-[2px_2px_0px_#241917] ${
+                          className={`max-w-[80%] border-2 border-[#291B16] px-3 py-2 text-xs shadow-[2px_2px_0px_#291B16] ${
                             isCounter
-                              ? "bg-[#2B5B84] text-white"
-                              : "bg-[#F6EFE2] text-[#241917]"
+                              ? "bg-[#176347] text-white"
+                              : "bg-[#FFF3D9] text-[#291B16]"
                           }`}
                         >
                           {msg.orderPickupCode ? (
                             <span
                               className={`mb-1 inline-flex items-center gap-1 border px-1.5 py-0.5 font-mono text-[10px] font-bold ${
                                 isCounter
-                                  ? "border-white/50 bg-[#1E4363] text-white"
-                                  : "border-[#241917] bg-[#FFFDF8] text-[#2B5B84]"
+                                  ? "border-white/50 bg-[#104632] text-white"
+                                  : "border-[#291B16] bg-[#FFFCF2] text-[#176347]"
                               }`}
                             >
                               <Tag className="h-2.5 w-2.5" />
@@ -528,7 +528,7 @@ export function CounterSupportClient({
                                   href={url}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="block border border-[#241917] bg-white"
+                                  className="block border border-[#291B16] bg-white"
                                 >
                                   {/* eslint-disable-next-line @next/next/no-img-element */}
                                   <img
@@ -545,7 +545,7 @@ export function CounterSupportClient({
                             </p>
                           ) : null}
                         </div>
-                        <span className="mt-1 font-mono text-[10px] text-[#63534B]">
+                        <span className="mt-1 font-mono text-[10px] text-[#685046]">
                           {isCounter ? "Quầy 115" : detail.customer.displayName} ·{" "}
                           {formatDateTimeVi(msg.createdAt)}
                         </span>
@@ -555,13 +555,13 @@ export function CounterSupportClient({
                 </div>
 
                 {/* Counter Reply Composer */}
-                <div className="border-t-2 border-[#241917] bg-[#F6EFE2] p-3">
+                <div className="border-t-2 border-[#291B16] bg-[#FFF3D9] p-3">
                   {replyFiles.length > 0 ? (
                     <div className="mb-2 flex flex-wrap gap-1.5">
                       {replyFiles.map((file, idx) => (
                         <div
                           key={`${file.name}-${idx}`}
-                          className="flex items-center gap-1 border border-[#241917] bg-[#FFFDF8] px-2 py-0.5 font-mono text-[11px]"
+                          className="flex items-center gap-1 border border-[#291B16] bg-[#FFFCF2] px-2 py-0.5 font-mono text-[11px]"
                         >
                           <span className="max-w-[140px] truncate">
                             {file.name}
@@ -574,7 +574,7 @@ export function CounterSupportClient({
                               )
                             }
                             aria-label="Xóa ảnh"
-                            className="text-[#C82829]"
+                            className="text-[#B9231B]"
                           >
                             <X className="h-3 w-3" />
                           </button>
@@ -584,7 +584,7 @@ export function CounterSupportClient({
                   ) : null}
 
                   {replyError ? (
-                    <p className="mb-2 text-xs font-semibold text-[#C82829]">
+                    <p className="mb-2 text-xs font-semibold text-[#B9231B]">
                       {replyError}
                     </p>
                   ) : null}
@@ -616,7 +616,7 @@ export function CounterSupportClient({
                       disabled={replySending || replyFiles.length >= 3}
                       onClick={() => replyFileInputRef.current?.click()}
                       title="Đính kèm tối đa 3 ảnh"
-                      className="pixel-btn-sm flex h-10 w-10 shrink-0 items-center justify-center bg-[#FFFDF8] text-[#241917] hover:bg-[#EBE1CF] disabled:opacity-50"
+                      className="pixel-btn-sm flex h-10 w-10 shrink-0 items-center justify-center bg-[#FFFCF2] text-[#291B16] hover:bg-[#F2E3C5] disabled:opacity-50"
                     >
                       <ImagePlus className="h-4 w-4" />
                     </button>
@@ -631,7 +631,7 @@ export function CounterSupportClient({
                         }
                       }}
                       placeholder="Nhập tin nhắn trả lời khách..."
-                      className="max-h-28 min-h-[40px] flex-1 resize-none border-2 border-[#241917] bg-[#FFFDF8] px-3 py-2 text-xs text-[#241917] focus:outline-none"
+                      className="max-h-28 min-h-[40px] flex-1 resize-none border-2 border-[#291B16] bg-[#FFFCF2] px-3 py-2 text-xs text-[#291B16] focus:outline-none"
                     />
                     <button
                       type="button"
@@ -640,7 +640,7 @@ export function CounterSupportClient({
                         (!replyBody.trim() && replyFiles.length === 0)
                       }
                       onClick={() => void handleSendReply()}
-                      className="pixel-btn-sm flex h-10 shrink-0 items-center gap-1.5 bg-[#2B5B84] px-4 text-xs font-bold text-white hover:bg-[#1E4363] disabled:opacity-50"
+                      className="pixel-btn-sm flex h-10 shrink-0 items-center gap-1.5 bg-[#176347] px-4 text-xs font-bold text-white hover:bg-[#104632] disabled:opacity-50"
                     >
                       <Send className="h-3.5 w-3.5" />
                       <span>{replySending ? "Đang gửi..." : "Trả lời"}</span>
@@ -679,8 +679,8 @@ export function CounterSupportClient({
                   onClick={() => setBugFilter(item.id)}
                   className={`pixel-btn-sm px-3 py-1.5 text-xs font-bold ${
                     bugFilter === item.id
-                      ? "bg-[#2B5B84] text-white"
-                      : "bg-[#FFFDF8] text-[#241917] hover:bg-[#F6EFE2]"
+                      ? "bg-[#176347] text-white"
+                      : "bg-[#FFFCF2] text-[#291B16] hover:bg-[#FFF3D9]"
                   }`}
                 >
                   {item.label}
@@ -689,7 +689,7 @@ export function CounterSupportClient({
             </div>
 
             {bugSaveNotice ? (
-              <p className="font-mono text-xs font-semibold text-[#15803D]">
+              <p className="font-mono text-xs font-semibold text-[#176347]">
                 {bugSaveNotice}
               </p>
             ) : null}
@@ -697,7 +697,7 @@ export function CounterSupportClient({
 
           {/* Bug Ticket Cards */}
           {filteredBugs.length === 0 ? (
-            <div className="pixel-card p-8 text-center text-sm text-[#63534B]">
+            <div className="pixel-card p-8 text-center text-sm text-[#685046]">
               Không có phiếu báo lỗi nào trong mục này.
             </div>
           ) : (
@@ -712,7 +712,7 @@ export function CounterSupportClient({
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h2 className="text-base font-bold text-[#241917]">
+                          <h2 className="text-base font-bold text-[#291B16]">
                             {bug.title}
                           </h2>
                           <span
@@ -721,12 +721,12 @@ export function CounterSupportClient({
                             {meta.label}
                           </span>
                           {bug.unreadForCounter ? (
-                            <span className="border border-[#241917] bg-[#C82829] px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
+                            <span className="border border-[#291B16] bg-[#B9231B] px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
                               MỚI GỬI
                             </span>
                           ) : null}
                         </div>
-                        <p className="font-mono text-xs text-[#63534B]">
+                        <p className="font-mono text-xs text-[#685046]">
                           {bug.customerName} ({bug.customerPhone}) ·{" "}
                           {formatDateTimeVi(bug.createdAt)}
                         </p>
@@ -737,7 +737,7 @@ export function CounterSupportClient({
                           type="button"
                           disabled={isSaving}
                           onClick={() => void handleUpdateBug(bug, true)}
-                          className="pixel-btn-sm inline-flex items-center gap-1 bg-[#F6EFE2] px-2.5 py-1 text-xs font-semibold text-[#241917] hover:bg-[#EBE1CF]"
+                          className="pixel-btn-sm inline-flex items-center gap-1 bg-[#FFF3D9] px-2.5 py-1 text-xs font-semibold text-[#291B16] hover:bg-[#F2E3C5]"
                         >
                           <Check className="h-3.5 w-3.5" />
                           <span>Đánh dấu đã xem</span>
@@ -745,16 +745,16 @@ export function CounterSupportClient({
                       ) : null}
                     </div>
 
-                    <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-[#241917]">
+                    <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-[#291B16]">
                       {bug.description}
                     </p>
 
-                    <div className="mt-3 flex flex-wrap items-center gap-2 font-mono text-[11px] text-[#63534B]">
-                      <span className="border border-[#241917]/30 bg-[#F6EFE2] px-2 py-0.5">
+                    <div className="mt-3 flex flex-wrap items-center gap-2 font-mono text-[11px] text-[#685046]">
+                      <span className="border border-[#291B16]/30 bg-[#FFF3D9] px-2 py-0.5">
                         Trang: {bug.pagePath}
                       </span>
                       {bug.deviceInfo ? (
-                        <span className="inline-flex items-center gap-1 border border-[#241917]/30 bg-[#F6EFE2] px-2 py-0.5">
+                        <span className="inline-flex items-center gap-1 border border-[#291B16]/30 bg-[#FFF3D9] px-2 py-0.5">
                           <Monitor className="h-3 w-3" />
                           {bug.deviceInfo}
                         </span>
@@ -769,7 +769,7 @@ export function CounterSupportClient({
                             href={url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="block border-2 border-[#241917] bg-white shadow-[2px_2px_0px_#241917]"
+                            className="block border-2 border-[#291B16] bg-white shadow-[2px_2px_0px_#291B16]"
                           >
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
@@ -781,15 +781,15 @@ export function CounterSupportClient({
                         ))}
                       </div>
                     ) : bug.attachmentsPurged ? (
-                      <p className="mt-2 font-mono text-[11px] italic text-[#63534B]">
+                      <p className="mt-2 font-mono text-[11px] italic text-[#685046]">
                         (Ảnh lỗi đã được tự xóa sau 14 ngày)
                       </p>
                     ) : null}
 
                     {/* Status + Reply editor */}
-                    <div className="mt-4 grid grid-cols-1 gap-3 border-t-2 border-dashed border-[#241917]/20 pt-3 sm:grid-cols-12">
+                    <div className="mt-4 grid grid-cols-1 gap-3 border-t-2 border-dashed border-[#291B16]/20 pt-3 sm:grid-cols-12">
                       <div className="sm:col-span-3">
-                        <label className="mb-1 block font-mono text-[11px] font-bold text-[#63534B]">
+                        <label className="mb-1 block font-mono text-[11px] font-bold text-[#685046]">
                           Trạng thái
                         </label>
                         <select
@@ -803,7 +803,7 @@ export function CounterSupportClient({
                               },
                             }))
                           }
-                          className="w-full border-2 border-[#241917] bg-[#FFFDF8] px-2.5 py-2 text-xs font-bold text-[#241917]"
+                          className="w-full border-2 border-[#291B16] bg-[#FFFCF2] px-2.5 py-2 text-xs font-bold text-[#291B16]"
                         >
                           <option value="open">Mới</option>
                           <option value="in_progress">Đang xử lý</option>
@@ -812,7 +812,7 @@ export function CounterSupportClient({
                       </div>
 
                       <div className="sm:col-span-7">
-                        <label className="mb-1 block font-mono text-[11px] font-bold text-[#63534B]">
+                        <label className="mb-1 block font-mono text-[11px] font-bold text-[#685046]">
                           Phản hồi cho khách (khách sẽ thấy trong mục Báo lỗi)
                         </label>
                         <input
@@ -829,7 +829,7 @@ export function CounterSupportClient({
                             }))
                           }
                           placeholder="Ví dụ: Tiệm đã khắc phục lỗi này rồi nhé!"
-                          className="w-full border-2 border-[#241917] bg-[#FFFDF8] px-3 py-2 text-xs text-[#241917]"
+                          className="w-full border-2 border-[#291B16] bg-[#FFFCF2] px-3 py-2 text-xs text-[#291B16]"
                         />
                       </div>
 
@@ -838,7 +838,7 @@ export function CounterSupportClient({
                           type="button"
                           disabled={isSaving}
                           onClick={() => void handleUpdateBug(bug, false)}
-                          className="pixel-btn-sm w-full bg-[#2B5B84] px-3 py-2 text-xs font-bold text-white hover:bg-[#1E4363] disabled:opacity-50"
+                          className="pixel-btn-sm w-full bg-[#176347] px-3 py-2 text-xs font-bold text-white hover:bg-[#104632] disabled:opacity-50"
                         >
                           {isSaving ? "Đang lưu..." : "Lưu cập nhật"}
                         </button>

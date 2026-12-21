@@ -165,8 +165,8 @@ export function CustomerAuthForm({ nextPath }: CustomerAuthFormProps) {
   return (
     <div className="mx-auto max-w-md">
       <div className="pixel-card p-6">
-        <div className="mb-5 flex items-start gap-3 border-b-2 border-[#241917] pb-4">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[#241917] bg-[#E89B81] text-[#241917] shadow-[2px_2px_0px_#241917]">
+        <div className="mb-5 flex items-start gap-3 border-b-2 border-[#291B16] pb-4">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[#291B16] bg-[#B9231B] text-[#FFC83D] shadow-[2px_2px_0px_#291B16]">
             {mode === "register" ? (
               <UserPlus className="h-4.5 w-4.5" />
             ) : mode === "forgot" ? (
@@ -176,14 +176,14 @@ export function CustomerAuthForm({ nextPath }: CustomerAuthFormProps) {
             )}
           </span>
           <div>
-            <h1 className="text-lg font-bold tracking-tight text-[#241917]">
+            <h1 className="text-lg font-bold tracking-tight text-[#291B16]">
               {mode === "login"
                 ? "Đăng nhập đặt in tại nhà"
                 : mode === "register"
                   ? "Đăng ký tài khoản khách hàng"
                   : "Khôi phục mật khẩu qua Email"}
             </h1>
-            <p className="mt-0.5 text-xs leading-relaxed text-[#63534B]">
+            <p className="mt-0.5 text-xs leading-relaxed text-[#685046]">
               {mode === "forgot"
                 ? "Xác minh CAPTCHA để nhận mã OTP 6 số gửi tới Email khôi phục tài khoản."
                 : "Lưu lịch sử đơn in, tự điền Tên & SĐT và xem trạng thái đơn trên mọi thiết bị."}
@@ -191,14 +191,14 @@ export function CustomerAuthForm({ nextPath }: CustomerAuthFormProps) {
           </div>
         </div>
 
-        <div className="mb-5 grid grid-cols-2 border-2 border-[#241917] bg-[#EBE1CF] p-0.5">
+        <div className="mb-5 grid grid-cols-2 border-2 border-[#291B16] bg-[#F2E3C5] p-0.5">
           <button
             type="button"
             onClick={() => switchMode("login")}
             className={`py-2 text-xs font-bold transition-colors ${
               mode === "login" || mode === "forgot"
-                ? "bg-[#2B5B84] text-white"
-                : "text-[#241917] hover:bg-[#F6EFE2]"
+                ? "bg-[#176347] text-[#FFFCF2]"
+                : "text-[#291B16] hover:bg-[#FFF3D9]"
             }`}
           >
             Đăng nhập
@@ -208,8 +208,8 @@ export function CustomerAuthForm({ nextPath }: CustomerAuthFormProps) {
             onClick={() => switchMode("register")}
             className={`py-2 text-xs font-bold transition-colors ${
               mode === "register"
-                ? "bg-[#2B5B84] text-white"
-                : "text-[#241917] hover:bg-[#F6EFE2]"
+                ? "bg-[#176347] text-[#FFFCF2]"
+                : "text-[#291B16] hover:bg-[#FFF3D9]"
             }`}
           >
             Tạo tài khoản mới
@@ -222,7 +222,7 @@ export function CustomerAuthForm({ nextPath }: CustomerAuthFormProps) {
               <div>
                 <label
                   htmlFor="forgot-identifier"
-                  className="block text-sm font-semibold text-[#241917]"
+                  className="block text-sm font-semibold text-[#291B16]"
                 >
                   Số điện thoại (10 số) hoặc Email đã đăng ký
                 </label>
@@ -234,7 +234,7 @@ export function CustomerAuthForm({ nextPath }: CustomerAuthFormProps) {
                   value={recoveryIdentifier}
                   onChange={(e) => setRecoveryIdentifier(e.target.value)}
                   placeholder="0901234567 hoặc email@gmail.com"
-                  className="pixel-inset mt-1.5 w-full px-3 py-2 text-sm text-[#241917] outline-none disabled:opacity-70"
+                  className="pixel-inset mt-1.5 w-full px-3 py-2 text-sm text-[#291B16] outline-none disabled:opacity-70"
                 />
               </div>
 
@@ -245,7 +245,7 @@ export function CustomerAuthForm({ nextPath }: CustomerAuthFormProps) {
                 />
               ) : (
                 <>
-                  <div className="border-2 border-[#15803D] bg-[#DCFCE7] px-3 py-2 text-xs font-medium text-[#14532D]">
+                  <div className="border-2 border-[#176347] bg-[#D6EED9] px-3 py-2 text-xs font-medium text-[#104632]">
                     Đã gửi mã OTP 6 số tới <strong>{otpSentTo}</strong> (hiệu
                     lực 10 phút). Kiểm tra cả hộp thư Spam nếu chưa thấy.
                   </div>
@@ -253,7 +253,7 @@ export function CustomerAuthForm({ nextPath }: CustomerAuthFormProps) {
                   <div>
                     <label
                       htmlFor="forgot-otp"
-                      className="block text-sm font-semibold text-[#241917]"
+                      className="block text-sm font-semibold text-[#291B16]"
                     >
                       Mã OTP 6 chữ số
                     </label>
@@ -268,14 +268,14 @@ export function CustomerAuthForm({ nextPath }: CustomerAuthFormProps) {
                         setOtpCode(e.target.value.replace(/\D/g, ""))
                       }
                       placeholder="123456"
-                      className="pixel-inset mt-1.5 w-full px-3 py-2 font-mono text-base tracking-widest text-[#241917] tabular-nums outline-none"
+                      className="pixel-inset mt-1.5 w-full px-3 py-2 font-mono text-base tracking-widest text-[#291B16] tabular-nums outline-none"
                     />
                   </div>
 
                   <div>
                     <label
                       htmlFor="forgot-new-password"
-                      className="block text-sm font-semibold text-[#241917]"
+                      className="block text-sm font-semibold text-[#291B16]"
                     >
                       Mật khẩu mới (tối thiểu 6 ký tự)
                     </label>
@@ -289,7 +289,7 @@ export function CustomerAuthForm({ nextPath }: CustomerAuthFormProps) {
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
                       placeholder="••••••"
-                      className="pixel-inset mt-1.5 w-full px-3 py-2 font-mono text-sm text-[#241917] outline-none"
+                      className="pixel-inset mt-1.5 w-full px-3 py-2 font-mono text-sm text-[#291B16] outline-none"
                     />
                   </div>
                 </>
@@ -301,7 +301,7 @@ export function CustomerAuthForm({ nextPath }: CustomerAuthFormProps) {
                 <div>
                   <label
                     htmlFor="auth-display-name"
-                    className="block text-sm font-semibold text-[#241917]"
+                    className="block text-sm font-semibold text-[#291B16]"
                   >
                     Tên / Biệt danh nhận đơn
                   </label>
@@ -313,7 +313,7 @@ export function CustomerAuthForm({ nextPath }: CustomerAuthFormProps) {
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
                     placeholder="Ví dụ: Minh, Chị Lan"
-                    className="pixel-inset mt-1.5 w-full px-3 py-2 text-sm text-[#241917] outline-none"
+                    className="pixel-inset mt-1.5 w-full px-3 py-2 text-sm text-[#291B16] outline-none"
                   />
                 </div>
               ) : null}
@@ -321,7 +321,7 @@ export function CustomerAuthForm({ nextPath }: CustomerAuthFormProps) {
               <div>
                 <label
                   htmlFor="auth-phone"
-                  className="block text-sm font-semibold text-[#241917]"
+                  className="block text-sm font-semibold text-[#291B16]"
                 >
                   Số điện thoại (10 số)
                 </label>
@@ -334,7 +334,7 @@ export function CustomerAuthForm({ nextPath }: CustomerAuthFormProps) {
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="0901234567"
-                  className="pixel-inset mt-1.5 w-full px-3 py-2 font-mono text-sm text-[#241917] tabular-nums outline-none"
+                  className="pixel-inset mt-1.5 w-full px-3 py-2 font-mono text-sm text-[#291B16] tabular-nums outline-none"
                 />
               </div>
 
@@ -342,7 +342,7 @@ export function CustomerAuthForm({ nextPath }: CustomerAuthFormProps) {
                 <div>
                   <label
                     htmlFor="auth-email"
-                    className="block text-sm font-semibold text-[#241917]"
+                    className="block text-sm font-semibold text-[#291B16]"
                   >
                     Email khôi phục mật khẩu
                   </label>
@@ -355,7 +355,7 @@ export function CustomerAuthForm({ nextPath }: CustomerAuthFormProps) {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="minh@gmail.com"
-                    className="pixel-inset mt-1.5 w-full px-3 py-2 text-sm text-[#241917] outline-none"
+                    className="pixel-inset mt-1.5 w-full px-3 py-2 text-sm text-[#291B16] outline-none"
                   />
                 </div>
               ) : null}
@@ -363,7 +363,7 @@ export function CustomerAuthForm({ nextPath }: CustomerAuthFormProps) {
               <div>
                 <label
                   htmlFor="auth-password"
-                  className="block text-sm font-semibold text-[#241917]"
+                  className="block text-sm font-semibold text-[#291B16]"
                 >
                   Mật khẩu {mode === "register" ? "(tối thiểu 6 ký tự)" : ""}
                 </label>
@@ -379,7 +379,7 @@ export function CustomerAuthForm({ nextPath }: CustomerAuthFormProps) {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••"
-                  className="pixel-inset mt-1.5 w-full px-3 py-2 font-mono text-sm text-[#241917] outline-none"
+                  className="pixel-inset mt-1.5 w-full px-3 py-2 font-mono text-sm text-[#291B16] outline-none"
                 />
               </div>
 
@@ -395,7 +395,7 @@ export function CustomerAuthForm({ nextPath }: CustomerAuthFormProps) {
           {error ? (
             <div
               role="alert"
-              className="border-2 border-[#C82829] bg-[#FEE2E2] px-3 py-2 text-sm font-medium text-[#991B1B]"
+              className="border-2 border-[#AE1423] bg-[#FFD9CB] px-3 py-2 text-sm font-medium text-[#861B16]"
             >
               {error}
             </div>
@@ -404,7 +404,7 @@ export function CustomerAuthForm({ nextPath }: CustomerAuthFormProps) {
           <button
             type="submit"
             disabled={submitting}
-            className="pixel-btn w-full select-none bg-[#2B5B84] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#1E4363] disabled:cursor-not-allowed disabled:opacity-50"
+            className="pixel-btn w-full select-none bg-[#B9231B] px-4 py-2.5 text-sm font-bold text-[#FFFCF2] hover:bg-[#861B16] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {submitting
               ? "Đang xử lý..."
@@ -418,13 +418,13 @@ export function CustomerAuthForm({ nextPath }: CustomerAuthFormProps) {
           </button>
         </form>
 
-        <div className="mt-5 space-y-2 border-t-2 border-dashed border-[#241917]/25 pt-4 text-xs text-[#63534B]">
+        <div className="mt-5 space-y-2 border-t-2 border-dashed border-[#291B16]/25 pt-4 text-xs text-[#685046]">
           {mode === "login" ? (
             <p>
               <button
                 type="button"
                 onClick={() => switchMode("forgot")}
-                className="font-semibold text-[#2B5B84] underline-offset-2 hover:underline"
+                className="font-semibold text-[#176347] underline-offset-2 hover:underline"
               >
                 Quên mật khẩu? Lấy mã OTP qua Email →
               </button>
@@ -434,7 +434,7 @@ export function CustomerAuthForm({ nextPath }: CustomerAuthFormProps) {
               <button
                 type="button"
                 onClick={() => switchMode("login")}
-                className="font-semibold text-[#2B5B84] underline-offset-2 hover:underline"
+                className="font-semibold text-[#176347] underline-offset-2 hover:underline"
               >
                 ← Quay lại đăng nhập
               </button>
@@ -446,7 +446,7 @@ export function CustomerAuthForm({ nextPath }: CustomerAuthFormProps) {
                     setError(null);
                     setCaptchaNonce((n) => n + 1);
                   }}
-                  className="font-semibold text-[#63534B] underline-offset-2 hover:text-[#241917] hover:underline"
+                  className="font-semibold text-[#685046] underline-offset-2 hover:text-[#291B16] hover:underline"
                 >
                   Gửi lại mã khác
                 </button>
@@ -457,7 +457,7 @@ export function CustomerAuthForm({ nextPath }: CustomerAuthFormProps) {
             Không cần đăng nhập? Dùng ngay{" "}
             <Link
               href="/in-truc-tiep"
-              className="font-semibold text-[#C82829] underline-offset-2 hover:underline"
+              className="font-semibold text-[#B9231B] underline-offset-2 hover:underline"
             >
               Đặt in trực tiếp
             </Link>{" "}
@@ -466,7 +466,7 @@ export function CustomerAuthForm({ nextPath }: CustomerAuthFormProps) {
           <p>
             <Link
               href="/"
-              className="font-semibold text-[#2B5B84] underline-offset-2 hover:underline"
+              className="font-semibold text-[#176347] underline-offset-2 hover:underline"
             >
               ← Quay lại trang chọn chế độ
             </Link>

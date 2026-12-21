@@ -186,7 +186,7 @@ function SegmentedOption<T extends string>({
   onChange: (next: T) => void;
 }) {
   return (
-    <div className="flex border-2 border-[#241917] bg-[#EBE1CF] p-0.5">
+    <div className="flex border-2 border-[#291B16] bg-[#F2E3C5] p-0.5">
       {options.map((opt) => {
         const active = opt.value === value;
         return (
@@ -196,8 +196,8 @@ function SegmentedOption<T extends string>({
             onClick={() => onChange(opt.value)}
             className={`flex-1 select-none px-2.5 py-1.5 text-xs transition-colors ${
               active
-                ? "bg-[#2B5B84] font-bold text-white"
-                : "font-medium text-[#241917] hover:bg-[#F6EFE2]"
+                ? "bg-[#176347] font-bold text-white"
+                : "font-medium text-[#291B16] hover:bg-[#FFF3D9]"
             }`}
           >
             {opt.label}
@@ -1069,14 +1069,14 @@ export function OrderUploadForm({
           <div className="pixel-card p-5 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
-                <span className="font-pixel flex h-7 w-7 items-center justify-center border-2 border-[#241917] bg-[#C82829] text-xs font-bold text-white shadow-[2px_2px_0px_#241917]">
+                <span className="font-pixel flex h-7 w-7 items-center justify-center border-2 border-[#291B16] bg-[#B9231B] text-xs font-bold text-white shadow-[2px_2px_0px_#291B16]">
                   1
                 </span>
-                <h1 className="text-base font-bold tracking-tight text-[#241917] sm:text-lg">
+                <h1 className="text-base font-bold tracking-tight text-[#291B16] sm:text-lg">
                   Chọn tệp gửi in
                 </h1>
               </div>
-              <span className="font-mono text-xs text-[#63534B]">
+              <span className="font-mono text-xs text-[#685046]">
                 Tối đa {MAX_PRINT_JOBS_PER_ORDER} mục · 100 MB/tệp
               </span>
             </div>
@@ -1087,8 +1087,8 @@ export function OrderUploadForm({
               onDrop={handleDrop}
               className={`mt-4 border-2 border-dashed p-5 text-center transition-colors sm:p-6 ${
                 isDragging
-                  ? "border-[#2B5B84] bg-[#E6F0F5]"
-                  : "border-[#241917] bg-[#F6EFE2]"
+                  ? "border-[#176347] bg-[#D6EED9]"
+                  : "border-[#291B16] bg-[#FFF3D9]"
               }`}
             >
               <input
@@ -1108,14 +1108,14 @@ export function OrderUploadForm({
                 className="hidden"
               />
 
-              <div className="mx-auto flex h-10 w-10 items-center justify-center border-2 border-[#241917] bg-[#FFFDF8] text-[#2B5B84] shadow-[2px_2px_0px_#241917]">
+              <div className="mx-auto flex h-10 w-10 items-center justify-center border-2 border-[#291B16] bg-[#FFFCF2] text-[#176347] shadow-[2px_2px_0px_#291B16]">
                 <Upload className="h-5 w-5" />
               </div>
 
-              <p className="mt-3 text-sm font-bold text-[#241917]">
+              <p className="mt-3 text-sm font-bold text-[#291B16]">
                 Kéo thả tệp vào đây hoặc bấm chọn từ máy
               </p>
-              <p className="mt-1 text-xs text-[#63534B]">
+              <p className="mt-1 text-xs text-[#685046]">
                 Hỗ trợ PDF, Word (.docx), PowerPoint (.pptx), Excel (.xlsx) và
                 ảnh (JPG, PNG, WEBP, HEIC)
               </p>
@@ -1124,7 +1124,7 @@ export function OrderUploadForm({
                 <button
                   type="button"
                   onClick={() => generalInputRef.current?.click()}
-                  className="pixel-btn inline-flex select-none items-center gap-2 bg-[#2B5B84] px-4 py-2 text-sm font-bold text-white hover:bg-[#1E4363]"
+                  className="pixel-btn inline-flex select-none items-center gap-2 bg-[#176347] px-4 py-2 text-sm font-bold text-white hover:bg-[#104632]"
                 >
                   <FileText className="h-4 w-4" />
                   <span>Chọn tệp để in</span>
@@ -1132,9 +1132,9 @@ export function OrderUploadForm({
                 <button
                   type="button"
                   onClick={() => imageBundleInputRef.current?.click()}
-                  className="pixel-btn inline-flex select-none items-center gap-2 bg-[#FFFDF8] px-3.5 py-2 text-sm font-bold text-[#241917] hover:bg-[#EBE1CF]"
+                  className="pixel-btn inline-flex select-none items-center gap-2 bg-[#FFFCF2] px-3.5 py-2 text-sm font-bold text-[#291B16] hover:bg-[#F2E3C5]"
                 >
-                  <ImagePlus className="h-4 w-4 text-[#C82829]" />
+                  <ImagePlus className="h-4 w-4 text-[#B9231B]" />
                   <span>Gộp nhiều ảnh thành 1 PDF</span>
                 </button>
               </div>
@@ -1143,7 +1143,7 @@ export function OrderUploadForm({
             {fileError ? (
               <div
                 role="alert"
-                className="mt-4 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-sm text-[#B91C1C]"
+                className="mt-4 rounded-lg border border-[#B9231B] bg-[#FFD9CB] px-3.5 py-2.5 text-sm text-[#AE1423]"
               >
                 {fileError}
               </div>
@@ -1178,31 +1178,31 @@ export function OrderUploadForm({
                       onClick={() => setActiveJobId(job.localId)}
                       className={`border-2 p-4 transition-colors ${
                         isActive
-                          ? "border-[#2B5B84] bg-[#FFFDF8] shadow-[3px_3px_0px_#2B5B84]"
-                          : "border-[#241917] bg-[#F9F2E4] shadow-[2px_2px_0px_#241917]"
+                          ? "border-[#176347] bg-[#FFFCF2] shadow-[3px_3px_0px_#176347]"
+                          : "border-[#291B16] bg-[#FFF3D9] shadow-[2px_2px_0px_#291B16]"
                       }`}
                     >
                       {/* Job card header */}
-                      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#E6E2DA] pb-3">
+                      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#F2E3C5] pb-3">
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="flex h-5 w-5 items-center justify-center rounded bg-[#18181B] font-mono text-[11px] font-semibold text-white">
+                            <span className="flex h-5 w-5 items-center justify-center rounded bg-[#291B16] font-mono text-[11px] font-semibold text-white">
                               {idx + 1}
                             </span>
-                            <span className="truncate text-sm font-semibold text-[#18181B]">
+                            <span className="truncate text-sm font-semibold text-[#291B16]">
                               {job.jobKind === "image_bundle"
                                 ? `Bộ ${job.files.length} ảnh (tự gộp PDF A4)`
                                 : job.files[0].name}
                             </span>
-                            <span className="rounded-md border border-[#E6E2DA] bg-white px-2 py-0.5 font-mono text-xs text-[#57534E] tabular-nums">
+                            <span className="rounded-md border border-[#F2E3C5] bg-white px-2 py-0.5 font-mono text-xs text-[#685046] tabular-nums">
                               {formatBytes(totalJobBytes)}
                             </span>
                             {job.pageCountStatus === "counting" ? (
-                              <span className="text-xs text-[#57534E]">
+                              <span className="text-xs text-[#685046]">
                                 Đang đếm trang...
                               </span>
                             ) : job.detectedPages !== null ? (
-                              <span className="rounded-md border border-[#BFDBFE] bg-[#EFF6FF] px-2 py-0.5 font-mono text-xs font-medium text-[#1E40AF] tabular-nums">
+                              <span className="rounded-md border border-[#176347] bg-[#D6EED9] px-2 py-0.5 font-mono text-xs font-medium text-[#176347] tabular-nums">
                                 {job.detectedPages}{" "}
                                 {job.files[0]?.name
                                   .toLowerCase()
@@ -1211,12 +1211,12 @@ export function OrderUploadForm({
                                   : "trang"}
                               </span>
                             ) : (
-                              <span className="rounded-md border border-[#FDE68A] bg-[#FFFBEB] px-2 py-0.5 text-xs text-[#B45309]">
+                              <span className="rounded-md border border-[#FFC83D] bg-[#FFEDAB] px-2 py-0.5 text-xs text-[#984500]">
                                 Quầy kiểm tra số trang
                               </span>
                             )}
                             {job.convertingToPdf ? (
-                              <span className="rounded-md border border-[#BFDBFE] bg-[#EFF6FF] px-2 py-0.5 text-[11px] font-medium text-[#1E40AF]">
+                              <span className="rounded-md border border-[#176347] bg-[#D6EED9] px-2 py-0.5 text-[11px] font-medium text-[#176347]">
                                 Đang dựng 3D...
                               </span>
                             ) : null}
@@ -1224,7 +1224,7 @@ export function OrderUploadForm({
                         </div>
 
                         <div className="flex items-center gap-3">
-                          <span className="font-mono text-sm font-semibold text-[#18181B] tabular-nums">
+                          <span className="font-mono text-sm font-semibold text-[#291B16] tabular-nums">
                             {jobQuote
                               ? jobQuote.totalSheets === null
                                 ? "Quầy báo giá"
@@ -1238,7 +1238,7 @@ export function OrderUploadForm({
                               removeJob(job.localId);
                             }}
                             aria-label="Xóa mục in"
-                            className="inline-flex select-none items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[#B91C1C] transition-colors hover:bg-[#FEF2F2]"
+                            className="inline-flex select-none items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[#AE1423] transition-colors hover:bg-[#FFD9CB]"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                             <span>Xóa</span>
@@ -1248,20 +1248,20 @@ export function OrderUploadForm({
 
                       {/* Pre-flight Check Strip (non-blocking) */}
                       {job.preflightStatus === "scanning" ? (
-                        <div className="mt-3 flex items-center gap-2 border border-[#241917]/25 bg-[#F6EFE2] px-3 py-1.5 text-xs text-[#63534B]">
-                          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#2B5B84]" />
+                        <div className="mt-3 flex items-center gap-2 border border-[#291B16]/25 bg-[#FFF3D9] px-3 py-1.5 text-xs text-[#685046]">
+                          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#176347]" />
                           <span>
                             Đang kiểm tra nhanh trang trắng, lề đóng gáy & màu
                             sắc...
                           </span>
                         </div>
                       ) : jobPreflights[idx] ? (
-                        <div className="mt-3 space-y-2 border border-[#241917]/30 bg-[#F6EFE2] p-2.5 text-xs">
-                          <div className="flex items-center gap-1.5 font-medium text-[#241917]">
+                        <div className="mt-3 space-y-2 border border-[#291B16]/30 bg-[#FFF3D9] p-2.5 text-xs">
+                          <div className="flex items-center gap-1.5 font-medium text-[#291B16]">
                             {jobPreflights[idx].suggestions.length === 0 ? (
-                              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#15803D]" />
+                              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#176347]" />
                             ) : (
-                              <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#B45309]" />
+                              <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#984500]" />
                             )}
                             <span>
                               Kiểm tra tệp: {jobPreflights[idx].summaryText}
@@ -1273,8 +1273,8 @@ export function OrderUploadForm({
                               key={suggestion.id}
                               className={`flex flex-col gap-2 border px-2.5 py-2 sm:flex-row sm:items-center sm:justify-between ${
                                 suggestion.severity === "warning"
-                                  ? "border-[#F59E0B] bg-[#FFFBEB] text-[#92400E]"
-                                  : "border-[#93C5FD] bg-[#EFF6FF] text-[#1E3A8A]"
+                                  ? "border-[#FFC83D] bg-[#FFEDAB] text-[#875500]"
+                                  : "border-[#176347] bg-[#D6EED9] text-[#104632]"
                               }`}
                             >
                               <div className="flex items-start gap-1.5">
@@ -1294,7 +1294,7 @@ export function OrderUploadForm({
                                       e.stopPropagation();
                                       updateJob(job.localId, action.patch);
                                     }}
-                                    className="border border-[#241917] bg-[#FFFDF8] px-2 py-1 text-[11px] font-bold text-[#241917] shadow-[1px_1px_0px_#241917] transition-colors hover:bg-[#E89B81]/30"
+                                    className="border border-[#291B16] bg-[#FFFCF2] px-2 py-1 text-[11px] font-bold text-[#291B16] shadow-[1px_1px_0px_#291B16] transition-colors hover:bg-[#FFC83D]/30"
                                   >
                                     {action.label}
                                   </button>
@@ -1322,17 +1322,17 @@ export function OrderUploadForm({
 
                       {/* Image bundle reorder list */}
                       {job.jobKind === "image_bundle" ? (
-                        <div className="mt-3 space-y-1.5 border-b border-[#E6E2DA] pb-3">
-                          <div className="flex items-center gap-1.5 text-xs font-medium text-[#57534E]">
+                        <div className="mt-3 space-y-1.5 border-b border-[#F2E3C5] pb-3">
+                          <div className="flex items-center gap-1.5 text-xs font-medium text-[#685046]">
                             <Images className="h-3.5 w-3.5" />
                             <span>Thứ tự ảnh trong tệp PDF:</span>
                           </div>
                           {job.files.map((imgFile, imgIdx) => (
                             <div
                               key={`${imgFile.name}-${imgIdx}`}
-                              className="flex items-center justify-between gap-2 rounded-lg border border-[#E6E2DA] bg-white px-2.5 py-1.5 text-xs"
+                              className="flex items-center justify-between gap-2 rounded-lg border border-[#F2E3C5] bg-white px-2.5 py-1.5 text-xs"
                             >
-                              <span className="truncate text-[#18181B]">
+                              <span className="truncate text-[#291B16]">
                                 {imgIdx + 1}. {imgFile.name}
                               </span>
                               <div className="flex shrink-0 items-center gap-1">
@@ -1342,7 +1342,7 @@ export function OrderUploadForm({
                                   onClick={() =>
                                     moveImageInJob(job.localId, imgIdx, -1)
                                   }
-                                  className="rounded border border-[#E6E2DA] p-1 text-[#57534E] hover:bg-[#F7F5F0] disabled:opacity-30"
+                                  className="rounded border border-[#F2E3C5] p-1 text-[#685046] hover:bg-[#FFF3D9] disabled:opacity-30"
                                 >
                                   <ChevronUp className="h-3 w-3" />
                                 </button>
@@ -1352,7 +1352,7 @@ export function OrderUploadForm({
                                   onClick={() =>
                                     moveImageInJob(job.localId, imgIdx, 1)
                                   }
-                                  className="rounded border border-[#E6E2DA] p-1 text-[#57534E] hover:bg-[#F7F5F0] disabled:opacity-30"
+                                  className="rounded border border-[#F2E3C5] p-1 text-[#685046] hover:bg-[#FFF3D9] disabled:opacity-30"
                                 >
                                   <ChevronDown className="h-3 w-3" />
                                 </button>
@@ -1361,7 +1361,7 @@ export function OrderUploadForm({
                                   onClick={() =>
                                     removeImageFromJob(job.localId, imgIdx)
                                   }
-                                  className="rounded px-1.5 py-0.5 text-[#B91C1C] hover:bg-[#FEF2F2]"
+                                  className="rounded px-1.5 py-0.5 text-[#AE1423] hover:bg-[#FFD9CB]"
                                 >
                                   ×
                                 </button>
@@ -1374,7 +1374,7 @@ export function OrderUploadForm({
                       {/* 1-Tap Segmented Controls */}
                       <div className="mt-3.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div>
-                          <label className="mb-1 block text-xs font-medium text-[#57534E]">
+                          <label className="mb-1 block text-xs font-medium text-[#685046]">
                             Màu in
                           </label>
                           <SegmentedOption
@@ -1390,7 +1390,7 @@ export function OrderUploadForm({
                         </div>
 
                         <div>
-                          <label className="mb-1 block text-xs font-medium text-[#57534E]">
+                          <label className="mb-1 block text-xs font-medium text-[#685046]">
                             Số mặt
                           </label>
                           <SegmentedOption
@@ -1406,7 +1406,7 @@ export function OrderUploadForm({
                         </div>
 
                         <div>
-                          <label className="mb-1 block text-xs font-medium text-[#57534E]">
+                          <label className="mb-1 block text-xs font-medium text-[#685046]">
                             Khổ giấy
                           </label>
                           <SegmentedOption
@@ -1423,7 +1423,7 @@ export function OrderUploadForm({
                         </div>
 
                         <div>
-                          <label className="mb-1 block text-xs font-medium text-[#57534E]">
+                          <label className="mb-1 block text-xs font-medium text-[#685046]">
                             Hướng giấy
                           </label>
                           <SegmentedOption
@@ -1443,10 +1443,10 @@ export function OrderUploadForm({
                       {/* Copies stepper + Cover + Finishing */}
                       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
                         <div>
-                          <label className="mb-1 block text-xs font-medium text-[#57534E]">
+                          <label className="mb-1 block text-xs font-medium text-[#685046]">
                             Số bản
                           </label>
-                          <div className="flex border-2 border-[#1A1626] bg-[#FFFBF0]">
+                          <div className="flex border-2 border-[#291B16] bg-[#FFFCF2]">
                             <button
                               type="button"
                               onClick={() =>
@@ -1454,7 +1454,7 @@ export function OrderUploadForm({
                                   copies: Math.max(1, job.copies - 1),
                                 })
                               }
-                              className="select-none border-r-2 border-[#1A1626] bg-[#F3EAD6] px-3 py-1.5 text-sm font-bold text-[#1A1626] hover:bg-[#EAE0C8]"
+                              className="select-none border-r-2 border-[#291B16] bg-[#FFF3D9] px-3 py-1.5 text-sm font-bold text-[#291B16] hover:bg-[#F2E3C5]"
                             >
                               −
                             </button>
@@ -1471,7 +1471,7 @@ export function OrderUploadForm({
                                   ),
                                 })
                               }
-                              className="w-full min-w-0 bg-transparent text-center font-mono text-sm font-bold text-[#1A1626] tabular-nums outline-none"
+                              className="w-full min-w-0 bg-transparent text-center font-mono text-sm font-bold text-[#291B16] tabular-nums outline-none"
                             />
                             <button
                               type="button"
@@ -1480,7 +1480,7 @@ export function OrderUploadForm({
                                   copies: Math.min(999, job.copies + 1),
                                 })
                               }
-                              className="select-none border-l-2 border-[#1A1626] bg-[#F3EAD6] px-3 py-1.5 text-sm font-bold text-[#1A1626] hover:bg-[#EAE0C8]"
+                              className="select-none border-l-2 border-[#291B16] bg-[#FFF3D9] px-3 py-1.5 text-sm font-bold text-[#291B16] hover:bg-[#F2E3C5]"
                             >
                               +
                             </button>
@@ -1488,7 +1488,7 @@ export function OrderUploadForm({
                         </div>
 
                         <div>
-                          <label className="mb-1 block text-xs font-medium text-[#57534E]">
+                          <label className="mb-1 block text-xs font-medium text-[#685046]">
                             Bìa
                           </label>
                           <select
@@ -1498,7 +1498,7 @@ export function OrderUploadForm({
                                 coverType: e.target.value as CoverType,
                               })
                             }
-                            className="w-full rounded-lg border border-[#E6E2DA] bg-white px-2.5 py-1.5 text-sm text-[#18181B] outline-none focus:border-[#1E40AF]"
+                            className="w-full rounded-lg border border-[#F2E3C5] bg-white px-2.5 py-1.5 text-sm text-[#291B16] outline-none focus:border-[#176347]"
                           >
                             {Object.entries(COVER_LABELS).map(
                               ([val, label]) => (
@@ -1511,7 +1511,7 @@ export function OrderUploadForm({
                         </div>
 
                         <div>
-                          <label className="mb-1 block text-xs font-medium text-[#57534E]">
+                          <label className="mb-1 block text-xs font-medium text-[#685046]">
                             Gia công
                           </label>
                           <select
@@ -1521,7 +1521,7 @@ export function OrderUploadForm({
                                 finishing: e.target.value as FinishingType,
                               })
                             }
-                            className="w-full rounded-lg border border-[#E6E2DA] bg-white px-2.5 py-1.5 text-sm text-[#18181B] outline-none focus:border-[#1E40AF]"
+                            className="w-full rounded-lg border border-[#F2E3C5] bg-white px-2.5 py-1.5 text-sm text-[#291B16] outline-none focus:border-[#176347]"
                           >
                             {Object.entries(FINISHING_LABELS).map(
                               ([val, label]) => (
@@ -1535,17 +1535,17 @@ export function OrderUploadForm({
                       </div>
 
                       {/* Dedicated Binding Gutter Scaling Feature */}
-                      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-2 border-[#241917]/25 bg-[#F6EFE2] px-3 py-2.5">
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-2 border-[#291B16]/25 bg-[#FFF3D9] px-3 py-2.5">
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-xs font-bold text-[#241917]">
+                            <span className="text-xs font-bold text-[#291B16]">
                               Chừa lề đóng cuốn
                             </span>
-                            <span className="border border-[#241917]/30 bg-[#FFFDF8] px-1.5 py-0.5 font-mono text-[10px] text-[#63534B]">
+                            <span className="border border-[#291B16]/30 bg-[#FFFCF2] px-1.5 py-0.5 font-mono text-[10px] text-[#685046]">
                               thu nhỏ ~94% & đẩy lề gáy
                             </span>
                           </div>
-                          <p className="mt-0.5 text-[11px] text-[#63534B]">
+                          <p className="mt-0.5 text-[11px] text-[#685046]">
                             {job.bindingGutter
                               ? job.jobKind === "office"
                                 ? "Đã bật · Gắn nhãn nhắc quầy căn chừa lề đóng cuốn khi in"
@@ -1567,15 +1567,15 @@ export function OrderUploadForm({
                               bindingGutter: !job.bindingGutter,
                             });
                           }}
-                          className={`inline-flex shrink-0 select-none items-center gap-2 border-2 border-[#241917] px-3 py-1.5 text-xs font-bold transition-colors ${
+                          className={`inline-flex shrink-0 select-none items-center gap-2 border-2 border-[#291B16] px-3 py-1.5 text-xs font-bold transition-colors ${
                             job.bindingGutter
-                              ? "bg-[#2B5B84] text-white shadow-[2px_2px_0px_#241917]"
-                              : "bg-[#FFFDF8] text-[#241917] hover:bg-[#EBE1CF]"
+                              ? "bg-[#176347] text-white shadow-[2px_2px_0px_#291B16]"
+                              : "bg-[#FFFCF2] text-[#291B16] hover:bg-[#F2E3C5]"
                           }`}
                         >
                           <span
-                            className={`inline-block h-2.5 w-2.5 border border-[#241917] ${
-                              job.bindingGutter ? "bg-[#4ADE80]" : "bg-[#D6CFC2]"
+                            className={`inline-block h-2.5 w-2.5 border border-[#291B16] ${
+                              job.bindingGutter ? "bg-[#FFC83D]" : "bg-[#D9C7AA]"
                             }`}
                           />
                           <span>{job.bindingGutter ? "Đang bật" : "Đang tắt"}</span>
@@ -1591,7 +1591,7 @@ export function OrderUploadForm({
                               showAdvanced: !job.showAdvanced,
                             })
                           }
-                          className="inline-flex select-none items-center gap-1.5 text-xs font-medium text-[#1E40AF] hover:underline"
+                          className="inline-flex select-none items-center gap-1.5 text-xs font-medium text-[#176347] hover:underline"
                         >
                           <SlidersHorizontal className="h-3.5 w-3.5" />
                           <span>
@@ -1602,9 +1602,9 @@ export function OrderUploadForm({
                         </button>
 
                         {job.showAdvanced ? (
-                          <div className="mt-3 grid grid-cols-1 gap-3 border-t border-[#E6E2DA] pt-3 sm:grid-cols-3">
+                          <div className="mt-3 grid grid-cols-1 gap-3 border-t border-[#F2E3C5] pt-3 sm:grid-cols-3">
                             <div>
-                              <label className="block text-xs font-medium text-[#57534E]">
+                              <label className="block text-xs font-medium text-[#685046]">
                                 Khoảng trang (vd: 1-20, 25)
                               </label>
                               <input
@@ -1616,17 +1616,17 @@ export function OrderUploadForm({
                                   })
                                 }
                                 placeholder="all"
-                                className="mt-1 w-full rounded-lg border border-[#E6E2DA] bg-white px-2.5 py-1.5 text-sm text-[#18181B] outline-none focus:border-[#1E40AF]"
+                                className="mt-1 w-full rounded-lg border border-[#F2E3C5] bg-white px-2.5 py-1.5 text-sm text-[#291B16] outline-none focus:border-[#176347]"
                               />
                               {validation.rangeError ? (
-                                <p className="mt-1 text-xs text-[#B91C1C]">
+                                <p className="mt-1 text-xs text-[#AE1423]">
                                   {validation.rangeError}
                                 </p>
                               ) : null}
                             </div>
 
                             <div>
-                              <label className="block text-xs font-medium text-[#57534E]">
+                              <label className="block text-xs font-medium text-[#685046]">
                                 Gộp trang trên 1 mặt
                               </label>
                               <select
@@ -1638,7 +1638,7 @@ export function OrderUploadForm({
                                     ) as PagesPerSide,
                                   })
                                 }
-                                className="mt-1 w-full rounded-lg border border-[#E6E2DA] bg-white px-2.5 py-1.5 text-sm text-[#18181B] outline-none focus:border-[#1E40AF]"
+                                className="mt-1 w-full rounded-lg border border-[#F2E3C5] bg-white px-2.5 py-1.5 text-sm text-[#291B16] outline-none focus:border-[#176347]"
                               >
                                 <option value={1}>
                                   1 trang / mặt (bình thường)
@@ -1650,7 +1650,7 @@ export function OrderUploadForm({
                             </div>
 
                             <div>
-                              <label className="block text-xs font-medium text-[#57534E]">
+                              <label className="block text-xs font-medium text-[#685046]">
                                 {job.jobKind === "office" &&
                                 job.detectedPages === null
                                   ? "Số trang dự kiến (nếu biết)"
@@ -1669,7 +1669,7 @@ export function OrderUploadForm({
                                     })
                                   }
                                   placeholder="Tùy chọn"
-                                  className="mt-1 w-full rounded-lg border border-[#E6E2DA] bg-white px-2.5 py-1.5 font-mono text-sm text-[#18181B] tabular-nums outline-none focus:border-[#1E40AF]"
+                                  className="mt-1 w-full rounded-lg border border-[#F2E3C5] bg-white px-2.5 py-1.5 font-mono text-sm text-[#291B16] tabular-nums outline-none focus:border-[#176347]"
                                 />
                               ) : (
                                 <input
@@ -1682,7 +1682,7 @@ export function OrderUploadForm({
                                     })
                                   }
                                   placeholder="Ví dụ: Bìa xanh dương, đóng gáy trái"
-                                  className="mt-1 w-full rounded-lg border border-[#E6E2DA] bg-white px-2.5 py-1.5 text-sm text-[#18181B] outline-none focus:border-[#1E40AF]"
+                                  className="mt-1 w-full rounded-lg border border-[#F2E3C5] bg-white px-2.5 py-1.5 text-sm text-[#291B16] outline-none focus:border-[#176347]"
                                 />
                               )}
                             </div>
@@ -1690,7 +1690,7 @@ export function OrderUploadForm({
                             {job.jobKind === "office" &&
                             job.detectedPages === null ? (
                               <div className="sm:col-span-3">
-                                <label className="block text-xs font-medium text-[#57534E]">
+                                <label className="block text-xs font-medium text-[#685046]">
                                   Ghi chú cho quầy
                                 </label>
                                 <input
@@ -1703,7 +1703,7 @@ export function OrderUploadForm({
                                     })
                                   }
                                   placeholder="Ví dụ: Căn lề chuẩn trước khi in"
-                                  className="mt-1 w-full rounded-lg border border-[#E6E2DA] bg-white px-2.5 py-1.5 text-sm text-[#18181B] outline-none focus:border-[#1E40AF]"
+                                  className="mt-1 w-full rounded-lg border border-[#F2E3C5] bg-white px-2.5 py-1.5 text-sm text-[#291B16] outline-none focus:border-[#176347]"
                                 />
                               </div>
                             ) : null}
@@ -1720,10 +1720,10 @@ export function OrderUploadForm({
           {/* Step 2: Customer Contact & Submit */}
           <div className="pixel-card p-5 sm:p-6">
             <div className="flex items-center gap-2.5">
-              <span className="font-pixel flex h-7 w-7 items-center justify-center border-2 border-[#241917] bg-[#C82829] text-xs font-bold text-white shadow-[2px_2px_0px_#241917]">
+              <span className="font-pixel flex h-7 w-7 items-center justify-center border-2 border-[#291B16] bg-[#B9231B] text-xs font-bold text-white shadow-[2px_2px_0px_#291B16]">
                 2
               </span>
-              <h2 className="text-base font-bold tracking-tight text-[#241917]">
+              <h2 className="text-base font-bold tracking-tight text-[#291B16]">
                 Thông tin nhận đơn
               </h2>
             </div>
@@ -1732,7 +1732,7 @@ export function OrderUploadForm({
               <div>
                 <label
                   htmlFor="customer-name"
-                  className="block text-sm font-semibold text-[#241917]"
+                  className="block text-sm font-semibold text-[#291B16]"
                 >
                   Tên / Biệt danh nhận đơn
                 </label>
@@ -1744,14 +1744,14 @@ export function OrderUploadForm({
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
                   placeholder="Ví dụ: Minh, Chị Lan"
-                  className="pixel-inset mt-1.5 w-full px-3 py-2 text-sm text-[#241917] outline-none"
+                  className="pixel-inset mt-1.5 w-full px-3 py-2 text-sm text-[#291B16] outline-none"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="customer-phone"
-                  className="block text-sm font-semibold text-[#241917]"
+                  className="block text-sm font-semibold text-[#291B16]"
                 >
                   Số điện thoại (10 số)
                 </label>
@@ -1763,32 +1763,32 @@ export function OrderUploadForm({
                   value={customerPhone}
                   onChange={(e) => setCustomerPhone(e.target.value)}
                   placeholder="0901234567"
-                  className="pixel-inset mt-1.5 w-full px-3 py-2 font-mono text-sm text-[#241917] tabular-nums outline-none"
+                  className="pixel-inset mt-1.5 w-full px-3 py-2 font-mono text-sm text-[#291B16] tabular-nums outline-none"
                 />
-                <p className="mt-1 font-mono text-xs text-[#63534B]">
+                <p className="mt-1 font-mono text-xs text-[#685046]">
                   Bảng công khai chỉ hiện ***
                   {customerPhone.replace(/\D/g, "").slice(-3) || "000"}.
                 </p>
               </div>
             </div>
 
-            <div className="mt-5 border-t-2 border-dashed border-[#241917]/30 pt-5">
+            <div className="mt-5 border-t-2 border-dashed border-[#291B16]/30 pt-5">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <div>
-                  <span className="text-sm font-semibold text-[#63534B]">
+                  <span className="text-sm font-semibold text-[#685046]">
                     {quoteResult?.isPriceEstimate
                       ? "Tổng tạm tính (quầy xác nhận lại)"
                       : "Tổng tiền dự kiến"}
                   </span>
                   {orderChannel === "remote" && !incompleteQuote && !hasRangeErrors && quoteResult?.requiresDeposit && quoteResult.estimatedPriceVnd > 0 ? (
-                    <p className="mt-1 text-xs font-medium text-[#B45309]">
+                    <p className="mt-1 text-xs font-medium text-[#984500]">
                       Đơn đặt từ xa từ {formatVnd(depositThresholdVnd)} trở lên
                       cần chuyển khoản đặt cọc qua VietQR ở bước sau (hoặc nếu
                       đang ở quầy, hãy chọn Đặt in trực tiếp).
                     </p>
                   ) : null}
                 </div>
-                <div className="font-mono text-2xl font-bold text-[#241917] tabular-nums">
+                <div className="font-mono text-2xl font-bold text-[#291B16] tabular-nums">
                   {hasRangeErrors
                     ? "Kiểm tra trang"
                     : incompleteQuote
@@ -1806,13 +1806,13 @@ export function OrderUploadForm({
 
               {submitting ? (
                 <div className="mt-4">
-                  <div className="flex justify-between font-mono text-xs text-[#63534B] tabular-nums">
+                  <div className="flex justify-between font-mono text-xs text-[#685046] tabular-nums">
                     <span>Đang tải tệp lên máy chủ...</span>
                     <span>{uploadProgressPct}%</span>
                   </div>
-                  <div className="mt-1.5 h-3 w-full border-2 border-[#241917] bg-[#EBE1CF]">
+                  <div className="mt-1.5 h-3 w-full border-2 border-[#291B16] bg-[#F2E3C5]">
                     <div
-                      className="h-full bg-[#2B5B84] transition-all duration-150"
+                      className="h-full bg-[#176347] transition-all duration-150"
                       style={{ width: `${uploadProgressPct}%` }}
                     />
                   </div>
@@ -1822,7 +1822,7 @@ export function OrderUploadForm({
               {submitError ? (
                 <div
                   role="alert"
-                  className="mt-4 border-2 border-[#C82829] bg-[#FEE2E2] px-3.5 py-2.5 text-sm font-medium text-[#991B1B]"
+                  className="mt-4 border-2 border-[#B9231B] bg-[#FFD9CB] px-3.5 py-2.5 text-sm font-medium text-[#861B16]"
                 >
                   {submitError}
                 </div>
@@ -1831,7 +1831,7 @@ export function OrderUploadForm({
               <button
                 type="submit"
                 disabled={submitting || jobs.length === 0 || hasRangeErrors}
-                className="pixel-btn mt-5 w-full select-none bg-[#2B5B84] px-5 py-3 text-sm font-bold text-white hover:bg-[#1E4363] disabled:cursor-not-allowed disabled:opacity-50"
+                className="pixel-btn mt-5 w-full select-none bg-[#176347] px-5 py-3 text-sm font-bold text-white hover:bg-[#104632] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {submitting ? "Đang gửi đơn..." : "Gửi đơn in ngay"}
               </button>
@@ -1850,14 +1850,14 @@ export function OrderUploadForm({
 
       {/* Sticky Mobile Summary & Submit Bar */}
       {jobs.length > 0 ? (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-[#241917] bg-[#FFFDF8] px-4 py-3 shadow-[0_-4px_0px_rgba(36,25,23,0.12)] lg:hidden">
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-[#291B16] bg-[#FFFCF2] px-4 py-3 shadow-[0_-4px_0px_rgba(36,25,23,0.12)] lg:hidden">
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
             <div>
-              <p className="font-mono text-[11px] text-[#63534B]">
+              <p className="font-mono text-[11px] text-[#685046]">
                 {jobs.length} mục in ·{" "}
                 {quoteResult?.isPriceEstimate ? "Tạm tính" : "Dự kiến"}
               </p>
-              <p className="font-mono text-lg font-bold text-[#241917] tabular-nums">
+              <p className="font-mono text-lg font-bold text-[#291B16] tabular-nums">
                 {hasRangeErrors
                   ? "Kiểm tra trang"
                   : incompleteQuote
@@ -1871,7 +1871,7 @@ export function OrderUploadForm({
               type="button"
               disabled={submitting || hasRangeErrors}
               onClick={() => formRef.current?.requestSubmit()}
-              className="pixel-btn select-none bg-[#2B5B84] px-5 py-2 text-sm font-bold text-white hover:bg-[#1E4363] disabled:opacity-50"
+              className="pixel-btn select-none bg-[#176347] px-5 py-2 text-sm font-bold text-white hover:bg-[#104632] disabled:opacity-50"
             >
               {submitting ? `${uploadProgressPct}%...` : "Gửi đơn in"}
             </button>
