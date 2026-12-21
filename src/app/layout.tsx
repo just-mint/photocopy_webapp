@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Be_Vietnam_Pro, JetBrains_Mono, Silkscreen } from "next/font/google";
 import { CustomerSupportWidget } from "@/components/CustomerSupportWidget";
 import { PwaServiceWorkerRegistrar } from "@/components/PwaServiceWorkerRegistrar";
+import { TetAmbientLayer } from "@/components/TetAmbientLayer";
 import "./globals.css";
 
 const beVietnamPro = Be_Vietnam_Pro({
@@ -56,6 +57,7 @@ export default function RootLayout({
     >
       <body className="min-h-screen antialiased">
         <PwaServiceWorkerRegistrar />
+        <TetAmbientLayer />
         {children}
         <CustomerSupportWidget />
       </body>

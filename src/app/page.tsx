@@ -55,7 +55,7 @@ export default async function HomePortalPage() {
         <section aria-label="Chọn hình thức đặt in">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h1 className="flex items-center gap-2 text-base font-bold tracking-tight text-[#291B16] sm:text-lg">
-              <PixelMaiIcon size={16} />
+              <PixelMaiIcon size={16} className="tet-mai-twinkle" />
               <span>Chọn cách đặt in của bạn</span>
             </h1>
             {account ? (
@@ -73,14 +73,14 @@ export default async function HomePortalPage() {
 
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
             {/* Option 1: Direct at shop (no login) */}
-            <article className="pixel-card flex flex-col justify-between p-6">
+            <article className="pixel-card tet-step-in-delay-1 group flex flex-col justify-between p-6">
               <div>
                 <div className="flex items-start justify-between gap-3">
                   <span className="flex h-11 w-11 shrink-0 items-center justify-center border-2 border-[#291B16] bg-[#B9231B] text-[#FFC83D] shadow-[2px_2px_0px_#291B16]">
                     <Store className="h-5 w-5" />
                   </span>
                   <span className="inline-flex items-center gap-1.5 border-2 border-[#176347] bg-[#D6EED9] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#104632]">
-                    <PixelLixiIcon size={11} />
+                    <PixelLixiIcon size={11} className="tet-hover-hop" />
                     <span>KHÔNG CẦN ĐĂNG NHẬP</span>
                   </span>
                 </div>
@@ -116,14 +116,14 @@ export default async function HomePortalPage() {
             </article>
 
             {/* Option 2: Remote / At home (login required) */}
-            <article className="pixel-card flex flex-col justify-between p-6">
+            <article className="pixel-card tet-step-in-delay-2 group flex flex-col justify-between p-6">
               <div>
                 <div className="flex items-start justify-between gap-3">
                   <span className="flex h-11 w-11 shrink-0 items-center justify-center border-2 border-[#291B16] bg-[#176347] text-[#FFEDAB] shadow-[2px_2px_0px_#291B16]">
                     <Home className="h-5 w-5" />
                   </span>
                   <span className="inline-flex items-center gap-1.5 border-2 border-[#291B16] bg-[#FFEDAB] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#875500]">
-                    <PixelBanhChungIcon size={11} />
+                    <PixelBanhChungIcon size={11} className="tet-hover-hop" />
                     <span>{account ? "ĐÃ ĐĂNG NHẬP" : "CẦN ĐĂNG NHẬP"}</span>
                   </span>
                 </div>
@@ -170,9 +170,9 @@ export default async function HomePortalPage() {
         </section>
 
         {/* Quick utilities strip */}
-        <section className="pixel-panel flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs">
+        <section className="pixel-panel tet-step-in-delay-2 flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs">
           <p className="flex items-center gap-2 text-[#685046]">
-            <PixelLanternIcon size={14} />
+            <PixelLanternIcon size={14} className="tet-lantern-sway" />
             <span>
               Đã gửi đơn rồi? Kiểm tra mã lấy đồ trên{" "}
               <strong className="text-[#291B16]">

@@ -63,7 +63,7 @@ export async function ShopPublicHeader({
                   <span>{isOpen ? "Đang mở" : "Tạm nghỉ"}</span>
                 </span>
                 <span className="hidden items-center gap-1 border-2 border-[#291B16] bg-[#FFC83D] px-2 py-0.5 font-mono text-[10px] font-bold tracking-wider text-[#291B16] md:inline-flex">
-                  <PixelMaiIcon size={10} />
+                  <PixelMaiIcon size={10} className="tet-mai-twinkle" />
                   <span>TẾT 2027</span>
                 </span>
               </div>

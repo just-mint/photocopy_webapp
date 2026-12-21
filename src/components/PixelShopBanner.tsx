@@ -114,13 +114,17 @@ const SPARKLE_SIZES = [1, 3, 5, 3, 1, 0];
 
 const PETAL_SEEDS = [
   { x: 12, y: 18, phase: 0 },
+  { x: 46, y: 6, phase: 7 },
   { x: 64, y: 42, phase: 4 },
   { x: 112, y: 16, phase: 9 },
+  { x: 148, y: 8, phase: 18 },
   { x: 198, y: 30, phase: 14 },
+  { x: 230, y: 4, phase: 25 },
   { x: 254, y: 12, phase: 21 },
+  { x: 288, y: 36, phase: 31 },
   { x: 332, y: 40, phase: 27 },
   { x: 168, y: 58, phase: 33 },
-  { x: 302, y: 22, phase: 41 },
+  { x: 358, y: 18, phase: 41 },
 ];
 
 const SKY_SPARKLES = [
@@ -128,6 +132,12 @@ const SKY_SPARKLES = [
   { x: 205, y: 15, phase: 2 },
   { x: 283, y: 30, phase: 4 },
   { x: 362, y: 12, phase: 1 },
+];
+
+const FIREWORK_BURSTS = [
+  { cx: 236, cy: 11, offset: 0, primary: "#FF6750", accent: "#FFF79B" },
+  { cx: 344, cy: 14, offset: 22, primary: "#FFC83D", accent: "#FFFCF2" },
+  { cx: 294, cy: 17, offset: 44, primary: "#92CA49", accent: "#FFC83D" },
 ];
 
 interface PixelShopBannerProps {
@@ -246,11 +256,55 @@ export function PixelShopBanner({ isOpen, shopName }: PixelShopBannerProps) {
       rect(cx, cy, 1, 1, LANTERN_CORE);
     }
 
+    function drawFireworkBurst(
+      cx: number,
+      cy: number,
+      phase: number,
+      primary: string,
+      accent: string,
+    ) {
+      // 18-step deterministic pixel starburst (rise -> bloom -> sparkle fade)
+      if (phase >= 18) return;
+      if (phase < 4) {
+        // Rising golden spark trail
+        const ty = cy + (4 - phase) * 4;
+        rect(cx, ty, 1, 2, accent);
+        rect(cx, ty + 2, 1, 2, primary);
+        return;
+      }
+      const step = phase - 4; // 0..13
+      const radius = Math.min(10, 2 + Math.floor(step * 0.8));
+      const dirs = [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+        [0.7, 0.7],
+        [-0.7, 0.7],
+        [0.7, -0.7],
+        [-0.7, -0.7],
+      ];
+      if (step < 4) {
+        rect(cx - 1, cy - 1, 3, 3, accent);
+      }
+      for (let i = 0; i < dirs.length; i++) {
+        const [dx, dy] = dirs[i];
+        const px = Math.round(cx + dx * radius);
+        const py = Math.round(cy + dy * radius + Math.floor(step / 5));
+        if (step < 10) {
+          rect(px, py, 2, 2, i % 2 === 0 ? primary : accent);
+        } else if ((step + i) % 2 === 0) {
+          rect(px, py, 1, 1, accent);
+        }
+      }
+    }
+
     function drawLantern(
       anchorX: number,
       topY: number,
       small: boolean,
       sway: number,
+      pulse: boolean,
     ) {
       // Fixed 2px string anchor at top
       rect(anchorX, topY, 1, 2, INK);
@@ -260,7 +314,7 @@ export function PixelShopBanner({ isOpen, shopName }: PixelShopBannerProps) {
         rect(bx - 2, topY + 2, 5, 1, YELLOW_MID);
         rect(bx - 3, topY + 3, 7, 5, LANTERN_RED);
         rect(bx - 2, topY + 3, 5, 5, LANTERN_MID);
-        rect(bx - 1, topY + 4, 3, 3, LANTERN_GLOW);
+        rect(bx - 1, topY + 4, 3, 3, pulse ? LANTERN_CORE : LANTERN_GLOW);
         rect(bx, topY + 5, 1, 1, LANTERN_CORE);
         rect(bx - 2, topY + 8, 5, 1, YELLOW_MID);
         rect(bx, topY + 9, 1, 3, LANTERN_RED);
@@ -270,7 +324,7 @@ export function PixelShopBanner({ isOpen, shopName }: PixelShopBannerProps) {
         rect(bx - 3, topY + 3, 7, 7, LANTERN_DK);
         rect(bx - 4, topY + 4, 9, 5, LANTERN_RED);
         rect(bx - 2, topY + 4, 5, 5, LANTERN_MID);
-        rect(bx - 1, topY + 5, 3, 3, LANTERN_GLOW);
+        rect(bx - 1, topY + 5, 3, 3, pulse ? LANTERN_CORE : LANTERN_GLOW);
         rect(bx, topY + 5, 1, 2, LANTERN_CORE);
         rect(bx - 2, topY + 10, 5, 1, YELLOW_MID);
         rect(bx - 1, topY + 11, 1, 3, LANTERN_RED);
@@ -305,19 +359,19 @@ export function PixelShopBanner({ isOpen, shopName }: PixelShopBannerProps) {
       }
     }
 
-    function drawMaiBlossom(x: number, y: number) {
-      rect(x, y, 3, 3, MAI_MID);
+    function drawMaiBlossom(x: number, y: number, shimmer = false) {
+      rect(x, y, 3, 3, shimmer ? MAI_LIT : MAI_MID);
       rect(x, y, 2, 1, MAI_LIT);
-      rect(x + 2, y + 2, 1, 1, MAI_SHADE);
+      rect(x + 2, y + 2, 1, 1, shimmer ? MAI_MID : MAI_SHADE);
     }
 
-    function drawLixi(x: number, y: number) {
-      rect(x, y, 3, 5, LANTERN_RED);
-      rect(x, y + 1, 3, 1, YELLOW_MID);
-      rect(x + 1, y + 3, 1, 1, YELLOW_LIT);
+    function drawLixi(x: number, y: number, sway = 0) {
+      rect(x + sway, y, 3, 5, LANTERN_RED);
+      rect(x + sway, y + 1, 3, 1, YELLOW_MID);
+      rect(x + 1 + sway, y + 3, 1, 1, YELLOW_LIT);
     }
 
-    function drawPottedMaiLeft() {
+    function drawPottedMaiLeft(tick: number) {
       // Main lush potted Hoa Mai Vàng flanking left side of shopfront (48,112 · 29x38)
       // Terracotta pot with gold rim
       rect(55, 138, 15, 2, YELLOW_MID);
@@ -339,7 +393,7 @@ export function PixelShopBanner({ isOpen, shopName }: PixelShopBannerProps) {
       rect(71, 123, 2, 2, TREE_MID);
       rect(61, 114, 2, 2, TREE_LIT);
 
-      // Clustered 3x3 golden Hoa Mai blossoms
+      // Clustered 3x3 golden Hoa Mai blossoms with gentle shimmer
       const blooms = [
         [49, 119],
         [53, 116],
@@ -354,16 +408,18 @@ export function PixelShopBanner({ isOpen, shopName }: PixelShopBannerProps) {
         [51, 125],
         [69, 125],
       ];
-      for (const [bx, by] of blooms) {
-        drawMaiBlossom(bx, by);
-      }
+      const shimmerIdx = prefersReducedMotion ? -1 : Math.floor(tick / 4) % blooms.length;
+      blooms.forEach(([bx, by], idx) => {
+        drawMaiBlossom(bx, by, idx === shimmerIdx || idx === (shimmerIdx + 5) % blooms.length);
+      });
 
-      // Hanging red lì xì lucky envelopes
-      drawLixi(54, 123);
-      drawLixi(68, 119);
+      // Gently swaying red lì xì lucky envelopes
+      const lixiSway = prefersReducedMotion ? 0 : (Math.floor(tick / 6) % 2 === 0 ? 0 : 1);
+      drawLixi(54, 123, lixiSway);
+      drawLixi(68, 119, 1 - lixiSway);
     }
 
-    function drawPottedMaiRight() {
+    function drawPottedMaiRight(tick: number) {
       // Companion potted Hoa Mai Vàng at right of entrance (171,116 · 13x33)
       rect(172, 140, 11, 2, YELLOW_MID);
       rect(173, 142, 9, 6, POT_RED);
@@ -384,10 +440,12 @@ export function PixelShopBanner({ isOpen, shopName }: PixelShopBannerProps) {
         [175, 124],
         [179, 126],
       ];
-      for (const [bx, by] of blooms) {
-        drawMaiBlossom(bx, by);
-      }
-      drawLixi(177, 125);
+      const shimmerIdx = prefersReducedMotion ? -1 : Math.floor(tick / 5) % blooms.length;
+      blooms.forEach(([bx, by], idx) => {
+        drawMaiBlossom(bx, by, idx === shimmerIdx);
+      });
+      const lixiSway = prefersReducedMotion ? 0 : (Math.floor(tick / 7) % 2 === 0 ? 0 : -1);
+      drawLixi(177, 125, lixiSway);
     }
 
     function drawBanhChung(x: number, y: number, size: number) {
@@ -404,11 +462,19 @@ export function PixelShopBanner({ isOpen, shopName }: PixelShopBannerProps) {
       rect(0, 30, W, 30, SKY_MID);
       rect(0, 60, W, 84, SKY_LOW);
 
-      // Subtle festive gold sky sparkles (drawn behind architecture)
+      // Subtle festive gold sky sparkles + periodic pixel fireworks (behind architecture)
       const sparkleStep = prefersReducedMotion ? 2 : Math.floor(tick / 3);
       for (const sp of SKY_SPARKLES) {
         const size = SPARKLE_SIZES[(sparkleStep + sp.phase) % SPARKLE_SIZES.length];
         drawSkySparkle(sp.x, sp.y, size);
+      }
+      if (!prefersReducedMotion) {
+        for (const fw of FIREWORK_BURSTS) {
+          const fwPhase = (tick + fw.offset) % 66;
+          drawFireworkBurst(fw.cx, fw.cy, fwPhase, fw.primary, fw.accent);
+        }
+      } else {
+        drawFireworkBurst(344, 14, 9, "#FFC83D", "#FFFCF2");
       }
 
       // Left neighboring building shadow edge & spring green tree canopy with mai buds
@@ -517,11 +583,13 @@ export function PixelShopBanner({ isOpen, shopName }: PixelShopBannerProps) {
 
       // Swaying red lanterns strung across upper balconies
       const swayTick = prefersReducedMotion ? 0 : Math.floor(tick / 3);
+      const pulseTick = prefersReducedMotion ? 0 : Math.floor(tick / 5);
       BALCONY_LANTERN_XS.forEach((lx, idx) => {
         const sway = prefersReducedMotion
           ? 0
           : SWAY_STEPS[(swayTick + idx) % SWAY_STEPS.length];
-        drawLantern(lx, 54, true, sway);
+        const pulse = (pulseTick + idx) % 3 === 0;
+        drawLantern(lx, 54, true, sway, pulse);
       });
 
       // --- PLANE 3: GROUND FLOOR SHOPFRONT, CÂU ĐỐI ĐỎ & FESTIVE AWNING ---
@@ -595,12 +663,13 @@ export function PixelShopBanner({ isOpen, shopName }: PixelShopBannerProps) {
         const sway = prefersReducedMotion
           ? 0
           : SWAY_STEPS[(swayTick + idx * 2) % SWAY_STEPS.length];
-        drawLantern(lx, 118, false, sway);
+        const pulse = (pulseTick + idx) % 2 === 0;
+        drawLantern(lx, 118, false, sway, pulse);
       });
 
       // Potted Hoa Mai Vàng flanking the corner entrance
-      drawPottedMaiLeft();
-      drawPottedMaiRight();
+      drawPottedMaiLeft(tick);
+      drawPottedMaiRight(tick);
 
       // --- PLANE 4: STREET, PARKED SUV, UTILITY POLE & WIRES, FESTIVE SCOOTER ---
       rect(0, 148, W, 20, ROAD_LIT);
@@ -712,10 +781,10 @@ export function PixelShopBanner({ isOpen, shopName }: PixelShopBannerProps) {
   }, [isOpen]);
 
   return (
-    <section className="pixel-card overflow-hidden p-0">
+    <section className="pixel-card tet-step-in overflow-hidden p-0">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#291B16] bg-[#B9231B] px-3 py-1.5 text-xs text-[#FFFCF2]">
         <div className="flex items-center gap-2">
-          <PixelLanternIcon size={14} />
+          <PixelLanternIcon size={14} className="tet-lantern-sway" />
           <span
             className={`inline-block h-2.5 w-2.5 border border-[#291B16] ${
               isOpen ? "bg-[#FFC83D]" : "bg-[#FFEDAB]"
@@ -727,7 +796,7 @@ export function PixelShopBanner({ isOpen, shopName }: PixelShopBannerProps) {
         </div>
         <div className="flex items-center gap-2">
           <span className="inline-flex items-center gap-1.5 border-2 border-[#FFC83D] bg-[#861B16] px-2 py-0.5 font-mono text-[10px] font-bold tracking-wider text-[#FFC83D]">
-            <PixelMaiIcon size={11} />
+            <PixelMaiIcon size={11} className="tet-mai-twinkle" />
             <span>XUÂN ĐINH MÙI · 2027</span>
           </span>
         </div>

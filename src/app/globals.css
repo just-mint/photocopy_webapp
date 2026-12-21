@@ -122,14 +122,32 @@ body {
   filter: drop-shadow(0 2px 0 #291B16);
 }
 
-/* Lacquered red & mai-gold signboard */
+/* Lacquered red & mai-gold signboard with subtle stepped gold sheen */
 .pixel-signboard {
+  position: relative;
+  overflow: hidden;
   background-color: var(--px-vermilion-dark);
   color: var(--px-mai);
   border: 2px solid var(--px-ink);
   box-shadow:
     inset 0 0 0 2px var(--px-mai),
     2px 2px 0px var(--px-ink);
+}
+
+.pixel-signboard::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 35%,
+    rgba(255, 247, 155, 0.32) 48%,
+    rgba(255, 247, 155, 0.32) 54%,
+    transparent 65%
+  );
+  transform: translateX(-140%);
+  animation: tet-sign-sheen 6.5s steps(8) infinite;
 }
 
 .tet-banner-bar {
@@ -210,6 +228,149 @@ textarea:focus-visible {
   outline-offset: 2px;
 }
 
+/* Tết 2027 stepped pixel animations */
+@keyframes tet-petal-fall-a {
+  0% {
+    transform: translate3d(0, -16px, 0) rotate(0deg);
+    opacity: 0;
+  }
+  8% {
+    opacity: 0.9;
+  }
+  25% {
+    transform: translate3d(18px, 24vh, 0) rotate(90deg);
+  }
+  50% {
+    transform: translate3d(-12px, 50vh, 0) rotate(180deg);
+  }
+  75% {
+    transform: translate3d(20px, 76vh, 0) rotate(270deg);
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate3d(4px, 104vh, 0) rotate(360deg);
+    opacity: 0;
+  }
+}
+
+@keyframes tet-petal-fall-b {
+  0% {
+    transform: translate3d(0, -16px, 0) rotate(0deg);
+    opacity: 0;
+  }
+  8% {
+    opacity: 0.85;
+  }
+  30% {
+    transform: translate3d(-20px, 30vh, 0) rotate(-90deg);
+  }
+  60% {
+    transform: translate3d(14px, 62vh, 0) rotate(-180deg);
+  }
+  88% {
+    opacity: 0.8;
+  }
+  100% {
+    transform: translate3d(-10px, 104vh, 0) rotate(-270deg);
+    opacity: 0;
+  }
+}
+
+@keyframes tet-lantern-sway {
+  0%, 100% {
+    transform: rotate(-6deg);
+  }
+  50% {
+    transform: rotate(6deg);
+  }
+}
+
+@keyframes tet-mai-twinkle {
+  0%, 100% {
+    transform: scale(1) rotate(0deg);
+  }
+  50% {
+    transform: scale(1.12) rotate(18deg);
+  }
+}
+
+@keyframes tet-sign-sheen {
+  0%, 76% {
+    transform: translateX(-140%);
+  }
+  100% {
+    transform: translateX(160%);
+  }
+}
+
+@keyframes tet-step-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes tet-icon-hop {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+.tet-petal {
+  position: absolute;
+  top: -12px;
+  background-color: var(--px-mai);
+  box-shadow:
+    inset 1px 1px 0px #FFF79B,
+    1px 1px 0px rgba(41, 27, 22, 0.35);
+  will-change: transform, opacity;
+}
+
+.tet-petal-a {
+  animation-name: tet-petal-fall-a;
+  animation-timing-function: steps(40);
+  animation-iteration-count: infinite;
+}
+
+.tet-petal-b {
+  animation-name: tet-petal-fall-b;
+  animation-timing-function: steps(36);
+  animation-iteration-count: infinite;
+}
+
+.tet-lantern-sway {
+  transform-origin: 50% 0%;
+  animation: tet-lantern-sway 2.6s steps(4) infinite;
+}
+
+.tet-mai-twinkle {
+  transform-origin: 50% 50%;
+  animation: tet-mai-twinkle 3.2s steps(2) infinite;
+}
+
+.tet-step-in {
+  animation: tet-step-in 240ms steps(4) both;
+}
+
+.tet-step-in-delay-1 {
+  animation: tet-step-in 240ms steps(4) 80ms both;
+}
+
+.tet-step-in-delay-2 {
+  animation: tet-step-in 240ms steps(4) 160ms both;
+}
+
+.group:hover .tet-hover-hop {
+  animation: tet-icon-hop 360ms steps(2) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pixel-btn,
   .pixel-btn-sm {
@@ -219,6 +380,18 @@ textarea:focus-visible {
   .pixel-btn:active:not(:disabled),
   .pixel-btn-sm:active:not(:disabled) {
     transform: none;
+  }
+  .tet-ambient-layer {
+    display: none;
+  }
+  .pixel-signboard::after,
+  .tet-lantern-sway,
+  .tet-mai-twinkle,
+  .tet-step-in,
+  .tet-step-in-delay-1,
+  .tet-step-in-delay-2,
+  .group:hover .tet-hover-hop {
+    animation: none !important;
   }
 }
 
