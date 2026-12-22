@@ -41,6 +41,8 @@ Dùng môi trường thử riêng, tệp tự tạo, tài khoản thử và dữ
 | M8 | Mở hai phiên khách và quầy. Báo đã in, nhận thông báo, tải tệp, in, giao | Bảng nhận cập nhật, quầy tải đúng tệp, bản in khớp tùy chọn. Thử cả khi tắt thông báo |
 | M9 | Tạo dữ liệu thử quanh mốc 48 giờ chờ cọc, 24 giờ sau đóng đơn và 14 ngày ảnh hỗ trợ. Mô phỏng lỗi xóa rồi chạy lại | Giữ đơn đã cọc và đơn đang chờ in. Dọn đúng đối tượng đến hạn, báo nhóm lỗi, thử lại thành công, giữ lịch sử và doanh thu |
 | M10 | Khôi phục bản sao dữ liệu thử vào nơi trống. Đối chiếu danh sách đơn, tệp đang xử lý và báo cáo | Ghi thời gian khôi phục, số bản ghi thiếu và cách xử lý tệp thất lạc. Chưa đạt nếu còn sai lệch chưa giải thích |
+| M11 | Cài `print-agent` trên PC Windows thật, chạy `--dry-run`, in tờ hiệu chỉnh 2 mặt, in thử đơn 1 mặt, 2 mặt và 2 trang/mặt. Ngắt mạng hoặc rút giấy/tắt agent giữa chừng | Máy in hiện đúng online/offline, bản in vật lý đúng chiều đảo mặt và số bản (xác nhận trực tiếp trên khay giấy vì mã thoát SumatraPDF không thay thế kiểm tra giấy ra). Khi agent tắt đột ngột lúc đang đẩy lệnh, khởi động lại báo `unknown`, không tự in trùng |
+| M12 | Mở chat hỗ trợ đồng thời trên điện thoại khách và `/counter/support`. Gửi chữ + ảnh, ngắt mạng rồi gửi lại, sửa tin nhắn khi đang gửi, và gửi 2 tin giống hệt liên tiếp | Tin nhắn hiện đúng thứ tự, trạng thái chưa đọc/đã đọc khớp hai phía, Web Push đánh thức khi ẩn tab. Gửi lại khi mất mạng không nhân đôi; sửa nội dung không gây lỗi 409; 2 tin giống nhau có chủ đích đều được gửi |
 
 ## Biên bản 10 đơn liên tiếp
 

@@ -13,10 +13,11 @@ import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   computeAdaptiveChatPollDelayMs,
-  generateClientMessageId,
+  createSupportDraftTracker,
   mergeMessagesBySeq,
   NEAR_BOTTOM_THRESHOLD_PX,
   SUPPORT_BROADCAST_CHANNEL,
+  type SupportDraftTracker,
 } from "@/domain/support-sync";
 import type { BugReportStatus } from "@/domain/types";
 import { uploadSupportImages } from "@/lib/support-upload";
@@ -140,11 +141,10 @@ export function CustomerSupportWidget() {
   const ackedSeqRef = useRef<number>(0);
   const isAnchoredBottomRef = useRef<boolean>(true);
   const chatSendingRef = useRef<boolean>(false);
-  const clientMsgIdRef = useRef<string>(generateClientMessageId());
-  const pendingUploadRef = useRef<{
-    clientMessageId: string;
-    keys: string[];
-  } | null>(null);
+  const draftTrackerRef = useRef<SupportDraftTracker | null>(null);
+  if (!draftTrackerRef.current) {
+    draftTrackerRef.current = createSupportDraftTracker();
+  }
   const broadcastRef = useRef<BroadcastChannel | null>(null);
 
   useEffect(() => {
@@ -613,6 +613,10 @@ export function CustomerSupportWidget() {
     const rawBody = chatBody;
     const trimmed = rawBody.trim();
     const filesSnapshot = chatFiles;
+    const orderIdSnapshot =
+      attachOrderContext && summary.contextOrder
+        ? summary.contextOrder.id
+        : null;
     if (!trimmed && filesSnapshot.length === 0) return;
 
     chatSendingRef.current = true;
@@ -620,23 +624,25 @@ export function CustomerSupportWidget() {
     setChatError(null);
     lastActivityMsRef.current = Date.now();
 
-    const currentClientMessageId = clientMsgIdRef.current;
+    const tracker = draftTrackerRef.current!;
+    const {
+      clientMessageId: currentClientMessageId,
+      cachedUploadKeys,
+    } = tracker.resolveForSend({
+      body: rawBody,
+      files: filesSnapshot,
+      orderId: orderIdSnapshot,
+    });
 
     try {
       let attachmentKeys: string[] = [];
       if (filesSnapshot.length > 0) {
-        // Reuse already-uploaded keys on retry of the same logical message so idempotency succeeds
-        if (
-          pendingUploadRef.current &&
-          pendingUploadRef.current.clientMessageId === currentClientMessageId
-        ) {
-          attachmentKeys = pendingUploadRef.current.keys;
+        // Reuse already-uploaded keys ONLY on an exact idempotent retry of the same draft
+        if (cachedUploadKeys) {
+          attachmentKeys = cachedUploadKeys;
         } else {
           attachmentKeys = await uploadSupportImages(filesSnapshot, "customer");
-          pendingUploadRef.current = {
-            clientMessageId: currentClientMessageId,
-            keys: attachmentKeys,
-          };
+          tracker.cacheUploadKeys(currentClientMessageId, attachmentKeys);
         }
       }
 
@@ -650,10 +656,7 @@ export function CustomerSupportWidget() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           body: trimmed,
-          orderId:
-            attachOrderContext && summary.contextOrder
-              ? summary.contextOrder.id
-              : null,
+          orderId: orderIdSnapshot,
           attachmentKeys,
           clientMessageId: currentClientMessageId,
           ackSeq: canAckOnSend ? deliveryCursorRef.current : undefined,
@@ -672,8 +675,7 @@ export function CustomerSupportWidget() {
       // Only clear composer if user hasn't started typing a new message mid-send
       setChatBody((cur) => (cur === rawBody ? "" : cur));
       setChatFiles((cur) => (cur === filesSnapshot ? [] : cur));
-      pendingUploadRef.current = null;
-      clientMsgIdRef.current = generateClientMessageId();
+      tracker.markSent(currentClientMessageId);
       requestAnimationFrame(() => scrollToBottom());
       broadcastCustomerMutation();
       void runChatSync();
@@ -968,8 +970,6 @@ export function CustomerSupportWidget() {
                         <button
                           type="button"
                           onClick={() => {
-                            pendingUploadRef.current = null;
-                            clientMsgIdRef.current = generateClientMessageId();
                             setChatFiles((prev) =>
                               prev.filter((_, i) => i !== idx),
                             );
@@ -998,8 +998,6 @@ export function CustomerSupportWidget() {
                     multiple
                     className="hidden"
                     onChange={(e) => {
-                      pendingUploadRef.current = null;
-                      clientMsgIdRef.current = generateClientMessageId();
                       handleSelectFiles(
                         e.target.files,
                         chatFiles,
@@ -1022,9 +1020,6 @@ export function CustomerSupportWidget() {
                     rows={1}
                     value={chatBody}
                     onChange={(e) => {
-                      if (!chatSendingRef.current) {
-                        clientMsgIdRef.current = generateClientMessageId();
-                      }
                       setChatBody(e.target.value);
                     }}
                     onKeyDown={(e) => {

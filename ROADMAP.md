@@ -69,6 +69,23 @@ Tài liệu này ghi lại các giai đoạn đã thống nhất để nâng cao
 
 ---
 
+## Phase 4.5 — Nâng cấp vận hành quầy, Xem trước 3D & Hỗ trợ Realtime ✓ Đã hoàn thành
+
+> Các hạng mục bổ sung trước mốc Code Freeze (PR #13–#15 và chủ đề Tết 2027), đóng băng tính năng sau giai đoạn này để tập trung nghiệm thu Giai đoạn 5.
+
+1. **Tự động xoay khổ giấy 3D & Giao diện Pixel Tết 2027 (PR #13, `style/tet-pixel`)**
+   - Đọc kích thước thực của toàn bộ trang PDF đã chọn, tự đóng khung booklet ngang/dọc trên 3D và giữ góc xoay của người dùng.
+   - Bổ sung chủ đề Pixel Tết 2027 đồng bộ với cảnh toà nhà Photocopy 115.
+
+2. **In trực tiếp từ Quầy qua Windows Print Agent (PR #14, `print-agent/`, `src/server/print-dispatch.ts`)**
+   - Hàng đợi điều phối lệnh in (`print_dispatches`), cấu hình nhiều máy in tại `/counter/settings#printers`, tự kiểm tra trùng lặp, hiệu chỉnh lề đảo mặt 2 mặt (`test-sheet.mjs`) và dàn 2 trang/mặt (`impose-2up.mjs`).
+   - Windows Print Agent (`agent.mjs`, `runtime.mjs`) hỗ trợ nhật ký phục hồi khi tắt đột ngột, timeout chủ động cho API/tải PDF và cách ly lỗi vĩnh viễn sang dead-letter.
+
+3. **Chat hỗ trợ Realtime 2 chiều & Trạng thái đã đọc (PR #15, `src/domain/support-sync.ts`, `src/server/support.ts`)**
+   - Đồng bộ phần tin nhắn mới theo số thứ tự (`seq`), trạng thái đã đọc hai phía, chống gửi trùng (`clientMessageId` gắn theo fingerprint bản nháp) và đánh thức qua Web Push.
+
+---
+
 ## Giai đoạn 5 — Kiểm tra trước khi nhận đơn thật
 
 Ưu tiên khách dùng điện thoại. Giữ giao diện pixel hiện tại và tạm dừng thêm tính năng. Bản đã triển khai mới được chủ tiệm dùng thử. Mức 50–100 đơn/ngày là giả định để lập kế hoạch.

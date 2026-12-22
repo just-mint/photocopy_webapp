@@ -1,6 +1,8 @@
 name: Quality checks
 
 on:
+  push:
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -39,3 +41,26 @@ jobs:
       - name: Run isolated browser tests
         if: hashFiles('playwright.config.ts') != ''
         run: npm run test:e2e
+
+  print-agent-windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Syntax check Print Agent modules on Windows
+        run: |
+          foreach ($file in @('print-agent/runtime.mjs', 'print-agent/agent.mjs', 'print-agent/impose-2up.mjs', 'print-agent/test-sheet.mjs')) {
+            node --check $file
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      - name: Run Print Agent runtime tests on Windows
+        run: npx vitest run tests/print-agent.test.ts
