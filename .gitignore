@@ -9,3 +9,7 @@ tsconfig.tsbuildinfo
 .vercel/
 .env*
 !.env.example
+!print-agent/.env.example
+print-agent/bin/
+print-agent/.agent.lock
+print-agent/.dispatch-journal.json*
