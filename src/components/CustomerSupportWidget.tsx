@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ArrowDown,
   Bug,
   ImagePlus,
   MessageSquare,
@@ -10,10 +11,18 @@ import {
 } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  computeAdaptiveChatPollDelayMs,
+  generateClientMessageId,
+  mergeMessagesBySeq,
+  NEAR_BOTTOM_THRESHOLD_PX,
+  SUPPORT_BROADCAST_CHANNEL,
+} from "@/domain/support-sync";
 import type { BugReportStatus } from "@/domain/types";
 import { uploadSupportImages } from "@/lib/support-upload";
 import type {
   CustomerBugReportItem,
+  CustomerChatSyncResult,
   CustomerSupportSummary,
   SupportMessageItem,
 } from "@/server/support";
@@ -87,6 +96,7 @@ export function CustomerSupportWidget() {
   const [chatSending, setChatSending] = useState(false);
   const [chatError, setChatError] = useState<string | null>(null);
   const [attachOrderContext, setAttachOrderContext] = useState(true);
+  const [hasUnseenBelow, setHasUnseenBelow] = useState(false);
 
   // Bug report state
   const [bugs, setBugs] = useState<CustomerBugReportItem[]>([]);
@@ -102,47 +112,288 @@ export function CustomerSupportWidget() {
   const chatFileInputRef = useRef<HTMLInputElement | null>(null);
   const bugFileInputRef = useRef<HTMLInputElement | null>(null);
 
+  // Sync authority, cursors, and race guards
+  const isChatOpenActive =
+    !isHiddenRoute &&
+    open &&
+    activeTab === "chat" &&
+    Boolean(summary?.authenticated);
+  const isChatOpenActiveRef = useRef(isChatOpenActive);
+  isChatOpenActiveRef.current = isChatOpenActive;
+
+  const mountedRef = useRef(true);
+  const conversationIdRef = useRef<string | null>(null);
+
+  const summaryReqGenRef = useRef(0);
+  const summaryAbortRef = useRef<AbortController | null>(null);
+
+  const syncReqGenRef = useRef(0);
+  const syncAbortRef = useRef<AbortController | null>(null);
+  const syncInFlightRef = useRef(false);
+  const pendingImmediateSyncRef = useRef(false);
+  const syncTimerRef = useRef<number | null>(null);
+  const consecutiveErrorsRef = useRef(0);
+  const lastActivityMsRef = useRef<number>(Date.now());
+
+  // Contiguous server delivery cursor (only advances from /sync, NEVER from send response alone)
+  const deliveryCursorRef = useRef<number | undefined>(undefined);
+  const ackedSeqRef = useRef<number>(0);
+  const isAnchoredBottomRef = useRef<boolean>(true);
+  const chatSendingRef = useRef<boolean>(false);
+  const clientMsgIdRef = useRef<string>(generateClientMessageId());
+  const pendingUploadRef = useRef<{
+    clientMessageId: string;
+    keys: string[];
+  } | null>(null);
+  const broadcastRef = useRef<BroadcastChannel | null>(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const postSupportViewToSw = useCallback(
+    (isOpenView: boolean, convId: string | null) => {
+      try {
+        navigator.serviceWorker?.controller?.postMessage({
+          type: "PHOTOCOPY115_SUPPORT_VIEW",
+          role: "customer",
+          open: isOpenView,
+          conversationId: convId,
+        });
+      } catch {
+        // Ignore if service worker controller is unavailable
+      }
+    },
+    [],
+  );
+
+  const checkNearBottom = useCallback((): boolean => {
+    const el = chatScrollRef.current;
+    // Never treat an unmounted/hidden scroll container as "near bottom"
+    if (!el) return false;
+    return (
+      el.scrollHeight - el.scrollTop - el.clientHeight <=
+      NEAR_BOTTOM_THRESHOLD_PX
+    );
+  }, []);
+
+  const scrollToBottom = useCallback(() => {
+    const el = chatScrollRef.current;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
+    isAnchoredBottomRef.current = true;
+    setHasUnseenBelow(false);
+  }, []);
+
+  const broadcastCustomerMutation = useCallback(() => {
+    try {
+      broadcastRef.current?.postMessage({
+        type: "chat_mutated",
+        scope: "customer",
+      });
+    } catch {
+      // Ignore closed channel
+    }
+  }, []);
+
   const refreshSummary = useCallback(async () => {
-    if (isHiddenRoute) return;
+    // When chat tab is open, Customer Chat Sync is the sole unread authority
+    if (isHiddenRoute || isChatOpenActiveRef.current) return;
+
+    summaryAbortRef.current?.abort();
+    const controller = new AbortController();
+    summaryAbortRef.current = controller;
+    const reqGen = ++summaryReqGenRef.current;
+
     try {
       const qs = contextOrderId
         ? `?orderId=${encodeURIComponent(contextOrderId)}`
         : "";
       const res = await fetch(`/api/support/customer/summary${qs}`, {
         cache: "no-store",
+        signal: controller.signal,
       });
       if (!res.ok) return;
       const data = (await res.json()) as SummaryResponse;
+      if (reqGen !== summaryReqGenRef.current || isChatOpenActiveRef.current) {
+        return;
+      }
       setSummary(data);
     } catch {
-      // Ignore transient offline errors
+      // Ignore abort / transient offline errors
     }
   }, [contextOrderId, isHiddenRoute]);
 
-  const loadChat = useCallback(async (markRead: boolean = true) => {
-    try {
-      const res = await fetch(
-        `/api/support/customer/chat?markRead=${markRead ? "1" : "0"}`,
-        { cache: "no-store" },
-      );
-      if (!res.ok) return;
-      const data = (await res.json()) as { messages: SupportMessageItem[] };
-      setMessages(data.messages ?? []);
-      if (markRead) {
-        setSummary((prev) =>
-          prev && prev.authenticated
-            ? {
-                ...prev,
-                unreadChatCount: 0,
-                totalUnreadCount: prev.unreadBugCount,
-              }
-            : prev,
-        );
+  const runChatSync = useCallback(
+    async (opts?: { forceFull?: boolean; explicitAckSeq?: number }) => {
+      if (!isChatOpenActiveRef.current) return;
+      if (syncInFlightRef.current) {
+        pendingImmediateSyncRef.current = true;
+        return;
       }
-    } catch {
-      // Ignore polling error
-    }
-  }, []);
+
+      syncInFlightRef.current = true;
+      const controller = new AbortController();
+      syncAbortRef.current = controller;
+      const reqGen = ++syncReqGenRef.current;
+
+      const isVisible =
+        typeof document !== "undefined" &&
+        document.visibilityState === "visible";
+      const nearBottomBefore = checkNearBottom();
+      isAnchoredBottomRef.current = nearBottomBefore;
+
+      // Cap acknowledgements strictly at the contiguous server delivery cursor
+      const contiguousSeq = deliveryCursorRef.current ?? 0;
+      const desiredAck =
+        opts?.explicitAckSeq !== undefined
+          ? Math.min(opts.explicitAckSeq, contiguousSeq)
+          : isVisible && nearBottomBefore && contiguousSeq > ackedSeqRef.current
+            ? contiguousSeq
+            : undefined;
+
+      const payload: {
+        afterSeq?: number;
+        ackSeq?: number;
+        orderId?: string | null;
+      } = {
+        orderId: contextOrderId,
+      };
+      if (!opts?.forceFull && deliveryCursorRef.current !== undefined) {
+        payload.afterSeq = deliveryCursorRef.current;
+      }
+      if (desiredAck !== undefined && desiredAck > ackedSeqRef.current) {
+        payload.ackSeq = desiredAck;
+      }
+
+      let shouldFollowUpImmediately = false;
+
+      try {
+        const res = await fetch("/api/support/customer/chat/sync", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          cache: "no-store",
+          signal: controller.signal,
+          body: JSON.stringify(payload),
+        });
+
+        if (!res.ok) {
+          if (reqGen === syncReqGenRef.current) {
+            consecutiveErrorsRef.current += 1;
+          }
+          return;
+        }
+
+        const data = (await res.json()) as CustomerChatSyncResult;
+        if (
+          !mountedRef.current ||
+          reqGen !== syncReqGenRef.current ||
+          !isChatOpenActiveRef.current
+        ) {
+          return;
+        }
+
+        consecutiveErrorsRef.current = 0;
+        if (data.conversationId) {
+          conversationIdRef.current = data.conversationId;
+          postSupportViewToSw(true, data.conversationId);
+        }
+        ackedSeqRef.current = Math.max(ackedSeqRef.current, data.acknowledgedSeq);
+        deliveryCursorRef.current = data.nextCursor;
+
+        // Capture scroll anchor BEFORE mutating message list
+        const anchorNow = checkNearBottom();
+        isAnchoredBottomRef.current = anchorNow;
+
+        let newIncomingCount = 0;
+
+        if (data.isDelta) {
+          if (data.messages.length > 0) {
+            lastActivityMsRef.current = Date.now();
+            newIncomingCount = data.messages.filter(
+              (m) => m.senderRole === "counter",
+            ).length;
+            setMessages((prev) => mergeMessagesBySeq(prev, data.messages));
+          }
+        } else {
+          setMessages(data.messages);
+          if (data.messages.length > 0) {
+            lastActivityMsRef.current = Date.now();
+          }
+        }
+
+        // Only auto-ack contiguous delivered cursor when visible & anchored at bottom
+        const willAutoAckNow =
+          isVisible &&
+          (anchorNow || !data.isDelta) &&
+          !data.hasMore &&
+          data.nextCursor > ackedSeqRef.current;
+
+        setSummary({
+          authenticated: true,
+          ...data.summary,
+          unreadChatCount: willAutoAckNow ? 0 : data.summary.unreadChatCount,
+          totalUnreadCount:
+            (willAutoAckNow ? 0 : data.summary.unreadChatCount) +
+            data.summary.unreadBugCount,
+        });
+
+        if (!data.isDelta || (newIncomingCount > 0 && anchorNow)) {
+          requestAnimationFrame(() => scrollToBottom());
+        } else if (newIncomingCount > 0 && !anchorNow) {
+          setHasUnseenBelow(true);
+        }
+
+        if (data.hasMore || willAutoAckNow) {
+          shouldFollowUpImmediately = true;
+        }
+      } catch {
+        if (
+          mountedRef.current &&
+          reqGen === syncReqGenRef.current &&
+          !controller.signal.aborted
+        ) {
+          consecutiveErrorsRef.current += 1;
+        }
+      } finally {
+        // Only the active generation may release single-flight lock & schedule the next timer
+        if (mountedRef.current && reqGen === syncReqGenRef.current) {
+          syncInFlightRef.current = false;
+          if (
+            isChatOpenActiveRef.current &&
+            (shouldFollowUpImmediately || pendingImmediateSyncRef.current)
+          ) {
+            pendingImmediateSyncRef.current = false;
+            if (syncTimerRef.current !== null) {
+              window.clearTimeout(syncTimerRef.current);
+              syncTimerRef.current = null;
+            }
+            syncTimerRef.current = window.setTimeout(() => {
+              void runChatSync();
+            }, 80);
+          } else if (isChatOpenActiveRef.current) {
+            const delay = computeAdaptiveChatPollDelayMs({
+              isOpen: true,
+              lastActivityMs: lastActivityMsRef.current,
+              consecutiveErrors: consecutiveErrorsRef.current,
+            });
+            if (syncTimerRef.current !== null) {
+              window.clearTimeout(syncTimerRef.current);
+            }
+            if (document.visibilityState === "visible") {
+              syncTimerRef.current = window.setTimeout(() => {
+                void runChatSync();
+              }, delay);
+            }
+          }
+        }
+      }
+    },
+    [checkNearBottom, contextOrderId, postSupportViewToSw, scrollToBottom],
+  );
 
   const loadBugs = useCallback(async (markRead: boolean = true) => {
     try {
@@ -169,59 +420,167 @@ export function CustomerSupportWidget() {
     }
   }, []);
 
-  // Poll summary for unread badge when widget is closed (visibility-aware)
+  // Poll summary ONLY when chat tab is NOT open (avoids competing unread authority!)
   useEffect(() => {
     if (isHiddenRoute) return;
+    if (isChatOpenActive) {
+      summaryAbortRef.current?.abort();
+      return;
+    }
+
     void refreshSummary();
 
     const id = window.setInterval(() => {
-      if (document.visibilityState === "visible") {
+      if (document.visibilityState === "visible" && !isChatOpenActiveRef.current) {
         void refreshSummary();
       }
     }, 20000);
 
-    const onVisibility = () => {
-      if (document.visibilityState === "visible") {
+    const onFocusOrVis = () => {
+      if (document.visibilityState === "visible" && !isChatOpenActiveRef.current) {
         void refreshSummary();
       }
     };
-    document.addEventListener("visibilitychange", onVisibility);
+    document.addEventListener("visibilitychange", onFocusOrVis);
+    window.addEventListener("focus", onFocusOrVis);
     return () => {
       window.clearInterval(id);
-      document.removeEventListener("visibilitychange", onVisibility);
+      document.removeEventListener("visibilitychange", onFocusOrVis);
+      window.removeEventListener("focus", onFocusOrVis);
     };
-  }, [isHiddenRoute, refreshSummary]);
+  }, [isChatOpenActive, isHiddenRoute, refreshSummary]);
 
   // Reset attachOrderContext toggle whenever customer visits a new order page
   useEffect(() => {
     setAttachOrderContext(Boolean(contextOrderId));
   }, [contextOrderId]);
 
-  // Load & poll active tab data while popover is open
+  // Open-tab lifecycle: run unified sync for chat, or load bugs for bug tab
   useEffect(() => {
-    if (!open || !summary?.authenticated) return;
+    if (isHiddenRoute || !open || !summary?.authenticated) {
+      syncAbortRef.current?.abort();
+      syncReqGenRef.current += 1;
+      syncInFlightRef.current = false;
+      pendingImmediateSyncRef.current = false;
+      if (syncTimerRef.current !== null) {
+        window.clearTimeout(syncTimerRef.current);
+        syncTimerRef.current = null;
+      }
+      postSupportViewToSw(false, null);
+      return;
+    }
 
     if (activeTab === "chat") {
-      setChatLoading(true);
-      void loadChat(true).finally(() => setChatLoading(false));
-      const id = window.setInterval(() => {
-        if (document.visibilityState === "visible") {
-          void loadChat(true);
+      summaryAbortRef.current?.abort();
+      lastActivityMsRef.current = Date.now();
+      consecutiveErrorsRef.current = 0;
+      setHasUnseenBelow(false);
+      isAnchoredBottomRef.current = true;
+      postSupportViewToSw(true, conversationIdRef.current);
+
+      // Reopening a long conversation remounts scroll container at top: anchor back to bottom immediately
+      requestAnimationFrame(() => scrollToBottom());
+
+      const needsFull = deliveryCursorRef.current === undefined;
+      setChatLoading(needsFull);
+
+      void runChatSync({ forceFull: needsFull }).finally(() => {
+        if (mountedRef.current) setChatLoading(false);
+      });
+
+      const onWakeup = () => {
+        if (document.visibilityState === "visible" && isChatOpenActiveRef.current) {
+          lastActivityMsRef.current = Date.now();
+          void runChatSync();
         }
-      }, 5000);
-      return () => window.clearInterval(id);
+      };
+      document.addEventListener("visibilitychange", onWakeup);
+      window.addEventListener("focus", onWakeup);
+
+      return () => {
+        document.removeEventListener("visibilitychange", onWakeup);
+        window.removeEventListener("focus", onWakeup);
+        syncAbortRef.current?.abort();
+        syncReqGenRef.current += 1;
+        syncInFlightRef.current = false;
+        pendingImmediateSyncRef.current = false;
+        if (syncTimerRef.current !== null) {
+          window.clearTimeout(syncTimerRef.current);
+          syncTimerRef.current = null;
+        }
+        postSupportViewToSw(false, null);
+      };
     }
 
+    // Bug tab active
+    syncAbortRef.current?.abort();
+    syncReqGenRef.current += 1;
+    syncInFlightRef.current = false;
+    pendingImmediateSyncRef.current = false;
+    if (syncTimerRef.current !== null) {
+      window.clearTimeout(syncTimerRef.current);
+      syncTimerRef.current = null;
+    }
+    postSupportViewToSw(false, null);
     setBugsLoading(true);
-    void loadBugs(true).finally(() => setBugsLoading(false));
-  }, [activeTab, loadBugs, loadChat, open, summary?.authenticated]);
+    void loadBugs(true).finally(() => {
+      if (mountedRef.current) setBugsLoading(false);
+    });
+  }, [
+    activeTab,
+    isHiddenRoute,
+    loadBugs,
+    open,
+    postSupportViewToSw,
+    runChatSync,
+    scrollToBottom,
+    summary?.authenticated,
+  ]);
 
-  // Auto-scroll to newest message
+  // Cross-tab BroadcastChannel + Service Worker push instant wakeup
   useEffect(() => {
-    if (open && activeTab === "chat" && chatScrollRef.current) {
-      chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight;
+    if (isHiddenRoute) return;
+
+    const triggerWake = () => {
+      if (isChatOpenActiveRef.current) {
+        lastActivityMsRef.current = Date.now();
+        void runChatSync();
+      } else {
+        void refreshSummary();
+      }
+    };
+
+    if (typeof BroadcastChannel !== "undefined") {
+      try {
+        const ch = new BroadcastChannel(SUPPORT_BROADCAST_CHANNEL);
+        broadcastRef.current = ch;
+        ch.onmessage = (event) => {
+          if (
+            event.data?.type === "chat_mutated" &&
+            event.data?.scope === "customer"
+          ) {
+            triggerWake();
+          }
+        };
+      } catch {
+        broadcastRef.current = null;
+      }
     }
-  }, [activeTab, messages.length, open]);
+
+    const onSwMessage = (event: MessageEvent) => {
+      if (event.data?.type === "PHOTOCOPY115_PUSH") {
+        triggerWake();
+      }
+    };
+    const sw = typeof navigator !== "undefined" ? navigator.serviceWorker : null;
+    sw?.addEventListener("message", onSwMessage);
+
+    return () => {
+      sw?.removeEventListener("message", onSwMessage);
+      broadcastRef.current?.close();
+      broadcastRef.current = null;
+    };
+  }, [isHiddenRoute, refreshSummary, runChatSync]);
 
   if (isHiddenRoute || !summary?.authenticated) {
     return null;
@@ -250,16 +609,41 @@ export function CustomerSupportWidget() {
   };
 
   const handleSendChat = async () => {
-    const trimmed = chatBody.trim();
-    if (!trimmed && chatFiles.length === 0) return;
+    if (chatSendingRef.current) return;
+    const rawBody = chatBody;
+    const trimmed = rawBody.trim();
+    const filesSnapshot = chatFiles;
+    if (!trimmed && filesSnapshot.length === 0) return;
+
+    chatSendingRef.current = true;
     setChatSending(true);
     setChatError(null);
+    lastActivityMsRef.current = Date.now();
+
+    const currentClientMessageId = clientMsgIdRef.current;
 
     try {
-      const attachmentKeys =
-        chatFiles.length > 0
-          ? await uploadSupportImages(chatFiles, "customer")
-          : [];
+      let attachmentKeys: string[] = [];
+      if (filesSnapshot.length > 0) {
+        // Reuse already-uploaded keys on retry of the same logical message so idempotency succeeds
+        if (
+          pendingUploadRef.current &&
+          pendingUploadRef.current.clientMessageId === currentClientMessageId
+        ) {
+          attachmentKeys = pendingUploadRef.current.keys;
+        } else {
+          attachmentKeys = await uploadSupportImages(filesSnapshot, "customer");
+          pendingUploadRef.current = {
+            clientMessageId: currentClientMessageId,
+            keys: attachmentKeys,
+          };
+        }
+      }
+
+      const canAckOnSend =
+        document.visibilityState === "visible" &&
+        isAnchoredBottomRef.current &&
+        (deliveryCursorRef.current ?? 0) > 0;
 
       const res = await fetch("/api/support/customer/chat", {
         method: "POST",
@@ -271,6 +655,8 @@ export function CustomerSupportWidget() {
               ? summary.contextOrder.id
               : null,
           attachmentKeys,
+          clientMessageId: currentClientMessageId,
+          ackSeq: canAckOnSend ? deliveryCursorRef.current : undefined,
         }),
       });
       const data = (await res.json()) as {
@@ -280,14 +666,23 @@ export function CustomerSupportWidget() {
       if (!res.ok || !data.message) {
         throw new Error(data.error ?? "Không gửi được tin nhắn.");
       }
-      setMessages((prev) => [...prev, data.message!]);
-      setChatBody("");
-      setChatFiles([]);
+
+      // Display immediately via deduplicated merge, WITHOUT advancing deliveryCursorRef
+      setMessages((prev) => mergeMessagesBySeq(prev, [data.message!]));
+      // Only clear composer if user hasn't started typing a new message mid-send
+      setChatBody((cur) => (cur === rawBody ? "" : cur));
+      setChatFiles((cur) => (cur === filesSnapshot ? [] : cur));
+      pendingUploadRef.current = null;
+      clientMsgIdRef.current = generateClientMessageId();
+      requestAnimationFrame(() => scrollToBottom());
+      broadcastCustomerMutation();
+      void runChatSync();
     } catch (err) {
       setChatError(
         err instanceof Error ? err.message : "Gửi tin nhắn thất bại.",
       );
     } finally {
+      chatSendingRef.current = false;
       setChatSending(false);
     }
   };
@@ -408,7 +803,7 @@ export function CustomerSupportWidget() {
 
           {/* Tab Body */}
           {activeTab === "chat" ? (
-            <div className="flex min-h-0 flex-1 flex-col bg-[#FFFCF2]">
+            <div className="relative flex min-h-0 flex-1 flex-col bg-[#FFFCF2]">
               {!summary.shop.isOpen ? (
                 <div className="border-b-2 border-[#984500] bg-[#FFEDAB] px-3 py-2 text-[11px] font-medium text-[#875500]">
                   Tiệm đang tạm nghỉ ({summary.shop.openingHoursText}). Bạn cứ
@@ -418,6 +813,19 @@ export function CustomerSupportWidget() {
 
               <div
                 ref={chatScrollRef}
+                onScroll={() => {
+                  const near = checkNearBottom();
+                  isAnchoredBottomRef.current = near;
+                  const contiguous = deliveryCursorRef.current ?? 0;
+                  if (near && hasUnseenBelow) {
+                    setHasUnseenBelow(false);
+                    if (contiguous > ackedSeqRef.current) {
+                      void runChatSync({
+                        explicitAckSeq: contiguous,
+                      });
+                    }
+                  }
+                }}
                 className="flex-1 space-y-2.5 overflow-y-auto p-3"
               >
                 {chatLoading && messages.length === 0 ? (
@@ -483,6 +891,11 @@ export function CustomerSupportWidget() {
                                   <img
                                     src={url}
                                     alt={`Ảnh đính kèm ${idx + 1}`}
+                                    onLoad={() => {
+                                      if (isAnchoredBottomRef.current) {
+                                        scrollToBottom();
+                                      }
+                                    }}
                                     className="h-20 w-full object-cover"
                                   />
                                 </a>
@@ -503,6 +916,25 @@ export function CustomerSupportWidget() {
                   })
                 )}
               </div>
+
+              {hasUnseenBelow ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    scrollToBottom();
+                    const contiguous = deliveryCursorRef.current ?? 0;
+                    if (contiguous > ackedSeqRef.current) {
+                      void runChatSync({
+                        explicitAckSeq: contiguous,
+                      });
+                    }
+                  }}
+                  className="pixel-btn-sm absolute bottom-16 left-1/2 z-10 inline-flex -translate-x-1/2 items-center gap-1 bg-[#B9231B] px-2.5 py-1 text-[11px] font-bold text-white shadow-[2px_2px_0px_#291B16]"
+                >
+                  <span>Tin nhắn mới</span>
+                  <ArrowDown className="h-3 w-3" />
+                </button>
+              ) : null}
 
               {/* Chat composer */}
               <div className="border-t-2 border-[#291B16] bg-[#FFF3D9] p-2.5">
@@ -535,11 +967,13 @@ export function CustomerSupportWidget() {
                         </span>
                         <button
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
+                            pendingUploadRef.current = null;
+                            clientMsgIdRef.current = generateClientMessageId();
                             setChatFiles((prev) =>
                               prev.filter((_, i) => i !== idx),
-                            )
-                          }
+                            );
+                          }}
                           aria-label="Xóa ảnh"
                           className="text-[#B9231B]"
                         >
@@ -564,6 +998,8 @@ export function CustomerSupportWidget() {
                     multiple
                     className="hidden"
                     onChange={(e) => {
+                      pendingUploadRef.current = null;
+                      clientMsgIdRef.current = generateClientMessageId();
                       handleSelectFiles(
                         e.target.files,
                         chatFiles,
@@ -585,9 +1021,18 @@ export function CustomerSupportWidget() {
                   <textarea
                     rows={1}
                     value={chatBody}
-                    onChange={(e) => setChatBody(e.target.value)}
+                    onChange={(e) => {
+                      if (!chatSendingRef.current) {
+                        clientMsgIdRef.current = generateClientMessageId();
+                      }
+                      setChatBody(e.target.value);
+                    }}
                     onKeyDown={(e) => {
-                      if (e.key === "Enter" && !e.shiftKey) {
+                      if (
+                        e.key === "Enter" &&
+                        !e.shiftKey &&
+                        !e.nativeEvent.isComposing
+                      ) {
                         e.preventDefault();
                         void handleSendChat();
                       }

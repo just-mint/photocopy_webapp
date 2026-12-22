@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ArrowDown,
   Bug,
   Check,
   ImagePlus,
@@ -13,12 +14,21 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ORDER_STATUS_META } from "@/domain/labels";
+import {
+  computeAdaptiveChatPollDelayMs,
+  COUNTER_SUPPORT_EVENT,
+  generateClientMessageId,
+  mergeMessagesBySeq,
+  NEAR_BOTTOM_THRESHOLD_PX,
+  SUPPORT_BROADCAST_CHANNEL,
+} from "@/domain/support-sync";
 import type { BugReportStatus } from "@/domain/types";
 import { uploadSupportImages } from "@/lib/support-upload";
 import type {
   CounterBugReportItem,
   CounterConversationDetail,
   CounterConversationSummaryItem,
+  CounterSupportSyncResult,
   CounterSupportUnreadCounts,
   SupportMessageItem,
 } from "@/server/support";
@@ -63,12 +73,6 @@ function formatDateTimeVi(iso: string): string {
   }
 }
 
-function notifyNavBadge() {
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new Event("counter-support-updated"));
-  }
-}
-
 export function CounterSupportClient({
   initialUnread,
   initialConversations,
@@ -86,12 +90,16 @@ export function CounterSupportClient({
   );
   const [detail, setDetail] = useState<CounterConversationDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [hasUnseenBelow, setHasUnseenBelow] = useState(false);
 
-  // Reply composer state
-  const [replyBody, setReplyBody] = useState("");
-  const [replyFiles, setReplyFiles] = useState<File[]>([]);
+  // Per-conversation reply drafts & attachments so switching customers never loses text
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const [replyFilesByConv, setReplyFilesByConv] = useState<
+    Record<string, File[]>
+  >({});
   const [replySending, setReplySending] = useState(false);
   const [replyError, setReplyError] = useState<string | null>(null);
+
   const replyFileInputRef = useRef<HTMLInputElement | null>(null);
   const chatScrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -104,139 +112,508 @@ export function CounterSupportClient({
   const [savingBugId, setSavingBugId] = useState<string | null>(null);
   const [bugSaveNotice, setBugSaveNotice] = useState<string | null>(null);
 
-  const refreshUnread = useCallback(async () => {
-    try {
-      const res = await fetch("/api/counter/support/unread", {
-        cache: "no-store",
-      });
-      if (!res.ok) return;
-      const data = (await res.json()) as CounterSupportUnreadCounts;
-      setUnread(data);
-    } catch {
-      // Ignore polling errors
-    }
+  // Sync & race guards
+  const mountedRef = useRef(true);
+  const subTabRef = useRef(subTab);
+  subTabRef.current = subTab;
+  const selectedConvIdRef = useRef(selectedConvId);
+  selectedConvIdRef.current = selectedConvId;
+
+  const syncReqGenRef = useRef(0);
+  const syncAbortRef = useRef<AbortController | null>(null);
+  const syncInFlightRef = useRef(false);
+  const pendingImmediateSyncRef = useRef(false);
+  const syncTimerRef = useRef<number | null>(null);
+  const consecutiveErrorsRef = useRef(0);
+  const lastActivityMsRef = useRef<number>(Date.now());
+
+  // Contiguous server delivery cursor (only advances from /sync)
+  const deliveryCursorRef = useRef<number | undefined>(undefined);
+  const ackedSeqRef = useRef<number>(0);
+  const isAnchoredBottomRef = useRef<boolean>(true);
+  const replySendingRef = useRef<boolean>(false);
+  const clientMsgIdsByConvRef = useRef<Record<string, string>>({});
+  const pendingUploadsByConvRef = useRef<
+    Record<string, { clientMessageId: string; keys: string[] }>
+  >({});
+  const broadcastRef = useRef<BroadcastChannel | null>(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
   }, []);
 
-  const refreshConversations = useCallback(async () => {
-    try {
-      const res = await fetch("/api/counter/support/conversations", {
-        cache: "no-store",
-      });
-      if (!res.ok) return;
-      const data = (await res.json()) as {
-        conversations: CounterConversationSummaryItem[];
-      };
-      setConversations(data.conversations ?? []);
-    } catch {
-      // Ignore polling errors
-    }
-  }, []);
-
-  const loadConversationDetail = useCallback(
-    async (convId: string, markRead: boolean = true) => {
+  const postSupportViewToSw = useCallback(
+    (isOpenView: boolean, convId: string | null) => {
       try {
-        const res = await fetch(
-          `/api/counter/support/conversations/${convId}?markRead=${markRead ? "1" : "0"}`,
-          { cache: "no-store" },
-        );
-        if (!res.ok) return;
-        const data = (await res.json()) as CounterConversationDetail;
-        setDetail(data);
-        if (markRead) {
-          setConversations((prev) =>
-            prev.map((c) =>
-              c.id === convId ? { ...c, unreadForCounter: 0 } : c,
-            ),
-          );
-          void refreshUnread();
-          notifyNavBadge();
-        }
+        navigator.serviceWorker?.controller?.postMessage({
+          type: "PHOTOCOPY115_SUPPORT_VIEW",
+          role: "counter",
+          open: isOpenView,
+          conversationId: convId,
+        });
       } catch {
-        // Ignore polling errors
+        // Ignore if service worker controller is unavailable
       }
     },
-    [refreshUnread],
+    [],
   );
 
-  const refreshBugs = useCallback(async () => {
-    try {
-      const res = await fetch("/api/counter/support/bugs?status=all", {
-        cache: "no-store",
-      });
-      if (!res.ok) return;
-      const data = (await res.json()) as { bugs: CounterBugReportItem[] };
-      setBugs(data.bugs ?? []);
-    } catch {
-      // Ignore polling errors
+  const getClientMsgIdForConv = (convId: string): string => {
+    if (!clientMsgIdsByConvRef.current[convId]) {
+      clientMsgIdsByConvRef.current[convId] = generateClientMessageId();
+    }
+    return clientMsgIdsByConvRef.current[convId];
+  };
+
+  const resetDraftIdForConv = (convId: string, clearUploadCache: boolean = false) => {
+    if (!replySendingRef.current) {
+      clientMsgIdsByConvRef.current[convId] = generateClientMessageId();
+      if (clearUploadCache) {
+        delete pendingUploadsByConvRef.current[convId];
+      }
+    }
+  };
+
+  // Same-window badge update ONLY (never triggers another sync loop across tabs!)
+  const notifyLocalNavBadge = useCallback((totalUnread: number) => {
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent(COUNTER_SUPPORT_EVENT, {
+          detail: { totalUnread },
+        }),
+      );
     }
   }, []);
 
-  // Load selected conversation on mount / switch
-  useEffect(() => {
-    if (!selectedConvId) {
-      setDetail(null);
-      return;
+  // Cross-tab notification ONLY on actual operator mutations (send message / update bug / ack)
+  const broadcastCounterMutation = useCallback(() => {
+    try {
+      broadcastRef.current?.postMessage({
+        type: "chat_mutated",
+        scope: "counter",
+      });
+    } catch {
+      // Ignore closed BroadcastChannel
     }
-    setDetailLoading(true);
-    void loadConversationDetail(selectedConvId, true).finally(() =>
-      setDetailLoading(false),
+  }, []);
+
+  const checkNearBottom = useCallback((): boolean => {
+    const el = chatScrollRef.current;
+    // Never treat an unmounted/hidden scroll container as "near bottom"
+    if (!el) return false;
+    return (
+      el.scrollHeight - el.scrollTop - el.clientHeight <=
+      NEAR_BOTTOM_THRESHOLD_PX
     );
-  }, [loadConversationDetail, selectedConvId]);
+  }, []);
 
-  // Auto-scroll chat log when messages update
-  useEffect(() => {
-    if (subTab === "chats" && chatScrollRef.current) {
-      chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight;
-    }
-  }, [detail?.messages.length, subTab]);
+  const scrollToBottom = useCallback(() => {
+    const el = chatScrollRef.current;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
+    isAnchoredBottomRef.current = true;
+    setHasUnseenBelow(false);
+  }, []);
 
-  // Visibility-aware polling for active conversations & bugs
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      if (document.visibilityState !== "visible") return;
-      void refreshUnread();
-      if (subTab === "chats") {
-        void refreshConversations();
-        if (selectedConvId) {
-          void loadConversationDetail(selectedConvId, true);
-        }
-      } else {
-        void refreshBugs();
+  const runCounterSync = useCallback(
+    async (opts?: { forceFull?: boolean; explicitAckSeq?: number }) => {
+      if (syncInFlightRef.current) {
+        pendingImmediateSyncRef.current = true;
+        return;
       }
-    }, 6000);
 
-    return () => window.clearInterval(id);
-  }, [
-    loadConversationDetail,
-    refreshBugs,
-    refreshConversations,
-    refreshUnread,
-    selectedConvId,
-    subTab,
-  ]);
+      syncInFlightRef.current = true;
+      const controller = new AbortController();
+      syncAbortRef.current = controller;
+      const reqGen = ++syncReqGenRef.current;
+      const convIdAtStart =
+        subTabRef.current === "chats" ? selectedConvIdRef.current : null;
+
+      const isVisible =
+        typeof document !== "undefined" &&
+        document.visibilityState === "visible";
+      const nearBottomBefore = checkNearBottom();
+      isAnchoredBottomRef.current = nearBottomBefore;
+
+      // Cap acknowledgements strictly at the contiguous server delivery cursor
+      const contiguousSeq = deliveryCursorRef.current ?? 0;
+      const desiredAck =
+        convIdAtStart && opts?.explicitAckSeq !== undefined
+          ? Math.min(opts.explicitAckSeq, contiguousSeq)
+          : convIdAtStart &&
+              isVisible &&
+              nearBottomBefore &&
+              contiguousSeq > ackedSeqRef.current
+            ? contiguousSeq
+            : undefined;
+
+      const payload: {
+        selectedConvId: string | null;
+        afterSeq?: number;
+        ackSeq?: number;
+        fullDetail?: boolean;
+        includeBugs?: boolean;
+      } = {
+        selectedConvId: convIdAtStart,
+        includeBugs: subTabRef.current === "bugs",
+      };
+
+      if (convIdAtStart) {
+        if (opts?.forceFull || deliveryCursorRef.current === undefined) {
+          payload.fullDetail = true;
+        } else {
+          payload.afterSeq = deliveryCursorRef.current;
+        }
+        if (desiredAck !== undefined && desiredAck > ackedSeqRef.current) {
+          payload.ackSeq = desiredAck;
+        }
+      }
+
+      let shouldFollowUpImmediately = false;
+      const didSendAck = payload.ackSeq !== undefined;
+
+      try {
+        const res = await fetch("/api/counter/support/sync", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          cache: "no-store",
+          signal: controller.signal,
+          body: JSON.stringify(payload),
+        });
+
+        if (!res.ok) {
+          if (reqGen === syncReqGenRef.current) {
+            consecutiveErrorsRef.current += 1;
+          }
+          return;
+        }
+
+        const data = (await res.json()) as CounterSupportSyncResult;
+        // Drop stale responses if user switched conversation or component unmounted
+        if (
+          !mountedRef.current ||
+          reqGen !== syncReqGenRef.current ||
+          (convIdAtStart && convIdAtStart !== selectedConvIdRef.current)
+        ) {
+          return;
+        }
+
+        consecutiveErrorsRef.current = 0;
+
+        let newIncomingCount = 0;
+        let willAutoAckNow = false;
+        let activeConvUnreadForSuppression = 0;
+
+        if (data.selectedDetail && convIdAtStart) {
+          const sd = data.selectedDetail;
+          ackedSeqRef.current = Math.max(
+            ackedSeqRef.current,
+            sd.acknowledgedSeq,
+          );
+          deliveryCursorRef.current = sd.nextCursor;
+
+          const anchorNow = checkNearBottom();
+          isAnchoredBottomRef.current = anchorNow;
+
+          if (sd.isDelta) {
+            if (sd.messages.length > 0) {
+              lastActivityMsRef.current = Date.now();
+              newIncomingCount = sd.messages.filter(
+                (m) => m.senderRole === "customer",
+              ).length;
+              setDetail((prev) => {
+                if (!prev || prev.conversation.id !== sd.conversation.id) {
+                  return prev;
+                }
+                return {
+                  ...prev,
+                  conversation: sd.conversation,
+                  messages: mergeMessagesBySeq(prev.messages, sd.messages),
+                };
+              });
+            } else {
+              setDetail((prev) =>
+                prev && prev.conversation.id === sd.conversation.id
+                  ? { ...prev, conversation: sd.conversation }
+                  : prev,
+              );
+            }
+          } else {
+            if (sd.messages.length > 0) {
+              lastActivityMsRef.current = Date.now();
+            }
+            if (sd.customer) {
+              setDetail({
+                conversation: sd.conversation,
+                customer: sd.customer,
+                recentOrders: sd.recentOrders ?? [],
+                messages: sd.messages,
+              });
+            }
+          }
+
+          willAutoAckNow =
+            isVisible &&
+            (anchorNow || !sd.isDelta) &&
+            !sd.hasMore &&
+            sd.nextCursor > ackedSeqRef.current;
+
+          if (willAutoAckNow) {
+            activeConvUnreadForSuppression = sd.conversation.unreadForCounter;
+          }
+
+          if (!sd.isDelta || (newIncomingCount > 0 && anchorNow)) {
+            requestAnimationFrame(() => scrollToBottom());
+          } else if (newIncomingCount > 0 && !anchorNow) {
+            setHasUnseenBelow(true);
+          }
+
+          if (sd.hasMore || willAutoAckNow) {
+            shouldFollowUpImmediately = true;
+          }
+        }
+
+        const adjustedConversations =
+          willAutoAckNow && convIdAtStart
+            ? data.conversations.map((c) =>
+                c.id === convIdAtStart ? { ...c, unreadForCounter: 0 } : c,
+              )
+            : data.conversations;
+
+        const adjustedUnreadChats = Math.max(
+          0,
+          data.unread.unreadChatsCount - activeConvUnreadForSuppression,
+        );
+        const adjustedUnread: CounterSupportUnreadCounts = {
+          ...data.unread,
+          unreadChatsCount: adjustedUnreadChats,
+          totalUnread: adjustedUnreadChats + data.unread.unreadBugsCount,
+        };
+
+        setConversations(adjustedConversations);
+        setUnread(adjustedUnread);
+        notifyLocalNavBadge(adjustedUnread.totalUnread);
+        if (didSendAck) {
+          broadcastCounterMutation();
+        }
+
+        if (!selectedConvIdRef.current && adjustedConversations.length > 0) {
+          setSelectedConvId(adjustedConversations[0].id);
+        }
+
+        if (data.bugs) {
+          setBugs(data.bugs);
+        }
+      } catch {
+        if (
+          mountedRef.current &&
+          reqGen === syncReqGenRef.current &&
+          !controller.signal.aborted
+        ) {
+          consecutiveErrorsRef.current += 1;
+        }
+      } finally {
+        // Only the active generation may clear single-flight state & schedule the next timer
+        if (mountedRef.current && reqGen === syncReqGenRef.current) {
+          syncInFlightRef.current = false;
+          if (shouldFollowUpImmediately || pendingImmediateSyncRef.current) {
+            pendingImmediateSyncRef.current = false;
+            if (syncTimerRef.current !== null) {
+              window.clearTimeout(syncTimerRef.current);
+              syncTimerRef.current = null;
+            }
+            syncTimerRef.current = window.setTimeout(() => {
+              void runCounterSync();
+            }, 80);
+          } else {
+            const delay = computeAdaptiveChatPollDelayMs({
+              isOpen: subTabRef.current === "chats",
+              lastActivityMs: lastActivityMsRef.current,
+              consecutiveErrors: consecutiveErrorsRef.current,
+            });
+            if (syncTimerRef.current !== null) {
+              window.clearTimeout(syncTimerRef.current);
+            }
+            if (document.visibilityState === "visible") {
+              syncTimerRef.current = window.setTimeout(() => {
+                void runCounterSync();
+              }, delay);
+            }
+          }
+        }
+      }
+    },
+    [
+      broadcastCounterMutation,
+      checkNearBottom,
+      notifyLocalNavBadge,
+      scrollToBottom,
+    ],
+  );
+
+  // Switch conversation cleanly: clear stale detail immediately & abort in-flight sync
+  const handleSelectConversation = (nextConvId: string) => {
+    if (nextConvId === selectedConvId) return;
+    syncAbortRef.current?.abort();
+    if (syncTimerRef.current !== null) {
+      window.clearTimeout(syncTimerRef.current);
+      syncTimerRef.current = null;
+    }
+    syncReqGenRef.current += 1;
+    syncInFlightRef.current = false;
+    pendingImmediateSyncRef.current = false;
+    deliveryCursorRef.current = undefined;
+    ackedSeqRef.current = 0;
+    isAnchoredBottomRef.current = true;
+    setHasUnseenBelow(false);
+    setReplyError(null);
+    setDetail(null);
+    setSelectedConvId(nextConvId);
+  };
+
+  // Trigger full load on mount, conversation change, or tab change
+  useEffect(() => {
+    syncAbortRef.current?.abort();
+    if (syncTimerRef.current !== null) {
+      window.clearTimeout(syncTimerRef.current);
+      syncTimerRef.current = null;
+    }
+    syncReqGenRef.current += 1;
+    syncInFlightRef.current = false;
+    pendingImmediateSyncRef.current = false;
+    lastActivityMsRef.current = Date.now();
+    consecutiveErrorsRef.current = 0;
+
+    postSupportViewToSw(
+      subTab === "chats" && Boolean(selectedConvId),
+      subTab === "chats" ? selectedConvId : null,
+    );
+
+    if (subTab === "chats" && selectedConvId) {
+      deliveryCursorRef.current = undefined;
+      ackedSeqRef.current = 0;
+      setDetailLoading(true);
+      void runCounterSync({ forceFull: true }).finally(() => {
+        if (mountedRef.current) setDetailLoading(false);
+      });
+    } else {
+      void runCounterSync();
+    }
+
+    const onWakeup = () => {
+      if (document.visibilityState === "visible") {
+        lastActivityMsRef.current = Date.now();
+        void runCounterSync();
+      }
+    };
+    document.addEventListener("visibilitychange", onWakeup);
+    window.addEventListener("focus", onWakeup);
+
+    return () => {
+      document.removeEventListener("visibilitychange", onWakeup);
+      window.removeEventListener("focus", onWakeup);
+      syncAbortRef.current?.abort();
+      syncReqGenRef.current += 1;
+      syncInFlightRef.current = false;
+      pendingImmediateSyncRef.current = false;
+      if (syncTimerRef.current !== null) {
+        window.clearTimeout(syncTimerRef.current);
+        syncTimerRef.current = null;
+      }
+      postSupportViewToSw(false, null);
+    };
+  }, [postSupportViewToSw, runCounterSync, selectedConvId, subTab]);
+
+  // Cross-tab BroadcastChannel (only reacts to actual mutations, never poll broadcasts!) + SW push wakeup
+  useEffect(() => {
+    if (typeof BroadcastChannel !== "undefined") {
+      try {
+        const ch = new BroadcastChannel(SUPPORT_BROADCAST_CHANNEL);
+        broadcastRef.current = ch;
+        ch.onmessage = (event) => {
+          if (
+            event.data?.type === "chat_mutated" &&
+            event.data?.scope === "counter"
+          ) {
+            lastActivityMsRef.current = Date.now();
+            void runCounterSync();
+          }
+        };
+      } catch {
+        broadcastRef.current = null;
+      }
+    }
+
+    const onSwMessage = (event: MessageEvent) => {
+      if (event.data?.type === "PHOTOCOPY115_PUSH") {
+        lastActivityMsRef.current = Date.now();
+        void runCounterSync();
+      }
+    };
+    const sw = typeof navigator !== "undefined" ? navigator.serviceWorker : null;
+    sw?.addEventListener("message", onSwMessage);
+
+    return () => {
+      sw?.removeEventListener("message", onSwMessage);
+      broadcastRef.current?.close();
+      broadcastRef.current = null;
+    };
+  }, [runCounterSync]);
+
+  // Bind composer strictly to the loaded conversation (`detail.conversation.id`)
+  const activeDetailConvId = detail?.conversation.id ?? null;
+  const replyBody = activeDetailConvId ? (replyDrafts[activeDetailConvId] ?? "") : "";
+  const replyFiles = activeDetailConvId ? (replyFilesByConv[activeDetailConvId] ?? []) : [];
 
   const handleSendReply = async () => {
-    if (!selectedConvId) return;
-    const trimmed = replyBody.trim();
-    if (!trimmed && replyFiles.length === 0) return;
+    if (replySendingRef.current || !activeDetailConvId) return;
+    const targetConvId = activeDetailConvId;
+    const rawBody = replyDrafts[targetConvId] ?? "";
+    const trimmed = rawBody.trim();
+    const filesSnapshot = replyFilesByConv[targetConvId] ?? [];
+    if (!trimmed && filesSnapshot.length === 0) return;
 
+    replySendingRef.current = true;
     setReplySending(true);
     setReplyError(null);
+    lastActivityMsRef.current = Date.now();
+
+    const currentClientMessageId = getClientMsgIdForConv(targetConvId);
 
     try {
-      const attachmentKeys =
-        replyFiles.length > 0
-          ? await uploadSupportImages(replyFiles, "counter")
-          : [];
+      let attachmentKeys: string[] = [];
+      if (filesSnapshot.length > 0) {
+        const cached = pendingUploadsByConvRef.current[targetConvId];
+        if (cached && cached.clientMessageId === currentClientMessageId) {
+          attachmentKeys = cached.keys;
+        } else {
+          attachmentKeys = await uploadSupportImages(filesSnapshot, "counter");
+          pendingUploadsByConvRef.current[targetConvId] = {
+            clientMessageId: currentClientMessageId,
+            keys: attachmentKeys,
+          };
+        }
+      }
+
+      const canAckOnSend =
+        document.visibilityState === "visible" &&
+        targetConvId === selectedConvIdRef.current &&
+        isAnchoredBottomRef.current &&
+        (deliveryCursorRef.current ?? 0) > 0;
 
       const res = await fetch(
-        `/api/counter/support/conversations/${selectedConvId}`,
+        `/api/counter/support/conversations/${targetConvId}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             body: trimmed,
             attachmentKeys,
+            clientMessageId: currentClientMessageId,
+            ackSeq: canAckOnSend ? deliveryCursorRef.current : undefined,
           }),
         },
       );
@@ -249,20 +626,39 @@ export function CounterSupportClient({
       }
 
       setDetail((prev) =>
-        prev
-          ? { ...prev, messages: [...prev.messages, data.message!] }
+        prev && prev.conversation.id === targetConvId
+          ? {
+              ...prev,
+              messages: mergeMessagesBySeq(prev.messages, [data.message!]),
+            }
           : prev,
       );
-      setReplyBody("");
-      setReplyFiles([]);
-      void refreshConversations();
-      void refreshUnread();
-      notifyNavBadge();
+      setReplyDrafts((prev) => ({
+        ...prev,
+        [targetConvId]:
+          prev[targetConvId] === rawBody ? "" : (prev[targetConvId] ?? ""),
+      }));
+      setReplyFilesByConv((prev) => ({
+        ...prev,
+        [targetConvId]:
+          prev[targetConvId] === filesSnapshot
+            ? []
+            : (prev[targetConvId] ?? []),
+      }));
+      delete pendingUploadsByConvRef.current[targetConvId];
+      clientMsgIdsByConvRef.current[targetConvId] = generateClientMessageId();
+
+      if (targetConvId === selectedConvIdRef.current) {
+        requestAnimationFrame(() => scrollToBottom());
+      }
+      broadcastCounterMutation();
+      void runCounterSync();
     } catch (err) {
       setReplyError(
         err instanceof Error ? err.message : "Gửi tin nhắn thất bại.",
       );
     } finally {
+      replySendingRef.current = false;
       setReplySending(false);
     }
   };
@@ -305,8 +701,8 @@ export function CounterSupportClient({
       if (!markReadOnly) {
         setBugSaveNotice(`Đã cập nhật phiếu "${data.bug.title}".`);
       }
-      void refreshUnread();
-      notifyNavBadge();
+      broadcastCounterMutation();
+      void runCounterSync();
     } catch (err) {
       setBugSaveNotice(
         err instanceof Error ? err.message : "Không thể cập nhật báo lỗi.",
@@ -329,8 +725,8 @@ export function CounterSupportClient({
             Hỗ trợ khách hàng &amp; Báo lỗi web
           </h1>
           <p className="mt-1 text-xs text-[#685046] sm:text-sm">
-            Trả lời tin nhắn khách hàng đã đăng nhập và theo dõi các phiếu báo
-            lỗi kỹ thuật. Ảnh đính kèm tự dọn sau 14 ngày.
+            Trả lời tin nhắn khách hàng theo thời gian thực và theo dõi các
+            phiếu báo lỗi kỹ thuật. Ảnh đính kèm tự dọn sau 14 ngày.
           </p>
         </div>
 
@@ -398,7 +794,7 @@ export function CounterSupportClient({
                     <button
                       key={conv.id}
                       type="button"
-                      onClick={() => setSelectedConvId(conv.id)}
+                      onClick={() => handleSelectConversation(conv.id)}
                       className={`w-full px-3.5 py-3 text-left transition-colors ${
                         active
                           ? "border-l-4 border-l-[#176347] bg-[#F2E3C5]"
@@ -433,16 +829,16 @@ export function CounterSupportClient({
           </aside>
 
           {/* Right: Conversation Thread */}
-          <section className="pixel-card flex h-[640px] flex-col overflow-hidden lg:col-span-8">
+          <section className="pixel-card relative flex h-[640px] flex-col overflow-hidden lg:col-span-8">
             {!selectedConvId ? (
               <div className="flex flex-1 items-center justify-center p-6 text-sm text-[#685046]">
                 Chọn một cuộc hội thoại bên trái để bắt đầu trả lời khách.
               </div>
-            ) : detailLoading && !detail ? (
+            ) : detailLoading || !detail || detail.conversation.id !== selectedConvId ? (
               <div className="flex flex-1 items-center justify-center p-6 font-mono text-xs text-[#685046]">
                 Đang tải hội thoại...
               </div>
-            ) : detail ? (
+            ) : (
               <>
                 {/* Customer Info Header */}
                 <div className="border-b-2 border-[#291B16] bg-[#FFF3D9] px-4 py-3">
@@ -470,7 +866,9 @@ export function CounterSupportClient({
                           <span
                             key={ord.id}
                             className="border border-[#291B16] bg-[#FFFCF2] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#291B16]"
-                            title={ORDER_STATUS_META[ord.status]?.label ?? ord.status}
+                            title={
+                              ORDER_STATUS_META[ord.status]?.label ?? ord.status
+                            }
                           >
                             {ord.pickupCode}
                           </span>
@@ -483,6 +881,19 @@ export function CounterSupportClient({
                 {/* Messages */}
                 <div
                   ref={chatScrollRef}
+                  onScroll={() => {
+                    const near = checkNearBottom();
+                    isAnchoredBottomRef.current = near;
+                    const contiguous = deliveryCursorRef.current ?? 0;
+                    if (near && hasUnseenBelow) {
+                      setHasUnseenBelow(false);
+                      if (contiguous > ackedSeqRef.current) {
+                        void runCounterSync({
+                          explicitAckSeq: contiguous,
+                        });
+                      }
+                    }
+                  }}
                   className="flex-1 space-y-3 overflow-y-auto bg-[#FFFCF2] p-4"
                 >
                   {detail.messages.map((msg) => {
@@ -534,6 +945,11 @@ export function CounterSupportClient({
                                   <img
                                     src={url}
                                     alt={`Ảnh ${idx + 1}`}
+                                    onLoad={() => {
+                                      if (isAnchoredBottomRef.current) {
+                                        scrollToBottom();
+                                      }
+                                    }}
                                     className="h-28 w-full object-cover"
                                   />
                                 </a>
@@ -546,13 +962,32 @@ export function CounterSupportClient({
                           ) : null}
                         </div>
                         <span className="mt-1 font-mono text-[10px] text-[#685046]">
-                          {isCounter ? "Quầy 115" : detail.customer.displayName} ·{" "}
-                          {formatDateTimeVi(msg.createdAt)}
+                          {isCounter ? "Quầy 115" : detail.customer.displayName}{" "}
+                          · {formatDateTimeVi(msg.createdAt)}
                         </span>
                       </div>
                     );
                   })}
                 </div>
+
+                {hasUnseenBelow ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      scrollToBottom();
+                      const contiguous = deliveryCursorRef.current ?? 0;
+                      if (contiguous > ackedSeqRef.current) {
+                        void runCounterSync({
+                          explicitAckSeq: contiguous,
+                        });
+                      }
+                    }}
+                    className="pixel-btn-sm absolute bottom-20 left-1/2 z-10 inline-flex -translate-x-1/2 items-center gap-1 bg-[#B9231B] px-3 py-1 text-xs font-bold text-white shadow-[2px_2px_0px_#291B16]"
+                  >
+                    <span>Tin nhắn mới</span>
+                    <ArrowDown className="h-3.5 w-3.5" />
+                  </button>
+                ) : null}
 
                 {/* Counter Reply Composer */}
                 <div className="border-t-2 border-[#291B16] bg-[#FFF3D9] p-3">
@@ -568,11 +1003,16 @@ export function CounterSupportClient({
                           </span>
                           <button
                             type="button"
-                            onClick={() =>
-                              setReplyFiles((prev) =>
-                                prev.filter((_, i) => i !== idx),
-                              )
-                            }
+                            onClick={() => {
+                              if (!activeDetailConvId) return;
+                              resetDraftIdForConv(activeDetailConvId, true);
+                              setReplyFilesByConv((prev) => ({
+                                ...prev,
+                                [activeDetailConvId]: (
+                                  prev[activeDetailConvId] ?? []
+                                ).filter((_, i) => i !== idx),
+                              }));
+                            }}
                             aria-label="Xóa ảnh"
                             className="text-[#B9231B]"
                           >
@@ -598,14 +1038,19 @@ export function CounterSupportClient({
                       className="hidden"
                       onChange={(e) => {
                         const incoming = Array.from(e.target.files ?? []);
-                        if (incoming.length > 0) {
+                        if (incoming.length > 0 && activeDetailConvId) {
                           if (replyFiles.length + incoming.length > 3) {
                             setReplyError("Tối đa 3 ảnh mỗi lần gửi.");
                           } else {
                             setReplyError(null);
-                            setReplyFiles((prev) =>
-                              [...prev, ...incoming].slice(0, 3),
-                            );
+                            resetDraftIdForConv(activeDetailConvId, true);
+                            setReplyFilesByConv((prev) => ({
+                              ...prev,
+                              [activeDetailConvId]: [
+                                ...(prev[activeDetailConvId] ?? []),
+                                ...incoming,
+                              ].slice(0, 3),
+                            }));
                           }
                         }
                         e.target.value = "";
@@ -623,9 +1068,21 @@ export function CounterSupportClient({
                     <textarea
                       rows={1}
                       value={replyBody}
-                      onChange={(e) => setReplyBody(e.target.value)}
+                      onChange={(e) => {
+                        if (!activeDetailConvId) return;
+                        const val = e.target.value;
+                        resetDraftIdForConv(activeDetailConvId, false);
+                        setReplyDrafts((prev) => ({
+                          ...prev,
+                          [activeDetailConvId]: val,
+                        }));
+                      }}
                       onKeyDown={(e) => {
-                        if (e.key === "Enter" && !e.shiftKey) {
+                        if (
+                          e.key === "Enter" &&
+                          !e.shiftKey &&
+                          !e.nativeEvent.isComposing
+                        ) {
                           e.preventDefault();
                           void handleSendReply();
                         }
@@ -648,7 +1105,7 @@ export function CounterSupportClient({
                   </div>
                 </div>
               </>
-            ) : null}
+            )}
           </section>
         </div>
       ) : (
