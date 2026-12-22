@@ -21,6 +21,8 @@ export interface WebPushPayload {
   url: string;
   tag: string;
   playChime?: boolean;
+  kind?: "order" | "support_chat";
+  conversationId?: string;
 }
 
 export interface PushSubscriptionInput {
@@ -548,6 +550,71 @@ export async function notifyCustomerOrderUpdate(
     if (subs.length === 0) return 0;
 
     return await dispatchToSubscriptions(db, subs, payload, options);
+  } catch {
+    return 0;
+  }
+}
+
+export async function notifyCounterSupportMessage(
+  db: AppDatabase,
+  input: { conversationId: string; customerName: string },
+  options?: { fetchImpl?: typeof fetch; allowLocalHttpForTests?: boolean },
+): Promise<number> {
+  try {
+    const subs = await db
+      .select()
+      .from(pushSubscriptions)
+      .where(eq(pushSubscriptions.role, "counter"));
+    if (subs.length === 0) return 0;
+
+    return await dispatchToSubscriptions(
+      db,
+      subs,
+      {
+        title: "Tin nhắn hỗ trợ mới",
+        body: `${input.customerName} vừa gửi tin nhắn hỗ trợ.`,
+        url: "/counter/support",
+        tag: `support-chat-${input.conversationId}`,
+        kind: "support_chat",
+        conversationId: input.conversationId,
+      },
+      options,
+    );
+  } catch {
+    return 0;
+  }
+}
+
+export async function notifyCustomerSupportReply(
+  db: AppDatabase,
+  input: { customerAccountId: string; conversationId: string; shopName?: string },
+  options?: { fetchImpl?: typeof fetch; allowLocalHttpForTests?: boolean },
+): Promise<number> {
+  try {
+    const subs = await db
+      .select()
+      .from(pushSubscriptions)
+      .where(
+        and(
+          eq(pushSubscriptions.role, "customer"),
+          eq(pushSubscriptions.customerAccountId, input.customerAccountId),
+        ),
+      );
+    if (subs.length === 0) return 0;
+
+    return await dispatchToSubscriptions(
+      db,
+      subs,
+      {
+        title: `${input.shopName || "Photocopy 115"} vừa phản hồi`,
+        body: "Bạn có tin nhắn mới trong khung hỗ trợ.",
+        url: "/",
+        tag: `support-chat-${input.conversationId}`,
+        kind: "support_chat",
+        conversationId: input.conversationId,
+      },
+      options,
+    );
   } catch {
     return 0;
   }

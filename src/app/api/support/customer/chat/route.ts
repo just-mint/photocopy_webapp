@@ -10,6 +10,7 @@ import {
   readJsonBody,
   requireCustomerAccount,
 } from "@/server/support-http";
+import { notifyCounterSupportMessage } from "@/server/web-push";
 import { getFileStorage } from "@/storage";
 
 export const dynamic = "force-dynamic";
@@ -66,5 +67,11 @@ export async function POST(request: NextRequest) {
   if (!result.ok) {
     return noStoreJson({ error: result.error }, result.status);
   }
-  return noStoreJson(result.data, 201);
+  if (!result.data.duplicate) {
+    await notifyCounterSupportMessage(db, {
+      conversationId: result.data.conversationId,
+      customerName: auth.account.displayName,
+    });
+  }
+  return noStoreJson(result.data, result.data.duplicate ? 200 : 201);
 }
