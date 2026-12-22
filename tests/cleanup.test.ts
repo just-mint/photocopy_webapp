@@ -218,6 +218,7 @@ describe("Weekend-safe cleanup (48h deposit expiry + 24h post-closure purge)", (
         .insert(supportMessages)
         .values({
           conversationId: conv.id,
+          seq: 1,
           senderRole: "customer",
           body: "Tin nhắn cũ có ảnh",
           attachmentKeys: [oldChatKey],
@@ -229,6 +230,7 @@ describe("Weekend-safe cleanup (48h deposit expiry + 24h post-closure purge)", (
         .insert(supportMessages)
         .values({
           conversationId: conv.id,
+          seq: 2,
           senderRole: "counter",
           body: "Tin nhắn mới có ảnh",
           attachmentKeys: [freshChatKey],
