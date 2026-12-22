@@ -63,3 +63,108 @@ export function generateClientMessageId(): string {
   }
   return `cm_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
 }
+
+export interface SupportDraftInput {
+  body: string;
+  files: readonly object[];
+  orderId?: string | null;
+}
+
+export interface ResolvedSupportDraftSend {
+  clientMessageId: string;
+  fingerprint: string;
+  cachedUploadKeys: string[] | null;
+}
+
+export interface SupportDraftTracker {
+  fingerprint(input: SupportDraftInput): string;
+  resolveForSend(input: SupportDraftInput): ResolvedSupportDraftSend;
+  cacheUploadKeys(clientMessageId: string, keys: string[]): void;
+  markSent(clientMessageId: string): void;
+}
+
+/**
+ * Tracks chat composer idempotency by binding each `clientMessageId` (and any
+ * cached uploaded attachment keys) strictly to the normalized draft snapshot
+ * `(trimmedBody, orderedFileIdentities, orderId)`.
+ *
+ * Guarantees:
+ * - Retrying the exact same failed draft reuses the same `clientMessageId` and
+ *   uploaded attachment keys.
+ * - Editing text (even mid-flight), changing/reordering files, or toggling
+ *   `orderId` rotates to a brand-new `clientMessageId` and drops stale upload keys
+ *   (preventing both 409 idempotency conflicts and shared-key cleanup deletion).
+ * - Marking a message sent clears only that `clientMessageId` so a late response
+ *   can never wipe a newer draft, and sending an identical message next allocates
+ *   a new `clientMessageId`.
+ */
+export function createSupportDraftTracker(
+  idGenerator: () => string = generateClientMessageId,
+): SupportDraftTracker {
+  const fileTokens = new WeakMap<object, number>();
+  let nextFileToken = 1;
+
+  let active: {
+    fingerprint: string;
+    clientMessageId: string;
+    uploadKeys: string[] | null;
+  } | null = null;
+
+  const getFileToken = (file: object): number => {
+    let token = fileTokens.get(file);
+    if (token === undefined) {
+      token = nextFileToken++;
+      fileTokens.set(file, token);
+    }
+    return token;
+  };
+
+  const fingerprint = (input: SupportDraftInput): string =>
+    JSON.stringify({
+      body: input.body.trim(),
+      orderId: input.orderId ?? null,
+      files: input.files.map((file) => getFileToken(file)),
+    });
+
+  const resolveForSend = (input: SupportDraftInput): ResolvedSupportDraftSend => {
+    const fp = fingerprint(input);
+    if (active && active.fingerprint === fp) {
+      return {
+        clientMessageId: active.clientMessageId,
+        fingerprint: fp,
+        cachedUploadKeys: active.uploadKeys ? [...active.uploadKeys] : null,
+      };
+    }
+
+    const clientMessageId = idGenerator();
+    active = {
+      fingerprint: fp,
+      clientMessageId,
+      uploadKeys: null,
+    };
+    return {
+      clientMessageId,
+      fingerprint: fp,
+      cachedUploadKeys: null,
+    };
+  };
+
+  const cacheUploadKeys = (clientMessageId: string, keys: string[]): void => {
+    if (active && active.clientMessageId === clientMessageId) {
+      active.uploadKeys = [...keys];
+    }
+  };
+
+  const markSent = (clientMessageId: string): void => {
+    if (active && active.clientMessageId === clientMessageId) {
+      active = null;
+    }
+  };
+
+  return {
+    fingerprint,
+    resolveForSend,
+    cacheUploadKeys,
+    markSent,
+  };
+}

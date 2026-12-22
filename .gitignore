@@ -13,3 +13,4 @@ tsconfig.tsbuildinfo
 print-agent/bin/
 print-agent/.agent.lock
 print-agent/.dispatch-journal.json*
+print-agent/.dispatch-journal-deadletter.json*

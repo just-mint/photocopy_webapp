@@ -9,6 +9,7 @@ import {
 } from "@/db/schema";
 import {
   computeAdaptiveChatPollDelayMs,
+  createSupportDraftTracker,
   mergeMessagesBySeq,
 } from "@/domain/support-sync";
 import {
@@ -398,5 +399,100 @@ describe("Realtime Support Chat Sync, Read Receipts & Idempotency", () => {
     } finally {
       await client.close();
     }
+  });
+
+  it("maintains strict draft idempotency across retries, mid-flight edits, file/order changes, and intentional repeats", () => {
+    let seq = 0;
+    const makeId = () => `cid-${++seq}`;
+
+    const customerTracker = createSupportDraftTracker(makeId);
+    const fileA = { name: "bill.png", size: 1024 };
+    const fileB = { name: "bill.png", size: 1024 }; // Distinct File object with same name & size
+
+    // 1. First send attempt + upload cache
+    const first = customerTracker.resolveForSend({
+      body: "  In giúp em 2 bản  ",
+      files: [fileA],
+      orderId: "order-1",
+    });
+    expect(first.clientMessageId).toBe("cid-1");
+    expect(first.cachedUploadKeys).toBeNull();
+    customerTracker.cacheUploadKeys(first.clientMessageId, ["support/k1.png"]);
+
+    // 2. Network drop -> exact retry of unchanged draft reuses ID + uploaded keys
+    const retry = customerTracker.resolveForSend({
+      body: "In giúp em 2 bản",
+      files: [fileA],
+      orderId: "order-1",
+    });
+    expect(retry.clientMessageId).toBe("cid-1");
+    expect(retry.cachedUploadKeys).toEqual(["support/k1.png"]);
+
+    // 3. User edits text mid-flight (or after failed send) -> rotates ID AND drops cached upload keys
+    const edited = customerTracker.resolveForSend({
+      body: "In giúp em 3 bản",
+      files: [fileA],
+      orderId: "order-1",
+    });
+    expect(edited.clientMessageId).toBe("cid-2");
+    expect(edited.cachedUploadKeys).toBeNull();
+    customerTracker.cacheUploadKeys(edited.clientMessageId, ["support/k2.png"]);
+
+    // 4. Late response from cid-1 arrives AFTER cid-2 started -> must NOT wipe cid-2 or its upload cache
+    customerTracker.markSent("cid-1");
+    const retryEdited = customerTracker.resolveForSend({
+      body: "In giúp em 3 bản",
+      files: [fileA],
+      orderId: "order-1",
+    });
+    expect(retryEdited.clientMessageId).toBe("cid-2");
+    expect(retryEdited.cachedUploadKeys).toEqual(["support/k2.png"]);
+
+    // 5. Toggling orderId rotates ID & drops upload cache
+    const untagged = customerTracker.resolveForSend({
+      body: "In giúp em 3 bản",
+      files: [fileA],
+      orderId: null,
+    });
+    expect(untagged.clientMessageId).toBe("cid-3");
+    expect(untagged.cachedUploadKeys).toBeNull();
+
+    // 6. Replacing with a distinct File instance (same name/size) or changing file order rotates ID
+    const replacedFile = customerTracker.resolveForSend({
+      body: "In giúp em 3 bản",
+      files: [fileB],
+      orderId: null,
+    });
+    expect(replacedFile.clientMessageId).toBe("cid-4");
+
+    const orderedAB = customerTracker.resolveForSend({
+      body: "2 ảnh",
+      files: [fileA, fileB],
+    });
+    const orderedBA = customerTracker.resolveForSend({
+      body: "2 ảnh",
+      files: [fileB, fileA],
+    });
+    expect(orderedAB.clientMessageId).toBe("cid-5");
+    expect(orderedBA.clientMessageId).toBe("cid-6");
+
+    // 7. After markSent, intentionally typing the exact same text again allocates a brand-new ID
+    customerTracker.markSent(orderedBA.clientMessageId);
+    const repeatIntentional = customerTracker.resolveForSend({
+      body: "2 ảnh",
+      files: [fileB, fileA],
+    });
+    expect(repeatIntentional.clientMessageId).toBe("cid-7");
+
+    // 8. Per-conversation isolation on counter side
+    const convATracker = createSupportDraftTracker(makeId);
+    const convBTracker = createSupportDraftTracker(makeId);
+    const convASend = convATracker.resolveForSend({ body: "Dạ vâng", files: [] });
+    const convBSend = convBTracker.resolveForSend({ body: "Dạ vâng", files: [] });
+    expect(convASend.clientMessageId).not.toBe(convBSend.clientMessageId);
+    convATracker.markSent(convASend.clientMessageId);
+    expect(
+      convBTracker.resolveForSend({ body: "Dạ vâng", files: [] }).clientMessageId,
+    ).toBe(convBSend.clientMessageId);
   });
 });

@@ -17,10 +17,11 @@ import { ORDER_STATUS_META } from "@/domain/labels";
 import {
   computeAdaptiveChatPollDelayMs,
   COUNTER_SUPPORT_EVENT,
-  generateClientMessageId,
+  createSupportDraftTracker,
   mergeMessagesBySeq,
   NEAR_BOTTOM_THRESHOLD_PX,
   SUPPORT_BROADCAST_CHANNEL,
+  type SupportDraftTracker,
 } from "@/domain/support-sync";
 import type { BugReportStatus } from "@/domain/types";
 import { uploadSupportImages } from "@/lib/support-upload";
@@ -132,10 +133,9 @@ export function CounterSupportClient({
   const ackedSeqRef = useRef<number>(0);
   const isAnchoredBottomRef = useRef<boolean>(true);
   const replySendingRef = useRef<boolean>(false);
-  const clientMsgIdsByConvRef = useRef<Record<string, string>>({});
-  const pendingUploadsByConvRef = useRef<
-    Record<string, { clientMessageId: string; keys: string[] }>
-  >({});
+  const draftTrackersByConvRef = useRef<Record<string, SupportDraftTracker>>(
+    {},
+  );
   const broadcastRef = useRef<BroadcastChannel | null>(null);
 
   useEffect(() => {
@@ -161,20 +161,11 @@ export function CounterSupportClient({
     [],
   );
 
-  const getClientMsgIdForConv = (convId: string): string => {
-    if (!clientMsgIdsByConvRef.current[convId]) {
-      clientMsgIdsByConvRef.current[convId] = generateClientMessageId();
+  const getDraftTrackerForConv = (convId: string): SupportDraftTracker => {
+    if (!draftTrackersByConvRef.current[convId]) {
+      draftTrackersByConvRef.current[convId] = createSupportDraftTracker();
     }
-    return clientMsgIdsByConvRef.current[convId];
-  };
-
-  const resetDraftIdForConv = (convId: string, clearUploadCache: boolean = false) => {
-    if (!replySendingRef.current) {
-      clientMsgIdsByConvRef.current[convId] = generateClientMessageId();
-      if (clearUploadCache) {
-        delete pendingUploadsByConvRef.current[convId];
-      }
-    }
+    return draftTrackersByConvRef.current[convId];
   };
 
   // Same-window badge update ONLY (never triggers another sync loop across tabs!)
@@ -581,20 +572,23 @@ export function CounterSupportClient({
     setReplyError(null);
     lastActivityMsRef.current = Date.now();
 
-    const currentClientMessageId = getClientMsgIdForConv(targetConvId);
+    const tracker = getDraftTrackerForConv(targetConvId);
+    const {
+      clientMessageId: currentClientMessageId,
+      cachedUploadKeys,
+    } = tracker.resolveForSend({
+      body: rawBody,
+      files: filesSnapshot,
+    });
 
     try {
       let attachmentKeys: string[] = [];
       if (filesSnapshot.length > 0) {
-        const cached = pendingUploadsByConvRef.current[targetConvId];
-        if (cached && cached.clientMessageId === currentClientMessageId) {
-          attachmentKeys = cached.keys;
+        if (cachedUploadKeys) {
+          attachmentKeys = cachedUploadKeys;
         } else {
           attachmentKeys = await uploadSupportImages(filesSnapshot, "counter");
-          pendingUploadsByConvRef.current[targetConvId] = {
-            clientMessageId: currentClientMessageId,
-            keys: attachmentKeys,
-          };
+          tracker.cacheUploadKeys(currentClientMessageId, attachmentKeys);
         }
       }
 
@@ -645,8 +639,7 @@ export function CounterSupportClient({
             ? []
             : (prev[targetConvId] ?? []),
       }));
-      delete pendingUploadsByConvRef.current[targetConvId];
-      clientMsgIdsByConvRef.current[targetConvId] = generateClientMessageId();
+      tracker.markSent(currentClientMessageId);
 
       if (targetConvId === selectedConvIdRef.current) {
         requestAnimationFrame(() => scrollToBottom());
@@ -1005,7 +998,6 @@ export function CounterSupportClient({
                             type="button"
                             onClick={() => {
                               if (!activeDetailConvId) return;
-                              resetDraftIdForConv(activeDetailConvId, true);
                               setReplyFilesByConv((prev) => ({
                                 ...prev,
                                 [activeDetailConvId]: (
@@ -1043,7 +1035,6 @@ export function CounterSupportClient({
                             setReplyError("Tối đa 3 ảnh mỗi lần gửi.");
                           } else {
                             setReplyError(null);
-                            resetDraftIdForConv(activeDetailConvId, true);
                             setReplyFilesByConv((prev) => ({
                               ...prev,
                               [activeDetailConvId]: [
@@ -1071,7 +1062,6 @@ export function CounterSupportClient({
                       onChange={(e) => {
                         if (!activeDetailConvId) return;
                         const val = e.target.value;
-                        resetDraftIdForConv(activeDetailConvId, false);
                         setReplyDrafts((prev) => ({
                           ...prev,
                           [activeDetailConvId]: val,

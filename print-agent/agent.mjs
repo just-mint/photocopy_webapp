@@ -5,10 +5,17 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import {
+  AuthError,
+  DEFAULT_API_TIMEOUT_MS,
+  DEFAULT_DOWNLOAD_TIMEOUT_MS,
+  createAgentRuntime,
+  parsePositiveIntEnv,
+} from "./runtime.mjs";
 
 const execFileAsync = promisify(execFile);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const AGENT_VERSION = "1.1.0";
+const AGENT_VERSION = "1.2.0";
 
 const EXIT_CONFIG_ERROR = 2;
 const MAX_CONCURRENT_PRINTERS = 3;
@@ -17,6 +24,10 @@ const SUMATRA_TIMEOUT_MS = 120_000;
 
 const LOCK_FILE = path.join(__dirname, ".agent.lock");
 const JOURNAL_FILE = path.join(__dirname, ".dispatch-journal.json");
+const DEAD_LETTER_FILE = path.join(
+  __dirname,
+  ".dispatch-journal-deadletter.json",
+);
 
 const VIRTUAL_PRINTER_PATTERNS = [
   /microsoft print to pdf/i,
@@ -54,21 +65,35 @@ loadDotEnv(path.join(__dirname, ".env"));
 
 const APP_URL = (process.env.APP_URL || "").trim().replace(/\/+$/, "");
 const PRINT_AGENT_TOKEN = (process.env.PRINT_AGENT_TOKEN || "").trim();
-const ACTIVE_POLL_MS = Math.max(
+const ACTIVE_POLL_MS = parsePositiveIntEnv(
+  process.env.ACTIVE_POLL_MS,
+  1500,
   1000,
-  Number(process.env.ACTIVE_POLL_MS || 1500),
 );
-const IDLE_POLL_MS = Math.max(
+const IDLE_POLL_MS = parsePositiveIntEnv(
+  process.env.POLL_INTERVAL_MS,
+  4000,
   2000,
-  Number(process.env.POLL_INTERVAL_MS || 4000),
 );
-const CLOSED_POLL_MS = Math.max(
+const CLOSED_POLL_MS = parsePositiveIntEnv(
+  process.env.CLOSED_POLL_MS,
+  20000,
   5000,
-  Number(process.env.CLOSED_POLL_MS || 20000),
 );
-const HEARTBEAT_INTERVAL_MS = Math.max(
+const HEARTBEAT_INTERVAL_MS = parsePositiveIntEnv(
+  process.env.HEARTBEAT_INTERVAL_MS,
+  30000,
   10000,
-  Number(process.env.HEARTBEAT_INTERVAL_MS || 30000),
+);
+const API_TIMEOUT_MS = parsePositiveIntEnv(
+  process.env.API_TIMEOUT_MS,
+  DEFAULT_API_TIMEOUT_MS,
+  1000,
+);
+const DOWNLOAD_TIMEOUT_MS = parsePositiveIntEnv(
+  process.env.DOWNLOAD_TIMEOUT_MS,
+  DEFAULT_DOWNLOAD_TIMEOUT_MS,
+  5000,
 );
 const INCLUDE_VIRTUAL_PRINTERS =
   process.env.INCLUDE_VIRTUAL_PRINTERS === "1" ||
@@ -80,6 +105,16 @@ function log(level, message) {
   const ts = new Date().toLocaleTimeString("vi-VN", { hour12: false });
   console.log(`[${ts}] [${level}] ${message}`);
 }
+
+const runtime = createAgentRuntime({
+  appUrl: APP_URL,
+  token: PRINT_AGENT_TOKEN,
+  journalPath: JOURNAL_FILE,
+  deadLetterPath: DEAD_LETTER_FILE,
+  log,
+  apiTimeoutMs: API_TIMEOUT_MS,
+  downloadTimeoutMs: DOWNLOAD_TIMEOUT_MS,
+});
 
 function isPidAlive(pid) {
   if (!Number.isInteger(pid) || pid <= 0) return false;
@@ -185,41 +220,6 @@ async function acquireSingleInstanceLock() {
     cleanup();
     process.exit(0);
   });
-}
-
-// Serialized atomic journal that recovers cleanly if an individual filesystem write fails
-let journalQueue = Promise.resolve();
-
-function loadJournalSync() {
-  if (!fs.existsSync(JOURNAL_FILE)) return {};
-  try {
-    const parsed = JSON.parse(fs.readFileSync(JOURNAL_FILE, "utf8"));
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
-      ? parsed
-      : {};
-  } catch {
-    return {};
-  }
-}
-
-function updateJournal(mutator) {
-  const run = journalQueue
-    .catch(() => {})
-    .then(async () => {
-      const data = loadJournalSync();
-      mutator(data);
-      const tmpFile = `${JOURNAL_FILE}.tmp.${process.pid}.${Date.now()}`;
-      await fsp.writeFile(tmpFile, JSON.stringify(data, null, 2), "utf8");
-      await fsp.rename(tmpFile, JOURNAL_FILE);
-    });
-  // Keep chain alive even if this write fails
-  journalQueue = run.catch((err) => {
-    log(
-      "WARN",
-      `Lỗi ghi nhật ký cục bộ: ${err instanceof Error ? err.message : String(err)}`,
-    );
-  });
-  return run;
 }
 
 function resolveSumatraPath() {
@@ -351,90 +351,13 @@ if ($null -eq $p) { 'MISSING' } else { [string]$p.PrinterStatus }
   return { ok: true };
 }
 
-class AuthError extends Error {
-  constructor(message) {
-    super(message);
-    this.name = "AuthError";
-  }
-}
-
-async function apiPost(endpoint, payload = {}) {
-  const res = await fetch(`${APP_URL}${endpoint}`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${PRINT_AGENT_TOKEN}`,
-    },
-    body: JSON.stringify(payload),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (res.status === 401 || res.status === 403) {
-    throw new AuthError(data.error || `HTTP ${res.status}`);
-  }
-  if (!res.ok) {
-    throw new Error(data.error || `HTTP ${res.status}`);
-  }
-  return data;
-}
-
-async function reportDispatchOutcome(dispatchId, status, errorMessage = null) {
-  await updateJournal((j) => {
-    j[dispatchId] = {
-      status,
-      errorMessage,
-      updatedAt: new Date().toISOString(),
-    };
-  });
-
-  try {
-    await apiPost(`/api/print-agent/dispatches/${dispatchId}/complete`, {
-      status,
-      errorMessage,
-    });
-    await updateJournal((j) => {
-      delete j[dispatchId];
-    });
-    return true;
-  } catch (err) {
-    log(
-      "WARN",
-      `Chưa báo được kết quả (${status}) cho lệnh ${dispatchId.slice(0, 8)}: ${err instanceof Error ? err.message : String(err)} — sẽ tự thử lại.`,
-    );
-    return false;
-  }
-}
-
-async function flushPendingJournalReports(onStartup = false) {
-  const entries = Object.entries(loadJournalSync());
-  if (entries.length === 0) return;
-
-  for (const [dispatchId, record] of entries) {
-    // Any entry left in `launching` phase from a prior process crash has an uncertain print result
-    const statusToReport =
-      record.phase === "launching"
-        ? onStartup
-          ? "unknown"
-          : null
-        : record.status;
-
-    if (!statusToReport) continue;
-
-    const message =
-      record.phase === "launching"
-        ? "Print Agent bị tắt đột ngột trong lúc đang đẩy lệnh. Hãy kiểm tra khay giấy máy in trước khi in lại."
-        : record.errorMessage ?? null;
-
-    await reportDispatchOutcome(dispatchId, statusToReport, message);
-  }
-}
-
 let shopIsOpen = true;
 let lastActivityMs = 0;
 const busyPrinters = new Set();
 
 async function sendHeartbeat() {
   const printers = await discoverWindowsPrinters();
-  const res = await apiPost("/api/print-agent/heartbeat", {
+  const res = await runtime.apiPost("/api/print-agent/heartbeat", {
     host: os.hostname(),
     version: AGENT_VERSION,
     dryRun: DRY_RUN,
@@ -489,11 +412,7 @@ async function executeDispatch(dispatch) {
       if (!dispatch.downloadUrl) {
         throw new Error("Thiếu đường dẫn tải tệp PDF.");
       }
-      const pdfRes = await fetch(dispatch.downloadUrl);
-      if (!pdfRes.ok) {
-        throw new Error(`Không tải được tệp PDF (HTTP ${pdfRes.status}).`);
-      }
-      const pdfBuffer = Buffer.from(await pdfRes.arrayBuffer());
+      const pdfBuffer = await runtime.downloadPdfBuffer(dispatch.downloadUrl);
       await fsp.writeFile(rawPdfPath, pdfBuffer);
 
       if (dispatch.pagesPerSide === 2) {
@@ -512,8 +431,11 @@ async function executeDispatch(dispatch) {
     // 3. Verify & renew dispatch lease right before launching SumatraPDF so stale recovery
     // or order cancellation during a slow download/2-up pass can never cause a duplicate print
     try {
-      await apiPost(`/api/print-agent/dispatches/${dispatch.id}/lease`);
+      await runtime.apiPost(`/api/print-agent/dispatches/${dispatch.id}/lease`);
     } catch (leaseErr) {
+      if (leaseErr instanceof AuthError) {
+        throw leaseErr;
+      }
       log(
         "WARN",
         `[${dispatch.printerDisplayName}] Bỏ qua lệnh ${dispatch.id.slice(0, 8)} vì lệnh không còn hiệu lực trên server: ${leaseErr instanceof Error ? leaseErr.message : String(leaseErr)}`,
@@ -522,13 +444,7 @@ async function executeDispatch(dispatch) {
     }
 
     // 4. Persist local crash-recovery journal BEFORE invoking SumatraPDF
-    await updateJournal((j) => {
-      j[dispatch.id] = {
-        phase: "launching",
-        printerName: dispatch.printerName,
-        startedAt: new Date().toISOString(),
-      };
-    });
+    await runtime.recordLaunching(dispatch.id, dispatch.printerName);
 
     launchedSumatra = true;
 
@@ -548,9 +464,12 @@ async function executeDispatch(dispatch) {
     });
 
     // 5. SumatraPDF exited cleanly -> report `completed` (retried via journal on network error)
-    await reportDispatchOutcome(dispatch.id, "completed", null);
+    await runtime.reportDispatchOutcome(dispatch.id, "completed", null);
     log("OK", `[${dispatch.printerDisplayName}] Đã đẩy lệnh thành công vào máy in.`);
   } catch (err) {
+    if (err instanceof AuthError) {
+      throw err;
+    }
     const isTimeout = Boolean(err && typeof err === "object" && err.killed);
     const rawMsg = err instanceof Error ? err.message : String(err);
 
@@ -558,17 +477,17 @@ async function executeDispatch(dispatch) {
       const msg =
         "Quá thời gian chờ SumatraPDF phản hồi (2 phút). Hãy kiểm tra khay giấy máy in trước khi in lại.";
       log("WARN", `[${dispatch.printerDisplayName}] ${msg}`);
-      await reportDispatchOutcome(dispatch.id, "unknown", msg);
+      await runtime.reportDispatchOutcome(dispatch.id, "unknown", msg);
     } else if (launchedSumatra) {
       // Sumatra exited non-zero after launch: may or may not have queued partial output
       const msg = `SumatraPDF báo lỗi khi đẩy lệnh: ${rawMsg}`.slice(0, 480);
       log("ERROR", `[${dispatch.printerDisplayName}] ${msg}`);
-      await reportDispatchOutcome(dispatch.id, "unknown", msg);
+      await runtime.reportDispatchOutcome(dispatch.id, "unknown", msg);
     } else {
       // Confirmed failure BEFORE launching SumatraPDF -> safe to report `failed`
       const msg = rawMsg.slice(0, 480);
       log("ERROR", `[${dispatch.printerDisplayName}] Lỗi trước khi in: ${msg}`);
-      await reportDispatchOutcome(dispatch.id, "failed", msg);
+      await runtime.reportDispatchOutcome(dispatch.id, "failed", msg);
     }
   } finally {
     busyPrinters.delete(dispatch.printerName);
@@ -652,7 +571,21 @@ async function main() {
   }
 
   // Recover any journaled reports from prior crashes before claiming new jobs
-  await flushPendingJournalReports(true);
+  try {
+    await runtime.flushPendingJournalReports(true);
+  } catch (err) {
+    if (err instanceof AuthError) {
+      log(
+        "ERROR",
+        `Khóa PRINT_AGENT_TOKEN không hợp lệ (${err.message}). Hãy cập nhật lại print-agent/.env.`,
+      );
+      process.exit(EXIT_CONFIG_ERROR);
+    }
+    log(
+      "WARN",
+      `Chưa đồng bộ xong nhật ký cũ khi khởi động: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
 
   try {
     const { count } = await sendHeartbeat();
@@ -673,7 +606,7 @@ async function main() {
 
   setInterval(async () => {
     try {
-      await flushPendingJournalReports(false);
+      await runtime.flushPendingJournalReports(false);
       await sendHeartbeat();
     } catch (err) {
       if (err instanceof AuthError) {
@@ -694,10 +627,10 @@ async function main() {
 
   const pollLoop = async () => {
     try {
-      await flushPendingJournalReports(false);
+      await runtime.flushPendingJournalReports(false);
 
       if (busyPrinters.size < MAX_CONCURRENT_PRINTERS) {
-        const res = await apiPost("/api/print-agent/claim", {
+        const res = await runtime.apiPost("/api/print-agent/claim", {
           busyPrinters: Array.from(busyPrinters),
           dryRun: false,
         });
@@ -708,6 +641,13 @@ async function main() {
           busyPrinters.add(res.dispatch.printerName);
           // Launch independent worker for this printer and immediately check if another printer has work
           void executeDispatch(res.dispatch).catch((workerErr) => {
+            if (workerErr instanceof AuthError) {
+              log(
+                "ERROR",
+                "Khóa Print Agent đã bị thay đổi hoặc thu hồi. Dừng Agent để tránh lỗi lặp.",
+              );
+              process.exit(EXIT_CONFIG_ERROR);
+            }
             log(
               "ERROR",
               `Lỗi không mong đợi trong worker máy in: ${workerErr instanceof Error ? workerErr.message : String(workerErr)}`,
