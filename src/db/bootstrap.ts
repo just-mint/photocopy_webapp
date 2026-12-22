@@ -284,12 +284,28 @@ export async function ensureDatabaseReady(db: AppDatabase): Promise<void> {
     CREATE TABLE IF NOT EXISTS support_conversations (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       customer_account_id UUID NOT NULL UNIQUE REFERENCES customer_accounts(id) ON DELETE CASCADE,
+      last_message_seq BIGINT NOT NULL DEFAULT 0,
+      customer_last_read_seq BIGINT NOT NULL DEFAULT 0,
+      counter_last_read_seq BIGINT NOT NULL DEFAULT 0,
       unread_for_customer INTEGER NOT NULL DEFAULT 0,
       unread_for_counter INTEGER NOT NULL DEFAULT 0,
       last_message_preview TEXT NOT NULL DEFAULT '',
       last_message_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+  `);
+
+  await db.execute(sql`
+    ALTER TABLE support_conversations
+      ADD COLUMN IF NOT EXISTS last_message_seq BIGINT NOT NULL DEFAULT 0;
+  `);
+  await db.execute(sql`
+    ALTER TABLE support_conversations
+      ADD COLUMN IF NOT EXISTS customer_last_read_seq BIGINT NOT NULL DEFAULT 0;
+  `);
+  await db.execute(sql`
+    ALTER TABLE support_conversations
+      ADD COLUMN IF NOT EXISTS counter_last_read_seq BIGINT NOT NULL DEFAULT 0;
   `);
 
   await db.execute(sql`
@@ -301,6 +317,8 @@ export async function ensureDatabaseReady(db: AppDatabase): Promise<void> {
     CREATE TABLE IF NOT EXISTS support_messages (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       conversation_id UUID NOT NULL REFERENCES support_conversations(id) ON DELETE CASCADE,
+      seq BIGINT NOT NULL,
+      client_message_id TEXT,
       sender_role TEXT NOT NULL,
       body TEXT NOT NULL DEFAULT '',
       order_id UUID REFERENCES orders(id) ON DELETE SET NULL,
@@ -312,8 +330,156 @@ export async function ensureDatabaseReady(db: AppDatabase): Promise<void> {
   `);
 
   await db.execute(sql`
+    ALTER TABLE support_messages
+      ADD COLUMN IF NOT EXISTS seq BIGINT;
+  `);
+  await db.execute(sql`
+    ALTER TABLE support_messages
+      ADD COLUMN IF NOT EXISTS client_message_id TEXT;
+  `);
+
+  // One-time deterministic backfill for historical messages lacking `seq`,
+  // preserving existing unread_for_customer and unread_for_counter counts accurately.
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(715202701)`);
+
+    const missingCheck = await tx.execute(sql`
+      SELECT 1 FROM support_messages WHERE seq IS NULL LIMIT 1
+    `);
+    const hasMissingSeq =
+      Array.isArray(missingCheck.rows) && missingCheck.rows.length > 0;
+
+    if (hasMissingSeq) {
+      await tx.execute(sql`
+        WITH existing_max AS (
+          SELECT conversation_id, COALESCE(MAX(seq), 0) AS max_seq
+          FROM support_messages
+          WHERE seq IS NOT NULL
+          GROUP BY conversation_id
+        ),
+        numbered AS (
+          SELECT
+            m.id,
+            COALESCE(em.max_seq, 0) + ROW_NUMBER() OVER (
+              PARTITION BY m.conversation_id
+              ORDER BY m.created_at ASC, m.id ASC
+            ) AS new_seq
+          FROM support_messages m
+          LEFT JOIN existing_max em ON em.conversation_id = m.conversation_id
+          WHERE m.seq IS NULL
+        )
+        UPDATE support_messages m
+        SET seq = n.new_seq
+        FROM numbered n
+        WHERE m.id = n.id;
+      `);
+    }
+
+    // Backfill last_message_seq and exact read receipts ONLY for unmigrated conversations
+    // (those with last_message_seq = 0 that actually have messages).
+    await tx.execute(sql`
+      WITH conv_max AS (
+        SELECT conversation_id, MAX(seq) AS max_seq
+        FROM support_messages
+        GROUP BY conversation_id
+      ),
+      unmigrated AS (
+        SELECT
+          c.id,
+          cm.max_seq,
+          c.unread_for_customer,
+          c.unread_for_counter
+        FROM support_conversations c
+        JOIN conv_max cm ON cm.conversation_id = c.id
+        WHERE c.last_message_seq = 0 AND cm.max_seq > 0
+      ),
+      cust_receipt AS (
+        SELECT
+          u.id AS conv_id,
+          CASE
+            WHEN u.unread_for_customer <= 0 THEN u.max_seq
+            ELSE COALESCE(
+              (
+                SELECT MIN(sub.seq) - 1
+                FROM (
+                  SELECT m.seq
+                  FROM support_messages m
+                  WHERE m.conversation_id = u.id AND m.sender_role = 'counter'
+                  ORDER BY m.seq DESC
+                  LIMIT u.unread_for_customer
+                ) sub
+              ),
+              u.max_seq
+            )
+          END AS read_seq
+        FROM unmigrated u
+      ),
+      counter_receipt AS (
+        SELECT
+          u.id AS conv_id,
+          CASE
+            WHEN u.unread_for_counter <= 0 THEN u.max_seq
+            ELSE COALESCE(
+              (
+                SELECT MIN(sub.seq) - 1
+                FROM (
+                  SELECT m.seq
+                  FROM support_messages m
+                  WHERE m.conversation_id = u.id AND m.sender_role = 'customer'
+                  ORDER BY m.seq DESC
+                  LIMIT u.unread_for_counter
+                ) sub
+              ),
+              u.max_seq
+            )
+          END AS read_seq
+        FROM unmigrated u
+      )
+      UPDATE support_conversations c
+      SET
+        last_message_seq = u.max_seq,
+        customer_last_read_seq = GREATEST(0, cr.read_seq),
+        counter_last_read_seq = GREATEST(0, ctr.read_seq),
+        unread_for_customer = (
+          SELECT COUNT(*)::int
+          FROM support_messages m
+          WHERE m.conversation_id = c.id
+            AND m.sender_role = 'counter'
+            AND m.seq > GREATEST(0, cr.read_seq)
+        ),
+        unread_for_counter = (
+          SELECT COUNT(*)::int
+          FROM support_messages m
+          WHERE m.conversation_id = c.id
+            AND m.sender_role = 'customer'
+            AND m.seq > GREATEST(0, ctr.read_seq)
+        )
+      FROM unmigrated u
+      JOIN cust_receipt cr ON cr.conv_id = u.id
+      JOIN counter_receipt ctr ON ctr.conv_id = u.id
+      WHERE c.id = u.id;
+    `);
+
+    await tx.execute(sql`
+      ALTER TABLE support_messages
+        ALTER COLUMN seq SET NOT NULL;
+    `);
+  });
+
+  await db.execute(sql`
     CREATE INDEX IF NOT EXISTS support_messages_conv_created_idx
       ON support_messages (conversation_id, created_at);
+  `);
+
+  await db.execute(sql`
+    CREATE UNIQUE INDEX IF NOT EXISTS support_messages_conv_seq_uidx
+      ON support_messages (conversation_id, seq);
+  `);
+
+  await db.execute(sql`
+    CREATE UNIQUE INDEX IF NOT EXISTS support_messages_client_id_uidx
+      ON support_messages (conversation_id, sender_role, client_message_id)
+      WHERE client_message_id IS NOT NULL;
   `);
 
   await db.execute(sql`

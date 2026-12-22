@@ -254,6 +254,15 @@ export const supportConversations = pgTable(
       .notNull()
       .unique()
       .references(() => customerAccounts.id, { onDelete: "cascade" }),
+    lastMessageSeq: bigint("last_message_seq", { mode: "number" })
+      .notNull()
+      .default(0),
+    customerLastReadSeq: bigint("customer_last_read_seq", { mode: "number" })
+      .notNull()
+      .default(0),
+    counterLastReadSeq: bigint("counter_last_read_seq", { mode: "number" })
+      .notNull()
+      .default(0),
     unreadForCustomer: integer("unread_for_customer").notNull().default(0),
     unreadForCounter: integer("unread_for_counter").notNull().default(0),
     lastMessagePreview: text("last_message_preview").notNull().default(""),
@@ -276,6 +285,8 @@ export const supportMessages = pgTable(
     conversationId: uuid("conversation_id")
       .notNull()
       .references(() => supportConversations.id, { onDelete: "cascade" }),
+    seq: bigint("seq", { mode: "number" }).notNull(),
+    clientMessageId: text("client_message_id"),
     senderRole: text("sender_role").$type<SupportSenderRole>().notNull(),
     body: text("body").notNull().default(""),
     orderId: uuid("order_id").references(() => orders.id, {
@@ -294,6 +305,10 @@ export const supportMessages = pgTable(
     index("support_messages_conv_created_idx").on(
       table.conversationId,
       table.createdAt,
+    ),
+    uniqueIndex("support_messages_conv_seq_uidx").on(
+      table.conversationId,
+      table.seq,
     ),
   ],
 );

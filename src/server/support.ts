@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { AppDatabase } from "@/db/bootstrap";
 import {
@@ -61,6 +61,22 @@ const sendChatMessageSchema = z.object({
       `Tối đa ${MAX_SUPPORT_ATTACHMENTS} ảnh mỗi lần gửi.`,
     )
     .default([]),
+  clientMessageId: z.string().trim().min(4).max(80).optional().nullable(),
+  ackSeq: z.number().int().min(0).optional(),
+});
+
+const customerChatSyncSchema = z.object({
+  afterSeq: z.number().int().min(0).optional(),
+  ackSeq: z.number().int().min(0).optional(),
+  orderId: z.string().uuid().optional().nullable(),
+});
+
+const counterSupportSyncSchema = z.object({
+  selectedConvId: z.string().uuid().optional().nullable(),
+  afterSeq: z.number().int().min(0).optional(),
+  ackSeq: z.number().int().min(0).optional(),
+  fullDetail: z.boolean().optional().default(false),
+  includeBugs: z.boolean().optional().default(false),
 });
 
 const createBugReportSchema = z.object({
@@ -117,6 +133,7 @@ export interface SupportUploadTargetItem {
 
 export interface SupportMessageItem {
   id: string;
+  seq: number;
   senderRole: SupportSenderRole;
   body: string;
   orderId: string | null;
@@ -124,6 +141,46 @@ export interface SupportMessageItem {
   attachmentUrls: string[];
   attachmentsPurged: boolean;
   createdAt: string;
+}
+
+export interface CustomerChatSyncResult {
+  conversationId: string | null;
+  messages: SupportMessageItem[];
+  isDelta: boolean;
+  nextCursor: number;
+  latestSeq: number;
+  acknowledgedSeq: number;
+  hasMore: boolean;
+  summary: CustomerSupportSummary;
+}
+
+export interface CounterSelectedConversationSync {
+  conversation: CounterConversationSummaryItem;
+  customer?: {
+    id: string;
+    displayName: string;
+    phone: string;
+    email: string | null;
+  };
+  recentOrders?: Array<{
+    id: string;
+    pickupCode: string;
+    status: OrderStatus;
+    createdAt: string;
+  }>;
+  messages: SupportMessageItem[];
+  isDelta: boolean;
+  nextCursor: number;
+  latestSeq: number;
+  acknowledgedSeq: number;
+  hasMore: boolean;
+}
+
+export interface CounterSupportSyncResult {
+  unread: CounterSupportUnreadCounts;
+  conversations: CounterConversationSummaryItem[];
+  selectedDetail: CounterSelectedConversationSync | null;
+  bugs?: CounterBugReportItem[];
 }
 
 export interface CustomerSupportSummary {
@@ -260,6 +317,123 @@ function buildMessagePreview(body: string, attachmentCount: number): string {
   return `[${attachmentCount} hình ảnh]`;
 }
 
+function sameStringArray(a: string[], b: string[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
+async function resolveMessageItems(
+  storage: FileStorage,
+  rows: Array<typeof supportMessages.$inferSelect>,
+): Promise<SupportMessageItem[]> {
+  return Promise.all(
+    rows.map(async (row) => {
+      const resolved = await resolveAttachmentUrls(
+        storage,
+        row.attachmentKeys,
+        row.attachmentsPurgedAt,
+      );
+      return {
+        id: row.id,
+        seq: Number(row.seq),
+        senderRole: row.senderRole,
+        body: row.body,
+        orderId: row.orderId,
+        orderPickupCode: row.orderPickupCode,
+        attachmentUrls: resolved.urls,
+        attachmentsPurged: resolved.purged,
+        createdAt: row.createdAt.toISOString(),
+      };
+    }),
+  );
+}
+
+/**
+ * Monotonically advances a recipient's read receipt inside a locked conversation transaction
+ * and recalculates incoming unread messages exactly. Validates 0 <= ackSeq <= lastMessageSeq.
+ */
+async function acknowledgeConversationReadTx(
+  tx: AppDatabase,
+  conversationId: string,
+  role: SupportSenderRole,
+  ackSeq: number,
+): Promise<
+  | { ok: true; acknowledgedSeq: number; unreadCount: number }
+  | { ok: false; status: 400 | 404; error: string }
+> {
+  const [conv] = await tx
+    .select()
+    .from(supportConversations)
+    .where(eq(supportConversations.id, conversationId))
+    .for("update")
+    .limit(1);
+
+  if (!conv) {
+    return { ok: false, status: 404, error: "Không tìm thấy hội thoại." };
+  }
+
+  const lastSeq = Number(conv.lastMessageSeq);
+  if (ackSeq < 0 || ackSeq > lastSeq) {
+    return {
+      ok: false,
+      status: 400,
+      error: "Mốc đánh dấu đã đọc vượt quá số thứ tự tin nhắn hiện tại.",
+    };
+  }
+
+  const currentRead =
+    role === "customer"
+      ? Number(conv.customerLastReadSeq)
+      : Number(conv.counterLastReadSeq);
+  const currentUnread =
+    role === "customer" ? conv.unreadForCustomer : conv.unreadForCounter;
+
+  if (ackSeq <= currentRead) {
+    return {
+      ok: true,
+      acknowledgedSeq: currentRead,
+      unreadCount: currentUnread,
+    };
+  }
+
+  const incomingSender: SupportSenderRole =
+    role === "customer" ? "counter" : "customer";
+  const [countRow] = await tx
+    .select({ count: sql<number>`count(*)::int` })
+    .from(supportMessages)
+    .where(
+      and(
+        eq(supportMessages.conversationId, conv.id),
+        eq(supportMessages.senderRole, incomingSender),
+        gt(supportMessages.seq, ackSeq),
+      ),
+    );
+  const unreadCount = Number(countRow?.count ?? 0);
+
+  if (role === "customer") {
+    await tx
+      .update(supportConversations)
+      .set({
+        customerLastReadSeq: ackSeq,
+        unreadForCustomer: unreadCount,
+      })
+      .where(eq(supportConversations.id, conv.id));
+  } else {
+    await tx
+      .update(supportConversations)
+      .set({
+        counterLastReadSeq: ackSeq,
+        unreadForCounter: unreadCount,
+      })
+      .where(eq(supportConversations.id, conv.id));
+  }
+
+  return { ok: true, acknowledgedSeq: ackSeq, unreadCount };
+}
+
 export async function createSupportUploadTargets(
   storage: FileStorage,
   actor:
@@ -390,52 +564,196 @@ export async function getCustomerChatThread(
   customerAccountId: string,
   markRead: boolean = true,
 ): Promise<{ conversationId: string | null; messages: SupportMessageItem[] }> {
-  const [conv] = await db
-    .select()
-    .from(supportConversations)
-    .where(eq(supportConversations.customerAccountId, customerAccountId))
-    .limit(1);
+  const txResult = await db.transaction(async (tx) => {
+    const [conv] = await tx
+      .select()
+      .from(supportConversations)
+      .where(eq(supportConversations.customerAccountId, customerAccountId))
+      .limit(1);
 
-  if (!conv) {
+    if (!conv) {
+      return { conversationId: null as string | null, rows: [] as Array<typeof supportMessages.$inferSelect> };
+    }
+
+    const rows = await tx
+      .select()
+      .from(supportMessages)
+      .where(eq(supportMessages.conversationId, conv.id))
+      .orderBy(desc(supportMessages.seq))
+      .limit(100);
+
+    const ordered = rows.reverse();
+    const maxDeliveredSeq =
+      ordered.length > 0 ? Number(ordered[ordered.length - 1].seq) : 0;
+
+    if (markRead && maxDeliveredSeq > 0) {
+      await acknowledgeConversationReadTx(
+        tx as unknown as AppDatabase,
+        conv.id,
+        "customer",
+        maxDeliveredSeq,
+      );
+    }
+
+    return { conversationId: conv.id, rows: ordered };
+  });
+
+  if (!txResult.conversationId) {
     return { conversationId: null, messages: [] };
   }
 
-  const rows = await db
-    .select()
-    .from(supportMessages)
-    .where(eq(supportMessages.conversationId, conv.id))
-    .orderBy(desc(supportMessages.createdAt))
-    .limit(100);
+  const messages = await resolveMessageItems(storage, txResult.rows);
+  return { conversationId: txResult.conversationId, messages };
+}
 
-  if (markRead && conv.unreadForCustomer > 0) {
-    await db
-      .update(supportConversations)
-      .set({ unreadForCustomer: 0 })
-      .where(eq(supportConversations.id, conv.id));
+export async function syncCustomerChat(
+  db: AppDatabase,
+  storage: FileStorage,
+  account: PublicCustomerAccount,
+  rawInput: unknown,
+): Promise<SupportServiceResult<CustomerChatSyncResult>> {
+  const parsed = customerChatSyncSchema.safeParse(rawInput ?? {});
+  if (!parsed.success) {
+    return {
+      ok: false,
+      status: 400,
+      error: parsed.error.issues[0]?.message ?? "Dữ liệu đồng bộ chat không hợp lệ.",
+    };
   }
 
-  const ordered = rows.reverse();
-  const messages: SupportMessageItem[] = await Promise.all(
-    ordered.map(async (row) => {
-      const resolved = await resolveAttachmentUrls(
-        storage,
-        row.attachmentKeys,
-        row.attachmentsPurgedAt,
-      );
-      return {
-        id: row.id,
-        senderRole: row.senderRole,
-        body: row.body,
-        orderId: row.orderId,
-        orderPickupCode: row.orderPickupCode,
-        attachmentUrls: resolved.urls,
-        attachmentsPurged: resolved.purged,
-        createdAt: row.createdAt.toISOString(),
-      };
-    }),
-  );
+  const { afterSeq, ackSeq, orderId } = parsed.data;
+  const isDelta = afterSeq !== undefined;
 
-  return { conversationId: conv.id, messages };
+  // Phase 1: Optional write transaction to acknowledge read receipt monotonically
+  if (ackSeq !== undefined && ackSeq > 0) {
+    const ackError = await db.transaction(async (tx) => {
+      const [conv] = await tx
+        .select({ id: supportConversations.id })
+        .from(supportConversations)
+        .where(eq(supportConversations.customerAccountId, account.id))
+        .limit(1);
+
+      if (!conv) {
+        return {
+          ok: false as const,
+          status: 400 as const,
+          error: "Không có tin nhắn nào để đánh dấu đã đọc.",
+        };
+      }
+
+      const ackRes = await acknowledgeConversationReadTx(
+        tx as unknown as AppDatabase,
+        conv.id,
+        "customer",
+        ackSeq,
+      );
+      return ackRes.ok ? null : ackRes;
+    });
+
+    if (ackError) {
+      return ackError;
+    }
+  }
+
+  // Phase 2: Consistent REPEATABLE READ READ ONLY snapshot so messages, latestSeq,
+  // and summary.unreadChatCount are guaranteed consistent with each other
+  const readResult = await db.transaction(async (tx) => {
+    await tx.execute(
+      sql`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY`,
+    );
+
+    const [conv] = await tx
+      .select()
+      .from(supportConversations)
+      .where(eq(supportConversations.customerAccountId, account.id))
+      .limit(1);
+
+    const acknowledgedSeq = conv ? Number(conv.customerLastReadSeq) : 0;
+    const latestSeq = conv ? Number(conv.lastMessageSeq) : 0;
+    let rows: Array<typeof supportMessages.$inferSelect> = [];
+    let hasMore = false;
+    let nextCursor = afterSeq ?? 0;
+
+    if (conv) {
+      if (isDelta) {
+        const fetched = await tx
+          .select()
+          .from(supportMessages)
+          .where(
+            and(
+              eq(supportMessages.conversationId, conv.id),
+              gt(supportMessages.seq, afterSeq),
+            ),
+          )
+          .orderBy(asc(supportMessages.seq))
+          .limit(101);
+        hasMore = fetched.length > 100;
+        rows = hasMore ? fetched.slice(0, 100) : fetched;
+        nextCursor =
+          rows.length > 0 ? Number(rows[rows.length - 1].seq) : afterSeq;
+      } else if (latestSeq - acknowledgedSeq > 100) {
+        // Unread history spans >100 messages: paginate forward from read receipt so no unread message is skipped
+        const fetched = await tx
+          .select()
+          .from(supportMessages)
+          .where(
+            and(
+              eq(supportMessages.conversationId, conv.id),
+              gt(supportMessages.seq, acknowledgedSeq),
+            ),
+          )
+          .orderBy(asc(supportMessages.seq))
+          .limit(101);
+        hasMore = fetched.length > 100;
+        rows = hasMore ? fetched.slice(0, 100) : fetched;
+        nextCursor =
+          rows.length > 0
+            ? Number(rows[rows.length - 1].seq)
+            : acknowledgedSeq;
+      } else {
+        const fetched = await tx
+          .select()
+          .from(supportMessages)
+          .where(eq(supportMessages.conversationId, conv.id))
+          .orderBy(desc(supportMessages.seq))
+          .limit(100);
+        rows = fetched.reverse();
+        nextCursor = rows.length > 0 ? Number(rows[rows.length - 1].seq) : 0;
+      }
+    }
+
+    const summary = await getCustomerSupportSummary(
+      tx as unknown as AppDatabase,
+      account,
+      orderId,
+    );
+
+    return {
+      conversationId: conv?.id ?? null,
+      rows,
+      isDelta,
+      nextCursor,
+      latestSeq,
+      acknowledgedSeq,
+      hasMore,
+      summary,
+    };
+  });
+
+  const messages = await resolveMessageItems(storage, readResult.rows);
+  return {
+    ok: true,
+    data: {
+      conversationId: readResult.conversationId,
+      messages,
+      isDelta: readResult.isDelta,
+      nextCursor: readResult.nextCursor,
+      latestSeq: readResult.latestSeq,
+      acknowledgedSeq: readResult.acknowledgedSeq,
+      hasMore: readResult.hasMore,
+      summary: readResult.summary,
+    },
+  };
 }
 
 export async function sendCustomerChatMessage(
@@ -444,7 +762,13 @@ export async function sendCustomerChatMessage(
   customerAccountId: string,
   rawInput: unknown,
   now: Date = new Date(),
-): Promise<SupportServiceResult<{ message: SupportMessageItem }>> {
+): Promise<
+  SupportServiceResult<{
+    conversationId: string;
+    message: SupportMessageItem;
+    duplicate?: boolean;
+  }>
+> {
   const parsed = sendChatMessageSchema.safeParse(rawInput);
   if (!parsed.success) {
     return {
@@ -454,7 +778,7 @@ export async function sendCustomerChatMessage(
     };
   }
 
-  const { body, attachmentKeys, orderId } = parsed.data;
+  const { body, attachmentKeys, orderId, clientMessageId, ackSeq } = parsed.data;
   if (!body && attachmentKeys.length === 0) {
     return {
       ok: false,
@@ -495,11 +819,23 @@ export async function sendCustomerChatMessage(
 
   const preview = buildMessagePreview(body, attachmentKeys.length);
 
-  const inserted = await db.transaction(async (tx) => {
+  type CustomerSendTxResult =
+    | { kind: "conflict"; error: string }
+    | {
+        kind: "ok";
+        conversationId: string;
+        msg: typeof supportMessages.$inferSelect;
+        duplicate: boolean;
+      };
+
+  const txResult: CustomerSendTxResult = await db.transaction(async (tx) => {
     await tx
       .insert(supportConversations)
       .values({
         customerAccountId,
+        lastMessageSeq: 0,
+        customerLastReadSeq: 0,
+        counterLastReadSeq: 0,
         unreadForCustomer: 0,
         unreadForCounter: 0,
         lastMessagePreview: preview,
@@ -508,20 +844,60 @@ export async function sendCustomerChatMessage(
       })
       .onConflictDoNothing({ target: supportConversations.customerAccountId });
 
+    // Lock conversation row to serialize sequence allocation and read receipts
     const [conv] = await tx
       .select()
       .from(supportConversations)
       .where(eq(supportConversations.customerAccountId, customerAccountId))
+      .for("update")
       .limit(1);
 
     if (!conv) {
       throw new Error("Không thể khởi tạo hội thoại hỗ trợ.");
     }
 
+    if (clientMessageId) {
+      const [existingMsg] = await tx
+        .select()
+        .from(supportMessages)
+        .where(
+          and(
+            eq(supportMessages.conversationId, conv.id),
+            eq(supportMessages.senderRole, "customer"),
+            eq(supportMessages.clientMessageId, clientMessageId),
+          ),
+        )
+        .limit(1);
+
+      if (existingMsg) {
+        const samePayload =
+          existingMsg.body === body &&
+          existingMsg.orderId === resolvedOrderId &&
+          sameStringArray(existingMsg.attachmentKeys, attachmentKeys);
+        if (!samePayload) {
+          return {
+            kind: "conflict" as const,
+            error: "Mã tin nhắn bị trùng với nội dung khác.",
+          };
+        }
+        return {
+          kind: "ok" as const,
+          conversationId: conv.id,
+          msg: existingMsg,
+          duplicate: true,
+        };
+      }
+    }
+
+    const prevLastSeq = Number(conv.lastMessageSeq);
+    const nextSeq = prevLastSeq + 1;
+
     const [msg] = await tx
       .insert(supportMessages)
       .values({
         conversationId: conv.id,
+        seq: nextSeq,
+        clientMessageId: clientMessageId ?? null,
         senderRole: "customer",
         body,
         orderId: resolvedOrderId,
@@ -532,38 +908,55 @@ export async function sendCustomerChatMessage(
       })
       .returning();
 
+    // Only advance sender's read receipt if explicitly acknowledged (never wipe unread incoming messages!)
+    const prevCustomerRead = Number(conv.customerLastReadSeq);
+    const boundedAck =
+      ackSeq !== undefined && ackSeq >= 0 && ackSeq <= prevLastSeq
+        ? Math.max(prevCustomerRead, ackSeq)
+        : prevCustomerRead;
+
+    const [custUnreadRow] = await tx
+      .select({ count: sql<number>`count(*)::int` })
+      .from(supportMessages)
+      .where(
+        and(
+          eq(supportMessages.conversationId, conv.id),
+          eq(supportMessages.senderRole, "counter"),
+          gt(supportMessages.seq, boundedAck),
+        ),
+      );
+
     await tx
       .update(supportConversations)
       .set({
-        unreadForCustomer: 0,
+        lastMessageSeq: nextSeq,
+        customerLastReadSeq: boundedAck,
+        unreadForCustomer: Number(custUnreadRow?.count ?? 0),
         unreadForCounter: sql`${supportConversations.unreadForCounter} + 1`,
         lastMessagePreview: preview,
         lastMessageAt: now,
       })
       .where(eq(supportConversations.id, conv.id));
 
-    return msg;
+    return {
+      kind: "ok" as const,
+      conversationId: conv.id,
+      msg,
+      duplicate: false,
+    };
   });
 
-  const resolvedUrls = await resolveAttachmentUrls(
-    storage,
-    inserted.attachmentKeys,
-    inserted.attachmentsPurgedAt,
-  );
+  if (txResult.kind === "conflict") {
+    return { ok: false, status: 409, error: txResult.error };
+  }
 
+  const [message] = await resolveMessageItems(storage, [txResult.msg]);
   return {
     ok: true,
     data: {
-      message: {
-        id: inserted.id,
-        senderRole: inserted.senderRole,
-        body: inserted.body,
-        orderId: inserted.orderId,
-        orderPickupCode: inserted.orderPickupCode,
-        attachmentUrls: resolvedUrls.urls,
-        attachmentsPurged: resolvedUrls.purged,
-        createdAt: inserted.createdAt.toISOString(),
-      },
+      conversationId: txResult.conversationId,
+      message,
+      duplicate: txResult.duplicate,
     },
   };
 }
@@ -766,95 +1159,99 @@ export async function getCounterConversationDetail(
     return { ok: false, status: 400, error: "Mã hội thoại không hợp lệ." };
   }
 
-  const [row] = await db
-    .select({
-      conv: supportConversations,
-      customer: {
-        id: customerAccounts.id,
-        displayName: customerAccounts.displayName,
-        phone: customerAccounts.phone,
-        email: customerAccounts.email,
-      },
-    })
-    .from(supportConversations)
-    .innerJoin(
-      customerAccounts,
-      eq(supportConversations.customerAccountId, customerAccounts.id),
-    )
-    .where(eq(supportConversations.id, conversationId))
-    .limit(1);
+  const txResult = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .select({
+        conv: supportConversations,
+        customer: {
+          id: customerAccounts.id,
+          displayName: customerAccounts.displayName,
+          phone: customerAccounts.phone,
+          email: customerAccounts.email,
+        },
+      })
+      .from(supportConversations)
+      .innerJoin(
+        customerAccounts,
+        eq(supportConversations.customerAccountId, customerAccounts.id),
+      )
+      .where(eq(supportConversations.id, conversationId))
+      .limit(1);
 
-  if (!row) {
+    if (!row) {
+      return null;
+    }
+
+    const [msgRows, recentOrdersRows] = await Promise.all([
+      tx
+        .select()
+        .from(supportMessages)
+        .where(eq(supportMessages.conversationId, row.conv.id))
+        .orderBy(desc(supportMessages.seq))
+        .limit(100),
+      tx
+        .select({
+          id: orders.id,
+          pickupCode: orders.pickupCode,
+          status: orders.status,
+          createdAt: orders.createdAt,
+        })
+        .from(orders)
+        .where(eq(orders.customerAccountId, row.customer.id))
+        .orderBy(desc(orders.createdAt))
+        .limit(5),
+    ]);
+
+    const ordered = msgRows.reverse();
+    const maxDeliveredSeq =
+      ordered.length > 0 ? Number(ordered[ordered.length - 1].seq) : 0;
+
+    let unreadForCounter = row.conv.unreadForCounter;
+    if (markRead && maxDeliveredSeq > 0) {
+      const ackRes = await acknowledgeConversationReadTx(
+        tx as unknown as AppDatabase,
+        row.conv.id,
+        "counter",
+        maxDeliveredSeq,
+      );
+      if (ackRes.ok) {
+        unreadForCounter = ackRes.unreadCount;
+      }
+    }
+
+    return {
+      row,
+      ordered,
+      recentOrdersRows,
+      unreadForCounter,
+    };
+  });
+
+  if (!txResult) {
     return { ok: false, status: 404, error: "Không tìm thấy hội thoại." };
   }
 
-  const [msgRows, recentOrdersRows] = await Promise.all([
-    db
-      .select()
-      .from(supportMessages)
-      .where(eq(supportMessages.conversationId, row.conv.id))
-      .orderBy(desc(supportMessages.createdAt))
-      .limit(100),
-    db
-      .select({
-        id: orders.id,
-        pickupCode: orders.pickupCode,
-        status: orders.status,
-        createdAt: orders.createdAt,
-      })
-      .from(orders)
-      .where(eq(orders.customerAccountId, row.customer.id))
-      .orderBy(desc(orders.createdAt))
-      .limit(5),
-  ]);
-
-  if (markRead && row.conv.unreadForCounter > 0) {
-    await db
-      .update(supportConversations)
-      .set({ unreadForCounter: 0 })
-      .where(eq(supportConversations.id, row.conv.id));
-  }
-
-  const ordered = msgRows.reverse();
-  const messages: SupportMessageItem[] = await Promise.all(
-    ordered.map(async (msg) => {
-      const resolved = await resolveAttachmentUrls(
-        storage,
-        msg.attachmentKeys,
-        msg.attachmentsPurgedAt,
-      );
-      return {
-        id: msg.id,
-        senderRole: msg.senderRole,
-        body: msg.body,
-        orderId: msg.orderId,
-        orderPickupCode: msg.orderPickupCode,
-        attachmentUrls: resolved.urls,
-        attachmentsPurged: resolved.purged,
-        createdAt: msg.createdAt.toISOString(),
-      };
-    }),
-  );
+  const messages = await resolveMessageItems(storage, txResult.ordered);
 
   return {
     ok: true,
     data: {
       conversation: {
-        id: row.conv.id,
-        customerAccountId: row.conv.customerAccountId,
-        customerName: row.customer.displayName,
-        customerPhone: row.customer.phone,
-        unreadForCounter: markRead ? 0 : row.conv.unreadForCounter,
-        lastMessagePreview: row.conv.lastMessagePreview,
-        lastMessageAt: row.conv.lastMessageAt.toISOString(),
+        id: txResult.row.conv.id,
+        customerAccountId: txResult.row.conv.customerAccountId,
+        customerName: txResult.row.customer.displayName,
+        customerPhone: txResult.row.customer.phone,
+        unreadForCounter: txResult.unreadForCounter,
+        lastMessagePreview: txResult.row.conv.lastMessagePreview,
+        lastMessageAt: txResult.row.conv.lastMessageAt.toISOString(),
       },
       customer: {
-        id: row.customer.id,
-        displayName: row.customer.displayName,
-        phone: row.customer.phone,
-        email: row.customer.email ?? null,
+        id: txResult.row.customer.id,
+        displayName: txResult.row.customer.displayName,
+        phone: txResult.row.customer.phone,
+        email: txResult.row.customer.email ?? null,
       },
-      recentOrders: recentOrdersRows.map((o) => ({
+      recentOrders: txResult.recentOrdersRows.map((o) => ({
         id: o.id,
         pickupCode: o.pickupCode,
         status: o.status,
@@ -865,13 +1262,262 @@ export async function getCounterConversationDetail(
   };
 }
 
+export async function syncCounterSupport(
+  db: AppDatabase,
+  storage: FileStorage,
+  rawInput: unknown,
+): Promise<SupportServiceResult<CounterSupportSyncResult>> {
+  const parsed = counterSupportSyncSchema.safeParse(rawInput ?? {});
+  if (!parsed.success) {
+    return {
+      ok: false,
+      status: 400,
+      error:
+        parsed.error.issues[0]?.message ?? "Dữ liệu đồng bộ quầy không hợp lệ.",
+    };
+  }
+
+  const { selectedConvId, afterSeq, ackSeq, fullDetail, includeBugs } =
+    parsed.data;
+  const isDelta = afterSeq !== undefined && !fullDetail;
+
+  // Phase 1: Acknowledge read receipt FIRST in its own write transaction
+  if (selectedConvId && ackSeq !== undefined && ackSeq > 0) {
+    const ackError = await db.transaction(async (tx) => {
+      const ackRes = await acknowledgeConversationReadTx(
+        tx as unknown as AppDatabase,
+        selectedConvId,
+        "counter",
+        ackSeq,
+      );
+      return ackRes.ok ? null : ackRes;
+    });
+    if (ackError) {
+      return ackError;
+    }
+  }
+
+  // Phase 2: Consistent REPEATABLE READ READ ONLY snapshot for unread, conversations, and messages
+  const readResult = await db.transaction(async (tx) => {
+    await tx.execute(
+      sql`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY`,
+    );
+
+    const [unread, conversations] = await Promise.all([
+      getCounterSupportUnreadCounts(tx as unknown as AppDatabase),
+      listCounterConversations(tx as unknown as AppDatabase),
+    ]);
+
+    let selectedRaw: {
+      conv: typeof supportConversations.$inferSelect;
+      customer?: {
+        id: string;
+        displayName: string;
+        phone: string;
+        email: string | null;
+      };
+      recentOrders?: Array<{
+        id: string;
+        pickupCode: string;
+        status: OrderStatus;
+        createdAt: string;
+      }>;
+      rows: Array<typeof supportMessages.$inferSelect>;
+      isDelta: boolean;
+      nextCursor: number;
+      latestSeq: number;
+      acknowledgedSeq: number;
+      hasMore: boolean;
+      customerName: string;
+      customerPhone: string;
+    } | null = null;
+
+    if (selectedConvId) {
+      const [row] = await tx
+        .select({
+          conv: supportConversations,
+          customer: {
+            id: customerAccounts.id,
+            displayName: customerAccounts.displayName,
+            phone: customerAccounts.phone,
+            email: customerAccounts.email,
+          },
+        })
+        .from(supportConversations)
+        .innerJoin(
+          customerAccounts,
+          eq(supportConversations.customerAccountId, customerAccounts.id),
+        )
+        .where(eq(supportConversations.id, selectedConvId))
+        .limit(1);
+
+      if (row) {
+        let rows: Array<typeof supportMessages.$inferSelect> = [];
+        let hasMore = false;
+        let nextCursor = afterSeq ?? 0;
+
+        const convLatestSeq = Number(row.conv.lastMessageSeq);
+        const convAckSeq = Number(row.conv.counterLastReadSeq);
+
+        if (isDelta && afterSeq !== undefined) {
+          const fetched = await tx
+            .select()
+            .from(supportMessages)
+            .where(
+              and(
+                eq(supportMessages.conversationId, row.conv.id),
+                gt(supportMessages.seq, afterSeq),
+              ),
+            )
+            .orderBy(asc(supportMessages.seq))
+            .limit(101);
+          hasMore = fetched.length > 100;
+          rows = hasMore ? fetched.slice(0, 100) : fetched;
+          nextCursor =
+            rows.length > 0 ? Number(rows[rows.length - 1].seq) : afterSeq;
+        } else if (convLatestSeq - convAckSeq > 100) {
+          // Unread history spans >100 messages: paginate forward from read receipt so no unread message is skipped
+          const fetched = await tx
+            .select()
+            .from(supportMessages)
+            .where(
+              and(
+                eq(supportMessages.conversationId, row.conv.id),
+                gt(supportMessages.seq, convAckSeq),
+              ),
+            )
+            .orderBy(asc(supportMessages.seq))
+            .limit(101);
+          hasMore = fetched.length > 100;
+          rows = hasMore ? fetched.slice(0, 100) : fetched;
+          nextCursor =
+            rows.length > 0 ? Number(rows[rows.length - 1].seq) : convAckSeq;
+        } else {
+          const fetched = await tx
+            .select()
+            .from(supportMessages)
+            .where(eq(supportMessages.conversationId, row.conv.id))
+            .orderBy(desc(supportMessages.seq))
+            .limit(100);
+          rows = fetched.reverse();
+          nextCursor = rows.length > 0 ? Number(rows[rows.length - 1].seq) : 0;
+        }
+
+        let recentOrders:
+          | Array<{
+              id: string;
+              pickupCode: string;
+              status: OrderStatus;
+              createdAt: string;
+            }>
+          | undefined;
+
+        if (!isDelta) {
+          const orderRows = await tx
+            .select({
+              id: orders.id,
+              pickupCode: orders.pickupCode,
+              status: orders.status,
+              createdAt: orders.createdAt,
+            })
+            .from(orders)
+            .where(eq(orders.customerAccountId, row.customer.id))
+            .orderBy(desc(orders.createdAt))
+            .limit(5);
+          recentOrders = orderRows.map((o) => ({
+            id: o.id,
+            pickupCode: o.pickupCode,
+            status: o.status,
+            createdAt: o.createdAt.toISOString(),
+          }));
+        }
+
+        selectedRaw = {
+          conv: row.conv,
+          customer: !isDelta
+            ? {
+                id: row.customer.id,
+                displayName: row.customer.displayName,
+                phone: row.customer.phone,
+                email: row.customer.email ?? null,
+              }
+            : undefined,
+          recentOrders,
+          rows,
+          isDelta,
+          nextCursor,
+          latestSeq: Number(row.conv.lastMessageSeq),
+          acknowledgedSeq: Number(row.conv.counterLastReadSeq),
+          hasMore,
+          customerName: row.customer.displayName,
+          customerPhone: row.customer.phone,
+        };
+      }
+    }
+
+    return {
+      unread,
+      conversations,
+      selectedRaw,
+    };
+  });
+
+  let selectedDetail: CounterSelectedConversationSync | null = null;
+  if (readResult.selectedRaw) {
+    const messages = await resolveMessageItems(
+      storage,
+      readResult.selectedRaw.rows,
+    );
+    selectedDetail = {
+      conversation: {
+        id: readResult.selectedRaw.conv.id,
+        customerAccountId: readResult.selectedRaw.conv.customerAccountId,
+        customerName: readResult.selectedRaw.customerName,
+        customerPhone: readResult.selectedRaw.customerPhone,
+        unreadForCounter: readResult.selectedRaw.conv.unreadForCounter,
+        lastMessagePreview: readResult.selectedRaw.conv.lastMessagePreview,
+        lastMessageAt: readResult.selectedRaw.conv.lastMessageAt.toISOString(),
+      },
+      customer: readResult.selectedRaw.customer,
+      recentOrders: readResult.selectedRaw.recentOrders,
+      messages,
+      isDelta: readResult.selectedRaw.isDelta,
+      nextCursor: readResult.selectedRaw.nextCursor,
+      latestSeq: readResult.selectedRaw.latestSeq,
+      acknowledgedSeq: readResult.selectedRaw.acknowledgedSeq,
+      hasMore: readResult.selectedRaw.hasMore,
+    };
+  }
+
+  const bugs = includeBugs
+    ? await listCounterBugReports(db, storage, "all")
+    : undefined;
+
+  return {
+    ok: true,
+    data: {
+      unread: readResult.unread,
+      conversations: readResult.conversations,
+      selectedDetail,
+      ...(bugs !== undefined ? { bugs } : {}),
+    },
+  };
+}
+
 export async function sendCounterChatMessage(
   db: AppDatabase,
   storage: FileStorage,
   conversationId: string,
   rawInput: unknown,
   now: Date = new Date(),
-): Promise<SupportServiceResult<{ message: SupportMessageItem }>> {
+): Promise<
+  SupportServiceResult<{
+    conversationId: string;
+    customerAccountId: string;
+    message: SupportMessageItem;
+    duplicate?: boolean;
+  }>
+> {
   if (!uuidSchema.safeParse(conversationId).success) {
     return { ok: false, status: 400, error: "Mã hội thoại không hợp lệ." };
   }
@@ -885,7 +1531,7 @@ export async function sendCounterChatMessage(
     };
   }
 
-  const { body, attachmentKeys } = parsed.data;
+  const { body, attachmentKeys, clientMessageId, ackSeq } = parsed.data;
   if (!body && attachmentKeys.length === 0) {
     return {
       ok: false,
@@ -899,23 +1545,73 @@ export async function sendCounterChatMessage(
     return { ok: false, status: 400, error: keyError };
   }
 
-  const [conv] = await db
-    .select()
-    .from(supportConversations)
-    .where(eq(supportConversations.id, conversationId))
-    .limit(1);
-
-  if (!conv) {
-    return { ok: false, status: 404, error: "Không tìm thấy hội thoại." };
-  }
-
   const preview = buildMessagePreview(body, attachmentKeys.length);
 
-  const inserted = await db.transaction(async (tx) => {
+  type CounterSendTxResult =
+    | { kind: "not_found" }
+    | { kind: "conflict"; error: string }
+    | {
+        kind: "ok";
+        conversationId: string;
+        customerAccountId: string;
+        msg: typeof supportMessages.$inferSelect;
+        duplicate: boolean;
+      };
+
+  const txResult: CounterSendTxResult = await db.transaction(async (tx) => {
+    const [conv] = await tx
+      .select()
+      .from(supportConversations)
+      .where(eq(supportConversations.id, conversationId))
+      .for("update")
+      .limit(1);
+
+    if (!conv) {
+      return { kind: "not_found" as const };
+    }
+
+    if (clientMessageId) {
+      const [existingMsg] = await tx
+        .select()
+        .from(supportMessages)
+        .where(
+          and(
+            eq(supportMessages.conversationId, conv.id),
+            eq(supportMessages.senderRole, "counter"),
+            eq(supportMessages.clientMessageId, clientMessageId),
+          ),
+        )
+        .limit(1);
+
+      if (existingMsg) {
+        const samePayload =
+          existingMsg.body === body &&
+          sameStringArray(existingMsg.attachmentKeys, attachmentKeys);
+        if (!samePayload) {
+          return {
+            kind: "conflict" as const,
+            error: "Mã tin nhắn bị trùng với nội dung khác.",
+          };
+        }
+        return {
+          kind: "ok" as const,
+          conversationId: conv.id,
+          customerAccountId: conv.customerAccountId,
+          msg: existingMsg,
+          duplicate: true,
+        };
+      }
+    }
+
+    const prevLastSeq = Number(conv.lastMessageSeq);
+    const nextSeq = prevLastSeq + 1;
+
     const [msg] = await tx
       .insert(supportMessages)
       .values({
         conversationId: conv.id,
+        seq: nextSeq,
+        clientMessageId: clientMessageId ?? null,
         senderRole: "counter",
         body,
         orderId: null,
@@ -926,38 +1622,60 @@ export async function sendCounterChatMessage(
       })
       .returning();
 
+    // Only advance counter's read receipt if explicitly acknowledged (never drop concurrent incoming customer messages!)
+    const prevCounterRead = Number(conv.counterLastReadSeq);
+    const boundedAck =
+      ackSeq !== undefined && ackSeq >= 0 && ackSeq <= prevLastSeq
+        ? Math.max(prevCounterRead, ackSeq)
+        : prevCounterRead;
+
+    const [counterUnreadRow] = await tx
+      .select({ count: sql<number>`count(*)::int` })
+      .from(supportMessages)
+      .where(
+        and(
+          eq(supportMessages.conversationId, conv.id),
+          eq(supportMessages.senderRole, "customer"),
+          gt(supportMessages.seq, boundedAck),
+        ),
+      );
+
     await tx
       .update(supportConversations)
       .set({
-        unreadForCounter: 0,
+        lastMessageSeq: nextSeq,
+        counterLastReadSeq: boundedAck,
+        unreadForCounter: Number(counterUnreadRow?.count ?? 0),
         unreadForCustomer: sql`${supportConversations.unreadForCustomer} + 1`,
         lastMessagePreview: preview,
         lastMessageAt: now,
       })
       .where(eq(supportConversations.id, conv.id));
 
-    return msg;
+    return {
+      kind: "ok" as const,
+      conversationId: conv.id,
+      customerAccountId: conv.customerAccountId,
+      msg,
+      duplicate: false,
+    };
   });
 
-  const resolvedUrls = await resolveAttachmentUrls(
-    storage,
-    inserted.attachmentKeys,
-    inserted.attachmentsPurgedAt,
-  );
+  if (txResult.kind === "not_found") {
+    return { ok: false, status: 404, error: "Không tìm thấy hội thoại." };
+  }
+  if (txResult.kind === "conflict") {
+    return { ok: false, status: 409, error: txResult.error };
+  }
 
+  const [message] = await resolveMessageItems(storage, [txResult.msg]);
   return {
     ok: true,
     data: {
-      message: {
-        id: inserted.id,
-        senderRole: inserted.senderRole,
-        body: inserted.body,
-        orderId: inserted.orderId,
-        orderPickupCode: inserted.orderPickupCode,
-        attachmentUrls: resolvedUrls.urls,
-        attachmentsPurged: resolvedUrls.purged,
-        createdAt: inserted.createdAt.toISOString(),
-      },
+      conversationId: txResult.conversationId,
+      customerAccountId: txResult.customerAccountId,
+      message,
+      duplicate: txResult.duplicate,
     },
   };
 }

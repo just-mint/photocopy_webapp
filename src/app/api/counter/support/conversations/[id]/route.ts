@@ -1,5 +1,7 @@
+import { eq } from "drizzle-orm";
 import { type NextRequest } from "next/server";
 import { getReadyDb } from "@/db";
+import { shopSettings } from "@/db/schema";
 import {
   getCounterConversationDetail,
   sendCounterChatMessage,
@@ -9,6 +11,7 @@ import {
   readJsonBody,
   requireCounterSession,
 } from "@/server/support-http";
+import { notifyCustomerSupportReply } from "@/server/web-push";
 import { getFileStorage } from "@/storage";
 
 export const dynamic = "force-dynamic";
@@ -48,5 +51,17 @@ export async function POST(
   if (!result.ok) {
     return noStoreJson({ error: result.error }, result.status);
   }
-  return noStoreJson(result.data, 201);
+  if (!result.data.duplicate) {
+    const [settings] = await db
+      .select({ shopName: shopSettings.shopName })
+      .from(shopSettings)
+      .where(eq(shopSettings.id, 1))
+      .limit(1);
+    await notifyCustomerSupportReply(db, {
+      customerAccountId: result.data.customerAccountId,
+      conversationId: result.data.conversationId,
+      shopName: settings?.shopName,
+    });
+  }
+  return noStoreJson(result.data, result.data.duplicate ? 200 : 201);
 }
