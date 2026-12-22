@@ -43,6 +43,26 @@ export async function ensureDatabaseReady(db: AppDatabase): Promise<void> {
   `);
 
   await db.execute(sql`
+    ALTER TABLE shop_settings
+      ADD COLUMN IF NOT EXISTS print_agent_token_hash TEXT NOT NULL DEFAULT '';
+  `);
+
+  await db.execute(sql`
+    ALTER TABLE shop_settings
+      ADD COLUMN IF NOT EXISTS print_agent_last_seen_at TIMESTAMPTZ;
+  `);
+
+  await db.execute(sql`
+    ALTER TABLE shop_settings
+      ADD COLUMN IF NOT EXISTS print_agent_host TEXT NOT NULL DEFAULT '';
+  `);
+
+  await db.execute(sql`
+    ALTER TABLE shop_settings
+      ADD COLUMN IF NOT EXISTS print_agent_version TEXT NOT NULL DEFAULT '';
+  `);
+
+  await db.execute(sql`
     CREATE TABLE IF NOT EXISTS pricing_rules (
       id INTEGER PRIMARY KEY DEFAULT 1,
       rules JSONB NOT NULL,
@@ -332,6 +352,174 @@ export async function ensureDatabaseReady(db: AppDatabase): Promise<void> {
       comment TEXT NOT NULL DEFAULT '' CHECK (char_length(comment) <= 500),
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+  `);
+
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS shop_printers (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      system_name TEXT NOT NULL UNIQUE,
+      display_name TEXT NOT NULL,
+      capability TEXT NOT NULL DEFAULT 'bw',
+      supports_a3 BOOLEAN NOT NULL DEFAULT FALSE,
+      supports_duplex BOOLEAN NOT NULL DEFAULT TRUE,
+      portrait_duplex_edge TEXT NOT NULL DEFAULT 'long',
+      landscape_duplex_edge TEXT NOT NULL DEFAULT 'short',
+      is_default_bw BOOLEAN NOT NULL DEFAULT FALSE,
+      is_default_color BOOLEAN NOT NULL DEFAULT FALSE,
+      is_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+      is_hidden BOOLEAN NOT NULL DEFAULT FALSE,
+      is_online BOOLEAN NOT NULL DEFAULT TRUE,
+      spooler_queue_count INTEGER NOT NULL DEFAULT 0,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      last_seen_at TIMESTAMPTZ,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `);
+
+  await db.execute(sql`
+    ALTER TABLE shop_printers
+      ADD COLUMN IF NOT EXISTS portrait_duplex_edge TEXT NOT NULL DEFAULT 'long';
+  `);
+  await db.execute(sql`
+    ALTER TABLE shop_printers
+      ADD COLUMN IF NOT EXISTS landscape_duplex_edge TEXT NOT NULL DEFAULT 'short';
+  `);
+  await db.execute(sql`
+    ALTER TABLE shop_printers
+      ADD COLUMN IF NOT EXISTS is_hidden BOOLEAN NOT NULL DEFAULT FALSE;
+  `);
+  await db.execute(sql`
+    ALTER TABLE shop_printers
+      ADD COLUMN IF NOT EXISTS spooler_queue_count INTEGER NOT NULL DEFAULT 0;
+  `);
+
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS shop_printers_sort_idx
+      ON shop_printers (sort_order);
+  `);
+
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS print_dispatches (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      kind TEXT NOT NULL DEFAULT 'order',
+      order_id UUID REFERENCES orders(id) ON DELETE CASCADE,
+      job_id UUID REFERENCES print_jobs(id) ON DELETE CASCADE,
+      printer_id UUID REFERENCES shop_printers(id) ON DELETE SET NULL,
+      printer_name TEXT NOT NULL,
+      printer_display_name TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      copies INTEGER NOT NULL DEFAULT 1,
+      color_mode TEXT NOT NULL DEFAULT 'bw',
+      sides TEXT NOT NULL DEFAULT 'duplex',
+      duplex_edge TEXT NOT NULL DEFAULT 'long',
+      paper_size TEXT NOT NULL DEFAULT 'A4',
+      paper_orientation TEXT NOT NULL DEFAULT 'auto',
+      page_range TEXT NOT NULL DEFAULT 'all',
+      pages_per_side INTEGER NOT NULL DEFAULT 1,
+      estimated_sheets INTEGER NOT NULL DEFAULT 1,
+      error_message TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      claimed_at TIMESTAMPTZ,
+      completed_at TIMESTAMPTZ,
+      CHECK ((kind = 'test') OR (order_id IS NOT NULL AND job_id IS NOT NULL))
+    );
+  `);
+
+  await db.execute(sql`
+    ALTER TABLE print_dispatches
+      ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'order';
+  `);
+  await db.execute(sql`
+    ALTER TABLE print_dispatches
+      ADD COLUMN IF NOT EXISTS printer_id UUID REFERENCES shop_printers(id) ON DELETE SET NULL;
+  `);
+  await db.execute(sql`
+    ALTER TABLE print_dispatches
+      ADD COLUMN IF NOT EXISTS duplex_edge TEXT NOT NULL DEFAULT 'long';
+  `);
+  await db.execute(sql`
+    ALTER TABLE print_dispatches
+      ADD COLUMN IF NOT EXISTS estimated_sheets INTEGER NOT NULL DEFAULT 1;
+  `);
+  await db.execute(sql`
+    ALTER TABLE print_dispatches
+      ALTER COLUMN order_id DROP NOT NULL;
+  `);
+  await db.execute(sql`
+    ALTER TABLE print_dispatches
+      ALTER COLUMN job_id DROP NOT NULL;
+  `);
+
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS print_dispatches_status_created_idx
+      ON print_dispatches (status, created_at);
+  `);
+
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS print_dispatches_job_created_idx
+      ON print_dispatches (job_id, created_at);
+  `);
+
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS print_dispatches_order_idx
+      ON print_dispatches (order_id);
+  `);
+
+  // Reconcile any pre-existing duplicate active dispatches before adding partial unique indexes
+  // Prioritize `printing` over `pending` so an already-printing job is never displaced by a newer pending job.
+  await db.execute(sql`
+    WITH ranked_job AS (
+      SELECT id, status,
+             ROW_NUMBER() OVER (
+               PARTITION BY job_id
+               ORDER BY CASE WHEN status = 'printing' THEN 0 ELSE 1 END, created_at DESC, id DESC
+             ) AS rn
+      FROM print_dispatches
+      WHERE job_id IS NOT NULL AND status IN ('pending', 'printing')
+    )
+    UPDATE print_dispatches pd
+    SET status = CASE WHEN r.status = 'printing' THEN 'unknown' ELSE 'cancelled' END,
+        error_message = COALESCE(
+          pd.error_message,
+          CASE
+            WHEN r.status = 'printing'
+              THEN 'Tự động đánh dấu cần kiểm tra khi đồng bộ hàng đợi in.'
+            ELSE 'Tự động hủy lệnh trùng khi đồng bộ hàng đợi in.'
+          END
+        ),
+        completed_at = COALESCE(pd.completed_at, NOW())
+    FROM ranked_job r
+    WHERE pd.id = r.id AND r.rn > 1;
+  `);
+
+  await db.execute(sql`
+    WITH ranked_printer AS (
+      SELECT id,
+             ROW_NUMBER() OVER (PARTITION BY printer_name ORDER BY claimed_at DESC NULLS LAST, created_at DESC, id DESC) AS rn
+      FROM print_dispatches
+      WHERE status = 'printing'
+    )
+    UPDATE print_dispatches pd
+    SET status = 'unknown',
+        error_message = COALESCE(
+          pd.error_message,
+          'Tự động đánh dấu cần kiểm tra khi đồng bộ khóa máy in.'
+        ),
+        completed_at = COALESCE(pd.completed_at, NOW())
+    FROM ranked_printer r
+    WHERE pd.id = r.id AND r.rn > 1;
+  `);
+
+  await db.execute(sql`
+    CREATE UNIQUE INDEX IF NOT EXISTS print_dispatches_active_job_uidx
+      ON print_dispatches (job_id)
+      WHERE job_id IS NOT NULL AND status IN ('pending', 'printing');
+  `);
+
+  await db.execute(sql`
+    CREATE UNIQUE INDEX IF NOT EXISTS print_dispatches_busy_printer_uidx
+      ON print_dispatches (printer_name)
+      WHERE status = 'printing';
   `);
 
   const counterPin = process.env.INITIAL_COUNTER_PIN?.trim() || "1234";
