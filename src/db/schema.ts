@@ -16,6 +16,7 @@ import type {
   BugReportStatus,
   ColorMode,
   CoverType,
+  DuplexEdge,
   FinishingType,
   OrderChannel,
   OrderStatus,
@@ -23,6 +24,9 @@ import type {
   PaperOrientation,
   PaperSize,
   PaymentMethod,
+  PrintDispatchKind,
+  PrintDispatchStatus,
+  PrinterCapability,
   PrintJobKind,
   SidesMode,
   SupportSenderRole,
@@ -45,6 +49,12 @@ export const shopSettings = pgTable("shop_settings", {
   bankAccountName: text("bank_account_name").notNull().default(""),
   vapidPublicKey: text("vapid_public_key").notNull().default(""),
   vapidPrivateKey: text("vapid_private_key").notNull().default(""),
+  printAgentTokenHash: text("print_agent_token_hash").notNull().default(""),
+  printAgentLastSeenAt: timestamp("print_agent_last_seen_at", {
+    withTimezone: true,
+  }),
+  printAgentHost: text("print_agent_host").notNull().default(""),
+  printAgentVersion: text("print_agent_version").notNull().default(""),
   counterPinHash: text("counter_pin_hash").notNull(),
   ownerPinHash: text("owner_pin_hash").notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true })
@@ -338,3 +348,93 @@ export const orderFeedback = pgTable("order_feedback", {
     .notNull()
     .defaultNow(),
 });
+
+export const shopPrinters = pgTable(
+  "shop_printers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    systemName: text("system_name").notNull().unique(),
+    displayName: text("display_name").notNull(),
+    capability: text("capability")
+      .$type<PrinterCapability>()
+      .notNull()
+      .default("bw"),
+    supportsA3: boolean("supports_a3").notNull().default(false),
+    supportsDuplex: boolean("supports_duplex").notNull().default(true),
+    portraitDuplexEdge: text("portrait_duplex_edge")
+      .$type<DuplexEdge>()
+      .notNull()
+      .default("long"),
+    landscapeDuplexEdge: text("landscape_duplex_edge")
+      .$type<DuplexEdge>()
+      .notNull()
+      .default("short"),
+    isDefaultBw: boolean("is_default_bw").notNull().default(false),
+    isDefaultColor: boolean("is_default_color").notNull().default(false),
+    isEnabled: boolean("is_enabled").notNull().default(true),
+    isHidden: boolean("is_hidden").notNull().default(false),
+    isOnline: boolean("is_online").notNull().default(true),
+    spoolerQueueCount: integer("spooler_queue_count").notNull().default(0),
+    sortOrder: integer("sort_order").notNull().default(0),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index("shop_printers_sort_idx").on(table.sortOrder)],
+);
+
+export const printDispatches = pgTable(
+  "print_dispatches",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    kind: text("kind").$type<PrintDispatchKind>().notNull().default("order"),
+    orderId: uuid("order_id").references(() => orders.id, {
+      onDelete: "cascade",
+    }),
+    jobId: uuid("job_id").references(() => printJobs.id, {
+      onDelete: "cascade",
+    }),
+    printerId: uuid("printer_id").references(() => shopPrinters.id, {
+      onDelete: "set null",
+    }),
+    printerName: text("printer_name").notNull(),
+    printerDisplayName: text("printer_display_name").notNull(),
+    status: text("status")
+      .$type<PrintDispatchStatus>()
+      .notNull()
+      .default("pending"),
+    copies: integer("copies").notNull().default(1),
+    colorMode: text("color_mode").$type<ColorMode>().notNull().default("bw"),
+    sides: text("sides").$type<SidesMode>().notNull().default("duplex"),
+    duplexEdge: text("duplex_edge")
+      .$type<DuplexEdge>()
+      .notNull()
+      .default("long"),
+    paperSize: text("paper_size").$type<PaperSize>().notNull().default("A4"),
+    paperOrientation: text("paper_orientation")
+      .$type<PaperOrientation>()
+      .notNull()
+      .default("auto"),
+    pageRange: text("page_range").notNull().default("all"),
+    pagesPerSide: integer("pages_per_side")
+      .$type<PagesPerSide>()
+      .notNull()
+      .default(1),
+    estimatedSheets: integer("estimated_sheets").notNull().default(1),
+    errorMessage: text("error_message"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    claimedAt: timestamp("claimed_at", { withTimezone: true }),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("print_dispatches_status_created_idx").on(
+      table.status,
+      table.createdAt,
+    ),
+    index("print_dispatches_job_created_idx").on(table.jobId, table.createdAt),
+    index("print_dispatches_order_idx").on(table.orderId),
+  ],
+);

@@ -53,3 +53,17 @@ export interface PrintJobSpec {
 export type SupportSenderRole = "customer" | "counter";
 
 export type BugReportStatus = "open" | "in_progress" | "resolved";
+
+export type PrinterCapability = "bw" | "color";
+
+export type DuplexEdge = "long" | "short";
+
+export type PrintDispatchKind = "order" | "test";
+
+export type PrintDispatchStatus =
+  | "pending"
+  | "printing"
+  | "completed"
+  | "failed"
+  | "unknown"
+  | "cancelled";

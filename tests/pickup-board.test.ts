@@ -139,8 +139,12 @@ describe("Pickup Board queries & privacy masking", () => {
       expect(publicBoard.inProgress[0].phoneLast3).toBe("***567");
       expect(publicBoard.inProgress.every((i) => !i.isOwnOrder)).toBe(true);
 
-      // Strict privacy leak check
-      const serialized = JSON.stringify(publicBoard);
+      // Strict privacy leak check (exclude random UUID ids so a UUIDv4 nibble like -4567- cannot false-fail)
+      const serialized = JSON.stringify({
+        ...publicBoard,
+        ready: publicBoard.ready.map(({ id: _id, ...rest }) => rest),
+        inProgress: publicBoard.inProgress.map(({ id: _id, ...rest }) => rest),
+      });
       expect(serialized).not.toContain("0901234567");
       expect(serialized).not.toContain("4567");
       expect(serialized).not.toContain("25000");

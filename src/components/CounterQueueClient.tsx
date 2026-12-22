@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  AlertCircle,
   Archive,
   Bell,
   BellOff,
@@ -10,12 +11,17 @@ import {
   Clock,
   Copy,
   FileText,
+  Loader2,
   Phone,
+  Printer,
   Search,
   Square,
   Volume2,
+  Wifi,
+  WifiOff,
   X,
 } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   computeOrderWaitStatus,
@@ -34,8 +40,13 @@ import {
 import { balanceFor } from "@/domain/balance";
 import { formatVnd } from "@/domain/pricing";
 import type { OrderStatus } from "@/domain/types";
-import type { CounterOrderItem, CounterQueueData } from "@/server/counter";
+import type {
+  CounterJobItem,
+  CounterOrderItem,
+  CounterQueueData,
+} from "@/server/counter";
 import { CounterPushToggle } from "./CounterPushToggle";
+import { DirectPrintModal } from "./DirectPrintModal";
 
 interface CounterQueueClientProps {
   initialData: CounterQueueData;
@@ -160,6 +171,13 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
   const [transfers, setTransfers] = useState<Record<string, string>>({});
   const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({});
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
+  const [printTarget, setPrintTarget] = useState<{
+    order: CounterOrderItem;
+    job: CounterJobItem;
+  } | null>(null);
+  const [cancellingDispatchId, setCancellingDispatchId] = useState<
+    string | null
+  >(null);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
   const knownActiveIdsRef = useRef<Set<string>>(
@@ -225,12 +243,25 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
     };
   }, []);
 
+  const hasInFlightDispatches = useMemo(
+    () =>
+      queue.activeOrders.some((o) =>
+        o.jobs.some(
+          (j) =>
+            j.latestDispatch?.status === "pending" ||
+            j.latestDispatch?.status === "printing",
+        ),
+      ),
+    [queue.activeOrders],
+  );
+
   useEffect(() => {
+    const intervalMs = hasInFlightDispatches ? 2000 : 5000;
     const interval = setInterval(() => {
       if (!document.hidden) {
         void refreshQueue();
       }
-    }, 5000);
+    }, intervalMs);
 
     const onVisibility = () => {
       if (!document.hidden) {
@@ -252,7 +283,27 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
       document.removeEventListener("visibilitychange", onVisibility);
       sw?.removeEventListener("message", onSwMessage);
     };
-  }, [refreshQueue]);
+  }, [refreshQueue, hasInFlightDispatches]);
+
+  async function cancelDispatch(dispatchId: string) {
+    setCancellingDispatchId(dispatchId);
+    setActionError(null);
+    try {
+      const res = await fetch(`/api/counter/print-dispatches/${dispatchId}`, {
+        method: "DELETE",
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setActionError(data.error ?? "Không thể hủy lệnh in.");
+      } else {
+        await refreshQueue();
+      }
+    } catch {
+      setActionError("Lỗi kết nối khi hủy lệnh in.");
+    } finally {
+      setCancellingDispatchId(null);
+    }
+  }
 
   async function toggleShopOpen() {
     if (togglingOpen) return;
@@ -297,11 +348,19 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        hadInFlightPrintingDispatches?: boolean;
+      };
       if (!res.ok) {
         setActionError(data.error ?? "Không thể cập nhật đơn hàng.");
       } else {
         setCancelConfirmId(null);
+        if (data.hadInFlightPrintingDispatches) {
+          setActionError(
+            "Đã hủy đơn, nhưng có tệp vừa được đẩy sang máy in Windows — hãy kiểm tra/hủy trực tiếp trên máy in để tránh ra giấy.",
+          );
+        }
         await refreshQueue();
       }
     } catch {
@@ -398,6 +457,33 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/counter/settings#printers"
+            title={
+              queue.printAgent.online
+                ? `Print Agent trực tuyến (${queue.printAgent.host || "Windows"})`
+                : "Bấm để cài đặt Print Agent và danh sách máy in"
+            }
+            className={`inline-flex select-none items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+              queue.printAgent.online
+                ? "border-[#176347] bg-[#D6EED9] text-[#176347]"
+                : "border-[#F2E3C5] bg-[#FFFCF2] text-[#685046] hover:text-[#291B16]"
+            }`}
+          >
+            {queue.printAgent.online ? (
+              <Wifi className="h-3.5 w-3.5" />
+            ) : (
+              <WifiOff className="h-3.5 w-3.5" />
+            )}
+            <span>
+              {queue.printAgent.online
+                ? `Máy in: ${queue.printers.filter((p) => p.isEnabled && !p.isHidden && p.isOnline).length}/${queue.printers.filter((p) => p.isEnabled && !p.isHidden).length} sẵn sàng`
+                : queue.printAgent.configured
+                  ? "Print Agent: Ngoại tuyến"
+                  : "Chưa kết nối máy in"}
+            </span>
+          </Link>
+
           <button
             type="button"
             onClick={() => {
@@ -848,6 +934,74 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                               <strong>Khách dặn:</strong> {job.customerNote}
                             </p>
                           ) : null}
+
+                          {job.latestDispatch &&
+                          job.latestDispatch.status !== "cancelled" ? (
+                            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                              {job.latestDispatch.status === "pending" ? (
+                                <span className="inline-flex items-center gap-1.5 rounded-md border border-[#FFC83D] bg-[#FFEDAB] px-2 py-0.5 font-medium text-[#984500]">
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                  <span>
+                                    Đang chờ máy in:{" "}
+                                    {job.latestDispatch.printerDisplayName} (
+                                    {job.latestDispatch.copies} bản)
+                                  </span>
+                                  <button
+                                    type="button"
+                                    disabled={
+                                      cancellingDispatchId ===
+                                      job.latestDispatch.id
+                                    }
+                                    onClick={() =>
+                                      void cancelDispatch(
+                                        job.latestDispatch!.id,
+                                      )
+                                    }
+                                    className="ml-1 underline hover:no-underline disabled:opacity-50"
+                                  >
+                                    Hủy lệnh
+                                  </button>
+                                </span>
+                              ) : job.latestDispatch.status === "printing" ? (
+                                <span className="inline-flex items-center gap-1.5 rounded-md border border-[#176347] bg-[#D6EED9] px-2 py-0.5 font-medium text-[#176347]">
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                  <span>
+                                    Đang đẩy sang{" "}
+                                    {job.latestDispatch.printerDisplayName}...
+                                  </span>
+                                </span>
+                              ) : job.latestDispatch.status === "completed" ? (
+                                <span className="inline-flex items-center gap-1 rounded-md border border-[#BFE6C5] bg-[#D6EED9] px-2 py-0.5 font-medium text-[#176347]">
+                                  <Check className="h-3 w-3" />
+                                  <span>
+                                    Đã gửi máy in:{" "}
+                                    {job.latestDispatch.printerDisplayName} (
+                                    {job.latestDispatch.copies} bản)
+                                  </span>
+                                </span>
+                              ) : job.latestDispatch.status === "unknown" ? (
+                                <span className="inline-flex items-center gap-1 rounded-md border border-[#FFC83D] bg-[#FFEDAB] px-2 py-0.5 font-semibold text-[#984500]">
+                                  <AlertCircle className="h-3 w-3 shrink-0" />
+                                  <span>
+                                    Cần kiểm tra (
+                                    {job.latestDispatch.printerDisplayName}):{" "}
+                                    {job.latestDispatch.errorMessage ||
+                                      "Chưa rõ máy in đã ra giấy chưa"}
+                                  </span>
+                                </span>
+                              ) : job.latestDispatch.status === "failed" ? (
+                                <span className="inline-flex items-center gap-1 rounded-md border border-[#F5C2C0] bg-[#FCE8E6] px-2 py-0.5 font-medium text-[#861B16]">
+                                  <AlertCircle className="h-3 w-3 shrink-0" />
+                                  <span>
+                                    Lỗi in (
+                                    {job.latestDispatch.printerDisplayName}):{" "}
+                                    {job.latestDispatch.errorMessage ||
+                                      "Không xác định"}
+                                  </span>
+                                </span>
+                              ) : null}
+                            </div>
+                          ) : null}
                         </div>
 
                         {/* File action buttons */}
@@ -859,23 +1013,37 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
                           ) : (
                             <>
                               {job.hasPrintPdf ? (
-                                <a
-                                  href={`/api/counter/orders/${order.id}/jobs/${job.id}/file?kind=print_pdf`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex select-none items-center gap-1.5 rounded-lg bg-[#176347] px-3 py-1.5 text-xs font-medium text-white shadow-xs hover:bg-[#104632]"
-                                >
-                                  <FileText className="h-3.5 w-3.5" />
-                                  <span>
-                                    {job.jobKind === "image_bundle"
-                                      ? job.bindingGutter
-                                        ? "Mở PDF gộp (đã chừa lề)"
-                                        : "Mở PDF đã gộp"
-                                      : job.bindingGutter
-                                        ? "Mở PDF đã chừa lề"
-                                        : "Mở in PDF"}
-                                  </span>
-                                </a>
+                                <>
+                                  {order.status !== "cancelled" ? (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setPrintTarget({ order, job })
+                                      }
+                                      className="inline-flex select-none items-center gap-1.5 rounded-lg bg-[#176347] px-3 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-[#104632]"
+                                    >
+                                      <Printer className="h-3.5 w-3.5" />
+                                      <span>In ngay</span>
+                                    </button>
+                                  ) : null}
+                                  <a
+                                    href={`/api/counter/orders/${order.id}/jobs/${job.id}/file?kind=print_pdf`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex select-none items-center gap-1.5 rounded-lg border border-[#F2E3C5] bg-white px-3 py-1.5 text-xs font-medium text-[#291B16] hover:bg-[#FFF3D9]"
+                                  >
+                                    <FileText className="h-3.5 w-3.5" />
+                                    <span>
+                                      {job.jobKind === "image_bundle"
+                                        ? job.bindingGutter
+                                          ? "Mở PDF gộp (đã chừa lề)"
+                                          : "Mở PDF đã gộp"
+                                        : job.bindingGutter
+                                          ? "Mở PDF đã chừa lề"
+                                          : "Mở PDF"}
+                                    </span>
+                                  </a>
+                                </>
                               ) : null}
 
                               {job.jobKind === "pdf" && job.bindingGutter ? (
@@ -1222,6 +1390,19 @@ export function CounterQueueClient({ initialData }: CounterQueueClientProps) {
           })}
         </div>
       )}
+
+      {printTarget ? (
+        <DirectPrintModal
+          order={printTarget.order}
+          job={printTarget.job}
+          printers={queue.printers}
+          agent={queue.printAgent}
+          onClose={() => setPrintTarget(null)}
+          onDispatched={() => {
+            void refreshQueue();
+          }}
+        />
+      ) : null}
     </div>
   );
 }

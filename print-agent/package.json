@@ -1,0 +1,14 @@
+{
+  "name": "photocopy-print-agent",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Windows Print Agent for Photocopy 115 direct silent printing",
+  "scripts": {
+    "start": "node agent.mjs",
+    "dry-run": "node agent.mjs --dry-run"
+  },
+  "dependencies": {
+    "pdf-lib": "^1.17.1"
+  }
+}
