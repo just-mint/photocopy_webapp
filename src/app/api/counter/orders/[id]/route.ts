@@ -47,6 +47,7 @@ export async function PATCH(
 
   return NextResponse.json({
     ok: true,
+    hadInFlightPrintingDispatches: Boolean(result.hadInFlightPrintingDispatches),
     order: {
       id: result.order.id,
       status: result.order.status,

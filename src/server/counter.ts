@@ -1,10 +1,17 @@
 import { and, asc, desc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { AppDatabase } from "@/db/bootstrap";
-import { orders, printJobs, shopSettings } from "@/db/schema";
+import { orders, printDispatches, printJobs, shopSettings } from "@/db/schema";
 import { balanceFor } from "@/domain/balance";
 import { vietnamDayBounds } from "@/domain/pickup-code";
+import type { AgentOnlineStatus, PrinterOption } from "@/domain/print-dispatch";
 import type { OrderChannel, OrderStatus, PaymentMethod } from "@/domain/types";
+import {
+  getLatestDispatchesByJobIds,
+  getPrintAgentOverview,
+  recoverStalePrintDispatches,
+  type JobDispatchSummary,
+} from "./print-dispatch";
 
 export interface CounterJobItem {
   id: string;
@@ -26,6 +33,7 @@ export interface CounterJobItem {
   bindingGutter: boolean;
   customerNote: string | null;
   jobPriceVnd: number;
+  latestDispatch?: JobDispatchSummary | null;
 }
 
 export interface CounterOrderItem {
@@ -53,6 +61,8 @@ export interface CounterQueueData {
   shopName: string;
   isOpen: boolean;
   openingHoursText: string;
+  printAgent: AgentOnlineStatus;
+  printers: PrinterOption[];
   activeOrders: CounterOrderItem[];
   closedTodayOrders: CounterOrderItem[];
   updatedAt: string;
@@ -69,6 +79,7 @@ const CLOSED_COUNTER_STATUSES: OrderStatus[] = ["picked_up", "cancelled"];
 function mapOrderRow(
   row: typeof orders.$inferSelect,
   jobs: Array<typeof printJobs.$inferSelect>,
+  latestDispatches: Map<string, JobDispatchSummary>,
 ): CounterOrderItem {
   return {
     id: row.id,
@@ -108,6 +119,7 @@ function mapOrderRow(
       bindingGutter: job.bindingGutter,
       customerNote: job.customerNote,
       jobPriceVnd: job.jobPriceVnd,
+      latestDispatch: latestDispatches.get(job.id) ?? null,
     })),
   };
 }
@@ -117,36 +129,42 @@ export async function getCounterQueue(
 ): Promise<CounterQueueData> {
   const { start, end } = vietnamDayBounds();
 
-  const [[settings], activeRows, closedRows] = await Promise.all([
-    db
-      .select({
-        shopName: shopSettings.shopName,
-        isOpen: shopSettings.isOpen,
-        openingHoursText: shopSettings.openingHoursText,
-      })
-      .from(shopSettings)
-      .where(eq(shopSettings.id, 1))
-      .limit(1),
-    db
-      .select()
-      .from(orders)
-      .where(inArray(orders.status, ACTIVE_COUNTER_STATUSES))
-      .orderBy(asc(orders.createdAt)),
-    db
-      .select()
-      .from(orders)
-      .where(
-        and(
-          gte(orders.closedAt, start),
-          lt(orders.closedAt, end),
-          inArray(orders.status, CLOSED_COUNTER_STATUSES),
-        ),
-      )
-      .orderBy(desc(orders.closedAt)),
-  ]);
+  // Opportunistic stale-dispatch recovery even if the Print Agent died completely
+  await recoverStalePrintDispatches(db);
+
+  const [[settings], activeRows, closedRows, printAgentOverview] =
+    await Promise.all([
+      db
+        .select({
+          shopName: shopSettings.shopName,
+          isOpen: shopSettings.isOpen,
+          openingHoursText: shopSettings.openingHoursText,
+        })
+        .from(shopSettings)
+        .where(eq(shopSettings.id, 1))
+        .limit(1),
+      db
+        .select()
+        .from(orders)
+        .where(inArray(orders.status, ACTIVE_COUNTER_STATUSES))
+        .orderBy(asc(orders.createdAt)),
+      db
+        .select()
+        .from(orders)
+        .where(
+          and(
+            gte(orders.closedAt, start),
+            lt(orders.closedAt, end),
+            inArray(orders.status, CLOSED_COUNTER_STATUSES),
+          ),
+        )
+        .orderBy(desc(orders.closedAt)),
+      getPrintAgentOverview(db),
+    ]);
 
   const allOrderIds = [...activeRows, ...closedRows].map((o) => o.id);
   const jobsByOrder = new Map<string, Array<typeof printJobs.$inferSelect>>();
+  let latestDispatches = new Map<string, JobDispatchSummary>();
 
   if (allOrderIds.length > 0) {
     const jobRows = await db
@@ -155,11 +173,15 @@ export async function getCounterQueue(
       .where(inArray(printJobs.orderId, allOrderIds))
       .orderBy(asc(printJobs.sortOrder));
 
+    const allJobIds: string[] = [];
     for (const job of jobRows) {
+      allJobIds.push(job.id);
       const list = jobsByOrder.get(job.orderId) ?? [];
       list.push(job);
       jobsByOrder.set(job.orderId, list);
     }
+
+    latestDispatches = await getLatestDispatchesByJobIds(db, allJobIds);
   }
 
   return {
@@ -167,11 +189,13 @@ export async function getCounterQueue(
     isOpen: settings?.isOpen ?? true,
     openingHoursText:
       settings?.openingHoursText ?? "07:00 – 21:00 (Thứ 2 – Chủ nhật)",
+    printAgent: printAgentOverview.agent,
+    printers: printAgentOverview.printers,
     activeOrders: activeRows.map((row) =>
-      mapOrderRow(row, jobsByOrder.get(row.id) ?? []),
+      mapOrderRow(row, jobsByOrder.get(row.id) ?? [], latestDispatches),
     ),
     closedTodayOrders: closedRows.map((row) =>
-      mapOrderRow(row, jobsByOrder.get(row.id) ?? []),
+      mapOrderRow(row, jobsByOrder.get(row.id) ?? [], latestDispatches),
     ),
     updatedAt: new Date().toISOString(),
   };
@@ -224,6 +248,7 @@ export type OperatorActionResult =
       order: typeof orders.$inferSelect;
       previousOrder: typeof orders.$inferSelect;
       appliedAction: OperatorOrderAction;
+      hadInFlightPrintingDispatches?: boolean;
     }
   | { ok: false; statusCode: 400 | 404 | 409; error: string };
 
@@ -381,26 +406,66 @@ export async function applyOperatorOrderAction(
     }
   }
 
-  const [updated] = await db
-    .update(orders)
-    .set(patch)
-    .where(and(
-      eq(orders.id, orderId),
-      eq(orders.status, existing.status),
-      sql`${orders.depositAmountVnd} IS NOT DISTINCT FROM ${existing.depositAmountVnd}`,
-      sql`${orders.finalPriceVnd} IS NOT DISTINCT FROM ${existing.finalPriceVnd}`,
-    ))
-    .returning();
+  const txResult = await db.transaction(async (tx) => {
+    const [updated] = await tx
+      .update(orders)
+      .set(patch)
+      .where(
+        and(
+          eq(orders.id, orderId),
+          eq(orders.status, existing.status),
+          sql`${orders.depositAmountVnd} IS NOT DISTINCT FROM ${existing.depositAmountVnd}`,
+          sql`${orders.finalPriceVnd} IS NOT DISTINCT FROM ${existing.finalPriceVnd}`,
+        ),
+      )
+      .returning();
 
-  if (!updated) {
+    if (!updated) {
+      return null;
+    }
+
+    let hadInFlightPrintingDispatches = false;
+    if (act.action === "cancel") {
+      await tx
+        .update(printDispatches)
+        .set({
+          status: "cancelled",
+          errorMessage: "Đơn hàng đã bị hủy.",
+          completedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(printDispatches.orderId, orderId),
+            eq(printDispatches.status, "pending"),
+          ),
+        );
+
+      const [inFlight] = await tx
+        .select({ id: printDispatches.id })
+        .from(printDispatches)
+        .where(
+          and(
+            eq(printDispatches.orderId, orderId),
+            eq(printDispatches.status, "printing"),
+          ),
+        )
+        .limit(1);
+      hadInFlightPrintingDispatches = Boolean(inFlight);
+    }
+
+    return { updated, hadInFlightPrintingDispatches };
+  });
+
+  if (!txResult) {
     return { ok: false, statusCode: 409, error: "Đơn đã thay đổi. Vui lòng tải lại." };
   }
 
   return {
     ok: true,
-    order: updated,
+    order: txResult.updated,
     previousOrder: existing,
     appliedAction: act,
+    hadInFlightPrintingDispatches: txResult.hadInFlightPrintingDispatches,
   };
 }
 
