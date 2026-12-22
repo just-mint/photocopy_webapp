@@ -9,6 +9,7 @@ import type { CoverType, FinishingType, PaperSize } from "@/domain/types";
 import { VIETNAM_BANKS, buildVietQrPayload } from "@/domain/vietqr";
 import type { CleanupResult } from "@/server/cleanup";
 import type { OwnerSettingsData } from "@/server/owner";
+import { OwnerPrintersPanel } from "./OwnerPrintersPanel";
 
 interface OwnerSettingsClientProps {
   initialSettings: OwnerSettingsData;
@@ -684,6 +685,9 @@ export function OwnerSettingsClient({
           </button>
         </div>
       </form>
+
+      {/* Direct Printing & Windows Print Agent */}
+      <OwnerPrintersPanel />
 
       {/* Printable Counter QR Stand + Manual Cleanup */}
       <section className="grid grid-cols-1 gap-6 md:grid-cols-2">
